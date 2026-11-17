@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { loadEnv } from "./env.ts";
+
+const valid = {
+  APP_URL: "https://hy.example.org",
+  SETUP_TOKEN: "s".repeat(20),
+  METRICS_TOKEN: "m".repeat(20),
+  SESSION_SECRET: "x".repeat(32),
+  CONFIG_KEY: "k".repeat(32),
+};
+
+describe("loadEnv", () => {
+  it("übernimmt Pflichtwerte und setzt Standards", () => {
+    const env = loadEnv(valid);
+    expect(env.DATA_DIR).toBe("/data");
+    expect(env.COOKIE_SECURE).toBe(true);
+    expect(env.NODE_ENV).toBe("production");
+    expect(env.DEFAULT_LOCALE).toBe("de");
+    expect(() => loadEnv({ ...valid, DEFAULT_LOCALE: "fr" })).toThrow(/DEFAULT_LOCALE/);
+    expect(env.SMTP_HOST).toBeUndefined();
+  });
+
+  it("liest COOKIE_SECURE=false und SMTP_*", () => {
+    const env = loadEnv({
+      ...valid,
+      COOKIE_SECURE: "false",
+      SMTP_HOST: "mail",
+      SMTP_FROM: "a@b.de",
+      SMTP_PORT: "587",
+    });
+    expect(env.COOKIE_SECURE).toBe(false);
+    expect(env.SMTP_PORT).toBe(587);
+  });
+
+  it("meldet alle fehlenden Pflichtwerte, ohne Werte zu nennen", () => {
+    expect(() => loadEnv({ SETUP_TOKEN: "zu-kurz" })).toThrow(
+      /APP_URL[\s\S]*SETUP_TOKEN[\s\S]*METRICS_TOKEN[\s\S]*SESSION_SECRET[\s\S]*CONFIG_KEY/,
+    );
+    expect(() => loadEnv({ SETUP_TOKEN: "zu-kurz" })).not.toThrow(/zu-kurz/);
+  });
+
+  it("behandelt leere Strings als fehlend", () => {
+    expect(() => loadEnv({ ...valid, APP_URL: "" })).toThrow(/APP_URL/);
+  });
+
+  it("lehnt ungültige APP_URL und COOKIE_SECURE ab", () => {
+    expect(() => loadEnv({ ...valid, APP_URL: "kein-url" })).toThrow(/APP_URL/);
+    expect(() => loadEnv({ ...valid, COOKIE_SECURE: "ja" })).toThrow(/COOKIE_SECURE/);
+  });
+
+  it("APP_URL nur http/https", () => {
+    for (const url of ["ftp://hy.example.org", "javascript:alert(1)", "file:///etc/passwd"])
+      expect(() => loadEnv({ ...valid, APP_URL: url }), url).toThrow(/APP_URL/);
+    expect(loadEnv({ ...valid, APP_URL: "http://localhost:4321" }).APP_URL).toBe(
+      "http://localhost:4321",
+    );
+  });
+
+  it("SMTP nur vollständig: HOST braucht FROM, USER braucht PASS", () => {
+    expect(() => loadEnv({ ...valid, SMTP_HOST: "mail" })).toThrow(/SMTP_HOST/);
+    expect(() => loadEnv({ ...valid, SMTP_FROM: "a@b.de" })).toThrow(/SMTP_HOST/);
+    expect(() =>
+      loadEnv({ ...valid, SMTP_HOST: "mail", SMTP_FROM: "a@b.de", SMTP_USER: "u" }),
+    ).toThrow(/SMTP_USER/);
+  });
+});

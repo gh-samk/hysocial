@@ -1,0 +1,19 @@
+import { join } from "node:path";
+import { serve } from "@hono/node-server";
+import { loadEnv } from "@hysocial/config";
+import { openDb } from "@hysocial/db";
+import { createApp } from "./app.ts";
+import { smtpSender } from "./mail.ts";
+
+let env;
+try {
+  env = loadEnv();
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+}
+
+const db = openDb(join(env.DATA_DIR, "hysocial.db"));
+serve({ fetch: createApp(env, db, { sendMail: smtpSender(env) }).fetch, port: env.PORT }, (info) =>
+  console.log(`API läuft auf Port ${info.port}`),
+);

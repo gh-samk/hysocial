@@ -1,0 +1,23 @@
+---
+import { createT, type Key } from "@hysocial/i18n";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminGuard } from "../../lib/server.ts";
+
+const sections = {
+  media: ["admin.mediaTitle", "admin.mediaPlaceholder"],
+  collections: ["admin.collectionsTitle", "admin.collectionsPlaceholder"],
+  settings: ["admin.settingsTitle", "admin.settingsPlaceholder"],
+} as const satisfies Record<string, readonly [Key, Key]>;
+const section = Astro.params.section as keyof typeof sections;
+if (!Object.hasOwn(sections, section)) return new Response(null, { status: 404 });
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const [title, body] = sections[section];
+---
+
+<AdminLayout locale={g.locale} me={g.me} current={section} title={title}>
+  <h1>{t(title)}</h1>
+  <p>{t(body)}</p>
+</AdminLayout>

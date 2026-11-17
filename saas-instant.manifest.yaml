@@ -1,0 +1,17 @@
+# Manifest für saas-instant (https://github.com/gh-samk/saas-instant, docs/manifest.md).
+# Ohne Geheimnisse; die liegen in der .env der Verwaltung.
+product:
+  name: HySocial
+  slug: hysocial
+
+provisioning:
+  repository: https://github.com/gh-samk/hysocial.git
+  composePath: /compose.yaml
+  instancePrefix: hysocial
+  healthPath: /api/health
+  setupPath: /setup
+  setupStatusPath: /api/setup-status
+  metricsPath: /api/metrics
+  # Pflichtwerte (APP_URL, SETUP_TOKEN, METRICS_TOKEN, Secrets) setzt die Verwaltung selbst.
+  instanceEnv:
+    NODE_ENV: production

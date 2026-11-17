@@ -1,0 +1,153 @@
+---
+import { createT, type Key, type Locale } from "@hysocial/i18n";
+import Switchers from "../components/Switchers.astro";
+import Base from "./Base.astro";
+import type { Me } from "../lib/server.ts";
+
+interface Props {
+  locale: Locale;
+  me: Me | null;
+  current: "overview" | "media" | "collections" | "settings";
+  title: Key;
+}
+const { locale, me, current, title } = Astro.props;
+const t = createT(locale);
+const nav = [
+  ["overview", "/admin", "admin.navOverview"],
+  ["media", "/admin/media", "admin.navMedia"],
+  ["collections", "/admin/collections", "admin.navCollections"],
+  ["settings", "/admin/settings", "admin.navSettings"],
+] as const;
+---
+
+<Base locale={locale} title={t(title)} chrome={false}>
+  <div class="shell" id="shell" data-csrf={me?.csrf}>
+    <header class="shell-bar">
+      <button type="button" id="menu-btn" class="icon-btn" aria-expanded="false" aria-controls="drawer"
+        aria-label={t("admin.menu")}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16"></path>
+        </svg>
+      </button>
+      <a class="wordmark" href={`/admin?lang=${locale}`}>{t("app.name")}</a>
+    </header>
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <a class="wordmark" href={`/admin?lang=${locale}`}>{t("app.name")}</a>
+        <button type="button" id="close-btn" class="icon-btn" aria-label={t("admin.menuClose")}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <nav aria-label={t("admin.navLabel")}>
+        <ul class="nav">
+          {
+            nav.map(([id, href, key]) => (
+              <li>
+                <a href={`${href}?lang=${locale}`} aria-current={id === current ? "page" : undefined}>
+                  <span>{t(key)}</span>
+                  {id !== "overview" && <span class="soon">{t("admin.navSoon")}</span>}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+      <div class="account">
+        <p class="account-label">{t("admin.account")}</p>
+        {me && <p class="account-name">{me.name}</p>}
+        <Switchers locale={locale} />
+        <button type="button" id="logout" class="btn btn-secondary" data-busy-label={t("admin.loggingOut")} disabled={!me}>
+          {t("admin.logout")}
+        </button>
+      </div>
+    </aside>
+    <main id="main" class="shell-main" tabindex="-1">
+      {
+        me ? (
+          <slot />
+        ) : (
+          <div class="notice notice-danger" role="alert">
+            <div>
+              <p>{t("admin.loadError")}</p>
+              <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
+            </div>
+          </div>
+        )
+      }
+    </main>
+  </div>
+  <script>
+    const shell = document.getElementById("shell")!;
+    const drawer = document.getElementById("drawer")!;
+    const scrim = document.getElementById("scrim")!;
+    const btn = document.getElementById("menu-btn") as HTMLButtonElement;
+    const main = document.getElementById("main")!;
+    const bar = shell.querySelector<HTMLElement>(".shell-bar")!;
+    const focusables = () =>
+      [...drawer.querySelectorAll<HTMLElement>("a[href],button:not([disabled])")].filter((e) => e.offsetParent !== null);
+
+    // Nur solange offen ist der Drawer ein modaler Dialog; darüber ist er feste Sidebar.
+    function dialog(open: boolean) {
+      if (open) {
+        drawer.setAttribute("role", "dialog");
+        drawer.setAttribute("aria-modal", "true");
+        drawer.setAttribute("aria-label", btn.getAttribute("aria-label")!);
+      } else for (const a of ["role", "aria-modal", "aria-label"]) drawer.removeAttribute(a);
+    }
+
+    function setOpen(open: boolean, byPointer = false) {
+      shell.classList.toggle("anim", byPointer); // Tastatur: ohne Animation
+      drawer.toggleAttribute("data-open", open);
+      scrim.hidden = !open;
+      main.inert = open;
+      bar.inert = open;
+      btn.setAttribute("aria-expanded", String(open));
+      dialog(open);
+      if (open) focusables()[0]?.focus();
+      else btn.focus();
+    }
+    btn.addEventListener("click", (e) => setOpen(!drawer.hasAttribute("data-open"), e.detail > 0));
+    document.getElementById("close-btn")!.addEventListener("click", (e) => setOpen(false, e.detail > 0));
+    scrim.addEventListener("click", () => setOpen(false, true));
+    document.addEventListener("keydown", (e) => {
+      if (!drawer.hasAttribute("data-open")) return;
+      if (e.key === "Escape") return setOpen(false);
+      if (e.key !== "Tab") return;
+      const list = focusables();
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+    });
+    // Über dem Breakpoint ist die Sidebar fest: Drawer-Zustand zurücksetzen.
+    matchMedia("(min-width: 64em)").addEventListener("change", (m) => {
+      if (m.matches && drawer.hasAttribute("data-open")) {
+        drawer.removeAttribute("data-open");
+        scrim.hidden = true;
+        main.inert = bar.inert = false;
+        btn.setAttribute("aria-expanded", "false");
+        dialog(false);
+      }
+    });
+
+    const logout = document.getElementById("logout") as HTMLButtonElement;
+    logout.addEventListener("click", async () => {
+      if (logout.getAttribute("aria-busy")) return;
+      logout.setAttribute("aria-busy", "true");
+      logout.textContent = logout.dataset.busyLabel!;
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "x-csrf-token": shell.dataset.csrf ?? "" },
+        });
+      } catch {
+        // offline: trotzdem zur Anmeldung, die Sitzung läuft serverseitig ab
+      }
+      location.assign(`/login?status=loggedOut&lang=${document.documentElement.lang}`);
+    });
+  </script>
+</Base>

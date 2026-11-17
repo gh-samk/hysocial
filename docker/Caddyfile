@@ -1,0 +1,9 @@
+# APP_URL (z. B. https://hy.example.org) ist die Site-Adresse: https:// = automatisches HTTPS, http:// = ohne.
+{$APP_URL} {
+	handle /api/* {
+		reverse_proxy app:3001
+	}
+	handle {
+		reverse_proxy app:4321
+	}
+}
