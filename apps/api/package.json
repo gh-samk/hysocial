@@ -1,0 +1,26 @@
+{
+  "name": "@hysocial/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.8",
+    "@hysocial/config": "workspace:*",
+    "@hysocial/db": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "@simplewebauthn/server": "^14.1.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.18",
+    "nodemailer": "^10.6.0",
+    "zod": "^4.6.7"
+  }
+}

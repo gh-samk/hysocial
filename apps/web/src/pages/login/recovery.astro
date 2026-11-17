@@ -1,0 +1,13 @@
+---
+import { createT } from "@hysocial/i18n";
+import RecoveryForm from "../../components/RecoveryForm.tsx";
+import Base from "../../layouts/Base.astro";
+import { localeOf } from "../../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+---
+
+<Base locale={locale} title={t("recovery.title")}>
+  <div class="card"><RecoveryForm client:load locale={locale} /></div>
+</Base>

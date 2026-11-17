@@ -1,0 +1,111 @@
+---
+import "../styles/tokens.css";
+import "../styles/app.css";
+import { createT, type Locale } from "@hysocial/i18n";
+import Switchers from "../components/Switchers.astro";
+import { SOURCE_URL } from "../lib/server.ts";
+
+interface Props {
+  locale: Locale;
+  title: string;
+  /** false: nur <slot/> (Verwaltung bringt eigenen Rahmen mit). */
+  chrome?: boolean;
+  noindex?: boolean;
+}
+const { locale, title, chrome = true, noindex = true } = Astro.props;
+const t = createT(locale);
+---
+
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title} · {t("app.name")}</title>
+    <!-- Vor dem ersten Paint: gespeicherte Darstellung anwenden; gespeicherte Sprache über ?lang= einmal nachziehen. -->
+    <script is:inline>
+      (function () {
+        try {
+          var th = localStorage.getItem("theme");
+          if (th === "light" || th === "dark") document.documentElement.dataset.theme = th;
+          var l = localStorage.getItem("lang"),
+            u = new URL(location.href);
+          if ((l === "de" || l === "en") && l !== document.documentElement.lang && !u.searchParams.has("lang")) {
+            u.searchParams.set("lang", l);
+            location.replace(u);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t("app.skipToContent")}</a>
+    {
+      chrome ? (
+        <div class="page">
+          <header class="site-header">
+            <div class="wrap">
+              <a class="wordmark" href={`/?lang=${locale}`}>
+                {t("app.name")}
+              </a>
+              <Switchers locale={locale} />
+            </div>
+          </header>
+          <main id="main" class="main">
+            <slot />
+          </main>
+          <footer class="site-footer">
+            <div class="wrap">
+              <p>{t("home.footerNote")}</p>
+              <a class="text-link" href={SOURCE_URL} rel="noopener">
+                {t("home.footerSource")}
+              </a>
+            </div>
+          </footer>
+        </div>
+      ) : (
+        <slot />
+      )
+    }
+    <script>
+      const root = document.documentElement;
+      const read = (k: string) => {
+        try {
+          return localStorage.getItem(k);
+        } catch {
+          return null;
+        }
+      };
+      const mark = () => {
+        const cur = read("theme") ?? "system";
+        document.querySelectorAll<HTMLElement>("[data-theme-set]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur));
+        });
+      };
+      mark();
+      document.addEventListener("click", (e) => {
+        const el = e.target instanceof Element ? e.target : null;
+        const theme = el?.closest<HTMLElement>("[data-theme-set]");
+        const lang = el?.closest<HTMLElement>("[data-lang]");
+        try {
+          if (theme) {
+            const v = theme.dataset.themeSet!;
+            if (v === "system") {
+              localStorage.removeItem("theme");
+              delete root.dataset.theme;
+            } else {
+              localStorage.setItem("theme", v);
+              root.dataset.theme = v;
+            }
+            mark();
+          }
+          if (lang) localStorage.setItem("lang", lang.dataset.lang!);
+        } catch {
+          // Speicher gesperrt: Wahl gilt nur für diese Seite
+        }
+      });
+    </script>
+  </body>
+</html>

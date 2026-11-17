@@ -1,0 +1,14 @@
+---
+import { createT } from "@hysocial/i18n";
+import SetupWizard from "../components/SetupWizard.tsx";
+import Base from "../layouts/Base.astro";
+import { localeOf } from "../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const token = Astro.url.searchParams.get("token") ?? "";
+---
+
+<Base locale={locale} title={t("setup.title")}>
+  <div class="card"><SetupWizard client:load locale={locale} token={token} /></div>
+</Base>

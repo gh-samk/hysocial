@@ -1,0 +1,38 @@
+---
+import { createT, locales, type Locale } from "@hysocial/i18n";
+
+const { locale } = Astro.props as { locale: Locale };
+const t = createT(locale);
+const names: Record<Locale, string> = { de: "Deutsch", en: "English" };
+const hrefFor = (l: Locale) => {
+  const u = new URL(Astro.url);
+  u.searchParams.set("lang", l);
+  return u.pathname + u.search;
+};
+const themes = [
+  ["system", "app.themeSystem"],
+  ["light", "app.themeLight"],
+  ["dark", "app.themeDark"],
+] as const;
+---
+
+<div class="switchers">
+  <div class="switch" role="group" aria-label={t("app.language")}>
+    {
+      locales.map((l) => (
+        <a href={hrefFor(l)} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>
+          {names[l]}
+        </a>
+      ))
+    }
+  </div>
+  <div class="switch" role="group" aria-label={t("app.theme")}>
+    {
+      themes.map(([id, key]) => (
+        <button type="button" data-theme-set={id} aria-pressed="false">
+          {t(key)}
+        </button>
+      ))
+    }
+  </div>
+</div>

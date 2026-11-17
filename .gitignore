@@ -1,0 +1,8 @@
+node_modules/
+data/
+.env
+dist/
+.astro/
+*.tsbuildinfo
+.playwright-mcp/
+.claude/

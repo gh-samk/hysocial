@@ -1,0 +1,27 @@
+---
+import { createT } from "@hysocial/i18n";
+import ResetForm from "../components/ResetForm.tsx";
+import Base from "../layouts/Base.astro";
+import { localeOf, resetAvailable } from "../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const available = await resetAvailable();
+const token = Astro.url.searchParams.get("token") ?? undefined;
+---
+
+<Base locale={locale} title={t("reset.requestTitle")}>
+  <div class="card">
+    {
+      available ? (
+        <ResetForm client:load locale={locale} token={token} />
+      ) : (
+        <>
+          <h1>{t("reset.unavailableTitle")}</h1>
+          <p>{t("reset.unavailableBody")}</p>
+          <a class="text-link" href={`/login/recovery?lang=${locale}`}>{t("login.recovery")}</a>
+        </>
+      )
+    }
+  </div>
+</Base>

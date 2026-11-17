@@ -1,0 +1,16 @@
+---
+import { createT } from "@hysocial/i18n";
+import Base from "../layouts/Base.astro";
+import { localeOf } from "../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+---
+
+<Base locale={locale} title={t("home.title")} noindex={false}>
+  <section class="home">
+    <h1>{t("home.title")}</h1>
+    <p>{t("home.body")}</p>
+    <p class="muted">{t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a></p>
+  </section>
+</Base>

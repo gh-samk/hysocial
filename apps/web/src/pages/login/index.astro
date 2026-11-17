@@ -1,0 +1,28 @@
+---
+import { createT } from "@hysocial/i18n";
+import LoginForm from "../../components/LoginForm.tsx";
+import Base from "../../layouts/Base.astro";
+import { getMe, localeOf, resetAvailable, setupNeeded } from "../../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const [me, notSetup, reset] = await Promise.all([getMe(Astro.request), setupNeeded(), resetAvailable()]);
+if (me !== "none" && me !== "error") return Astro.redirect("/admin");
+const s = Astro.url.searchParams.get("status");
+const status = s === "loggedOut" || s === "expired" ? s : undefined;
+---
+
+<Base locale={locale} title={t("login.title")}>
+  <div class="card">
+    {
+      notSetup ? (
+        <>
+          <h1>{t("login.notSetupTitle")}</h1>
+          <p>{t("login.notSetupBody")}</p>
+        </>
+      ) : (
+        <LoginForm client:load locale={locale} resetAvailable={reset} status={status} />
+      )
+    }
+  </div>
+</Base>

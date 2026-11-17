@@ -1,0 +1,15 @@
+---
+import { createT } from "@hysocial/i18n";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminGuard } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="overview" title="admin.overviewTitle">
+  <h1>{t("admin.overviewTitle")}</h1>
+  <h2>{t("admin.overviewEmptyTitle")}</h2>
+  <p>{t("admin.overviewEmptyBody")}</p>
+</AdminLayout>
