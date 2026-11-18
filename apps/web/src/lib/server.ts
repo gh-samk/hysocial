@@ -1,7 +1,11 @@
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
+import type { MediaType } from "./media.ts";
+import { listUrl, type PublicDetail, type PublicItem, type PublicPage } from "./public.ts";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:3001";
 const fallback: Locale = isLocale(process.env.DEFAULT_LOCALE) ? process.env.DEFAULT_LOCALE : "de";
+
+const MAX_LIST_PAGES = 10_000;
 
 export const SOURCE_URL = "https://github.com/gh-samk/hysocial";
 
@@ -70,12 +74,59 @@ export const appOrigin = (url: URL) => {
   }
 };
 
-/** Abruf der Verwaltungs-API mit dem Cookie des Besuchers; status 0 = API nicht erreichbar, data nur bei 2xx. */
-export async function adminGet<T>(
-  request: Request,
-  path: string,
-): Promise<{ status: number; data: T | null }> {
-  const res = await api(path, request.headers.get("cookie"));
+type Got<T> = { status: number; data: T | null };
+
+async function apiJson<T>(path: string, cookie?: string | null): Promise<Got<T>> {
+  const res = await api(path, cookie);
   if (!res) return { status: 0, data: null };
   return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
+}
+
+/** Abruf der Verwaltungs-API mit dem Cookie des Besuchers; status 0 = API nicht erreichbar, data nur bei 2xx. */
+export const adminGet = <T>(request: Request, path: string) =>
+  apiJson<T>(path, request.headers.get("cookie"));
+
+/** Absolute Adresse für Meta-Tags und Sitemap: nur APP_URL (nie der Host-Header); null, wenn sie fehlt oder ungültig ist. */
+export const siteOrigin = (): string | null => {
+  try {
+    return new URL(process.env.APP_URL ?? "").origin;
+  } catch {
+    return null;
+  }
+};
+
+/** Nur das Freigabe-Cookie dieses Beitrags geht an die API, nie die Sitzung. */
+export function unlockCookieOf(cookieHeader: string | null, publicId: string): string | undefined {
+  const names = new Set([`__Host-unlock-${publicId}`, `unlock-${publicId}`]);
+  const own = (cookieHeader ?? "")
+    .split(";")
+    .map((c) => c.trim())
+    .filter((c) => names.has(c.split("=")[0]!));
+  return own.length ? own.join("; ") : undefined;
+}
+
+export const publicList = (type: MediaType, cursor?: string | null) =>
+  apiJson<PublicPage>(listUrl(type, cursor));
+
+/** 200 nur, wenn die API den Beitrag zeigt; jeder andere Grund (unbekannt, Passwort, privat) kommt als 404. */
+export const publicDetail = (request: Request, publicId: string) =>
+  apiJson<PublicDetail>(
+    `/api/public/media/${encodeURIComponent(publicId)}`,
+    unlockCookieOf(request.headers.get("cookie"), publicId),
+  );
+
+/** Alle öffentlichen Beiträge für die Sitemap, seitenweise; null bei Fehler. */
+export async function publicAll(): Promise<PublicItem[] | null> {
+  const items: PublicItem[] = [];
+  let cursor: string | null = null;
+  for (let i = 0; i < MAX_LIST_PAGES; i++) {
+    const res: Got<PublicPage> = await apiJson<PublicPage>(
+      `/api/public/media${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    );
+    if (!res.data) return null;
+    items.push(...res.data.items);
+    cursor = res.data.nextCursor;
+    if (!cursor) return items;
+  }
+  return null; // shortcut: Obergrenze gegen Endlosschleifen (10.000 Seiten à 24), bei mehr Beiträgen die API um größere Seiten erweitern
 }

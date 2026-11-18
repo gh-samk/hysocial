@@ -7,8 +7,12 @@ RUN pnpm install --frozen-lockfile && pnpm --filter @hysocial/web build
 
 # shortcut: die API läuft weiter per tsx (Workspace-Pakete sind .ts), daher bleibt node_modules inkl. devDependencies im Image;
 # upgrade auf gebündelte API, sobald die Image-Größe stört.
+# Ein Image, zwei Befehle: start.sh (API + Web) und der Worker (siehe compose.yaml).
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production DATA_DIR=/data
+# ffmpeg/ffprobe für den Worker. sharp bringt libvips selbst mit (Lockfile: linux-x64 und linux-arm64, glibc).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 RUN mkdir /data && chown node:node /data

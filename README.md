@@ -6,7 +6,7 @@
 
 Social-Media-Plattform ohne Algorithmen, Follower, Likes und Kommentare. Selbst gehostet, in Europa. Eine Instanz gehört einer Person.
 
-Status: in Entwicklung (0.x, M0 Fundament). Lizenz: [AGPL-3.0](LICENSE).
+Status: in Entwicklung (0.x, M1 Kern im Bau). Lizenz: [AGPL-3.0](LICENSE).
 
 ### Schnellstart
 
@@ -25,7 +25,20 @@ Entwicklung: Node 22, pnpm. `pnpm install`, dann `pnpm dev:api` und `pnpm dev:we
 
 Alles über Umgebungsvariablen, siehe [`.env.example`](.env.example). Pflicht: `APP_URL`, `SETUP_TOKEN`, `METRICS_TOKEN`, `SESSION_SECRET`, `CONFIG_KEY` (je mindestens 16 Zeichen). Optional: `COOKIE_SECURE`, `DATA_DIR`, `DEFAULT_LOCALE` (`de` oder `en`, Standard `de`), `SMTP_*` (Passwort-Reset per Mail nur mit SMTP). Fehlende Pflichtwerte brechen den Start mit einer klaren Meldung ab.
 
-Alle Daten (SQLite, später Medien) liegen unter `/data` (Volume `data`). Dieses Volume sichern, nie löschen.
+Alle Daten (SQLite, Medien) liegen unter `/data` (Volume `data`). Dieses Volume sichern, nie löschen.
+
+### Medien und Speicher
+
+Uploads laufen fortsetzbar (tus) über `/api/uploads`; der Worker (eigener Compose-Dienst, gleiches Image) erzeugt Vorschauen und Web-Formate mit ffmpeg und sharp. Dateien liefert nur die API nach Rechteprüfung aus, Caddy bleibt reiner Proxy.
+
+| Variable                                                     | Standard            | Bedeutung                                                                    |
+| ------------------------------------------------------------ | ------------------- | ---------------------------------------------------------------------------- |
+| `MAX_UPLOAD_MB`                                              | `4096`              | Größtes Upload in MB (1 bis 102400), auch das Caddy-Limit für `/api/uploads` |
+| `STORAGE_DRIVER`                                             | `local`             | `local` oder `s3`                                                            |
+| `MEDIA_DIR`                                                  | `${DATA_DIR}/media` | Zielordner bei `local`; darf ein Storagebox-Mount sein                       |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | leer                | Pflicht bei `s3`; `S3_REGION` Standard `us-east-1`                           |
+
+Die SQLite-Datei in `DATA_DIR` muss auf lokalem Disk bleiben, nie auf einem Netzwerk-Mount. Originale bleiben dauerhaft erhalten (Speicher gegen Qualität); Löschen entfernt alles. Bei S3 leitet die API nach der Rechteprüfung auf eine 60 Sekunden gültige Presigned-URL weiter.
 
 ### Hosting mit saas-instant
 
@@ -35,7 +48,7 @@ Alle Daten (SQLite, später Medien) liegen unter `/data` (Volume `data`). Dieses
 
 A social media platform without algorithms, followers, likes or comments. Self-hosted, in Europe. One instance belongs to one person.
 
-Status: under development (0.x, M0 foundation). License: [AGPL-3.0](LICENSE).
+Status: under development (0.x, M1 core in progress). License: [AGPL-3.0](LICENSE).
 
 ### Quick start
 
@@ -55,6 +68,19 @@ Development: Node 22, pnpm. `pnpm install`, then `pnpm dev:api` and `pnpm dev:we
 Everything is set through environment variables, see [`.env.example`](.env.example). Required: `APP_URL`, `SETUP_TOKEN`, `METRICS_TOKEN`, `SESSION_SECRET`, `CONFIG_KEY` (at least 16 characters each). Optional: `COOKIE_SECURE`, `DATA_DIR`, `DEFAULT_LOCALE` (`de` or `en`, default `de`), `SMTP_*` (password reset by mail only with SMTP). Missing required values stop the start with a clear message.
 
 All data (SQLite, later media) lives under `/data` (volume `data`). Back this volume up and never delete it.
+
+### Media and storage
+
+Uploads are resumable (tus) via `/api/uploads`; the worker (separate Compose service, same image) creates previews and web formats with ffmpeg and sharp. Only the API serves files, after a permission check; Caddy stays a plain proxy.
+
+| Variable                                                     | Default             | Meaning                                                                     |
+| ------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------- |
+| `MAX_UPLOAD_MB`                                              | `4096`              | Largest upload in MB (1 to 102400), also the Caddy limit for `/api/uploads` |
+| `STORAGE_DRIVER`                                             | `local`             | `local` or `s3`                                                             |
+| `MEDIA_DIR`                                                  | `${DATA_DIR}/media` | Target folder for `local`; may be a Storage Box mount                       |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty               | Required for `s3`; `S3_REGION` defaults to `us-east-1`                      |
+
+The SQLite file in `DATA_DIR` must stay on a local disk, never on a network mount. Originals are kept permanently (storage over quality); deleting removes everything. With S3 the API redirects to a presigned URL valid for 60 seconds after the permission check.
 
 ### Hosting with saas-instant
 

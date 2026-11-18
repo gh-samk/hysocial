@@ -1101,3 +1101,321 @@ progress::-moz-progress-bar {
   padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
+
+/* ---------- Öffentliche Seiten (M1) ---------- */
+.type-nav {
+  order: 3;
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.type-nav a {
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  color: var(--text);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.type-nav a[aria-current="page"] {
+  border-bottom-color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+@media (hover: hover) {
+  .type-nav a:hover {
+    text-decoration: underline;
+  }
+}
+@media (min-width: 48em) {
+  .type-nav {
+    order: 0;
+    flex: 0 1 auto;
+  }
+}
+
+.public {
+  max-width: var(--container-wide);
+  margin-inline: auto;
+  padding-top: var(--space-6);
+}
+@media (min-width: 48em) {
+  .public {
+    padding-top: var(--space-7);
+  }
+}
+.public > h1 {
+  margin-bottom: var(--space-5);
+}
+.grid-actions {
+  margin-bottom: var(--space-5);
+}
+.home-section {
+  margin-bottom: var(--space-7);
+}
+.home-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.media-grid {
+  --cols: 2;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.media-grid > li {
+  max-width: none;
+  min-width: 0;
+}
+@media (min-width: 48em) {
+  .media-grid {
+    --cols: 3;
+    gap: var(--space-5);
+  }
+}
+@media (min-width: 64em) {
+  .media-grid {
+    --cols: 4;
+  }
+}
+/* Startseite: höchstens eine Zeile, der Rest wird per CSS ausgeblendet */
+.media-grid-row > li:nth-child(n + 3) {
+  display: none;
+}
+@media (min-width: 48em) {
+  .media-grid-row > li:nth-child(3) {
+    display: list-item;
+  }
+}
+@media (min-width: 64em) {
+  .media-grid-row > li:nth-child(4) {
+    display: list-item;
+  }
+}
+.media-card {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+}
+.media-card figure {
+  margin: 0;
+}
+.media-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+.media-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.media-card figcaption {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.media-title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.media-meta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .media-card:hover .media-title {
+    text-decoration: underline;
+  }
+  .media-card:hover .media-frame {
+    border-color: var(--border-strong);
+  }
+}
+.media-card:active .media-frame {
+  opacity: 0.85;
+}
+.grid-more {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-6) 0 0;
+  max-width: none;
+}
+
+.post {
+  max-width: var(--container-wide);
+  margin-inline: auto;
+  padding-top: var(--space-5);
+}
+.post > h1,
+.post > .post-meta,
+.post > .post-desc,
+.post > p {
+  max-width: var(--container-text);
+  margin-inline: auto;
+}
+.post-figure {
+  margin: 0 auto var(--space-5);
+  text-align: center;
+}
+.post-figure img {
+  max-width: 100%;
+  height: auto;
+  max-height: 80dvh;
+  object-fit: contain;
+}
+.post-desc {
+  white-space: pre-line;
+  max-width: var(--measure);
+}
+.player {
+  margin: 0 auto var(--space-5);
+}
+.player video,
+.player audio {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 80dvh;
+  object-fit: contain;
+  background: var(--sunken);
+}
+.player-reel {
+  max-width: var(--container-narrow);
+}
+.player-podcast {
+  max-width: var(--container-text);
+}
+.player-cover {
+  display: block;
+  width: 100%;
+  max-width: var(--container-narrow);
+  aspect-ratio: var(--ratio-podcast);
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+}
+
+/* Reel-Vollbild */
+.reel-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--sunken);
+  color: var(--text);
+}
+body:has(.reel-dialog[open]) {
+  overflow: hidden;
+}
+.reel-box {
+  height: 100dvh;
+  max-width: var(--container-wide);
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  padding: max(var(--space-3), env(safe-area-inset-top))
+    max(var(--gutter), env(safe-area-inset-right)) max(var(--space-3), env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+}
+.reel-box:focus {
+  outline: none;
+}
+.reel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.reel-pos {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}
+.reel-stage {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.reel-stage video {
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+}
+.reel-stage p {
+  margin: 0;
+  text-align: center;
+}
+.reel-title {
+  font-size: var(--text-lg);
+}
+.reel-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (min-width: 48em) {
+  .reel-foot {
+    grid-template-columns: auto auto;
+    justify-content: center;
+  }
+}
+.reel-keys {
+  display: none;
+  text-align: center;
+  max-width: none;
+  margin: 0;
+}
+@media (min-width: 48em) {
+  .reel-keys {
+    display: block;
+  }
+}
+.reel-dialog[open] {
+  animation: reel-in var(--dur-slow) var(--ease-out);
+}
+.reel-fade {
+  animation: reel-in var(--dur-fast) var(--ease-out);
+}
+@keyframes reel-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-dialog[open],
+  .reel-fade {
+    animation: none;
+  }
+}

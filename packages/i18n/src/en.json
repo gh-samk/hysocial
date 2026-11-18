@@ -314,7 +314,9 @@
     "gateSubmitting": "Checking …",
     "gateWrong": "The password is wrong. Check the spelling.",
     "gateExpired": "Access has expired. Enter the password again.",
-    "gateHome": "Go to the home page"
+    "gateHome": "Go to the home page",
+    "gateNeutralTitle": "Post not found or protected",
+    "gateNeutralBody": "Enter the password if you were given one."
   },
   "grid": {
     "navLabel": "Sections",

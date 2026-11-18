@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { createT } from "@hysocial/i18n";
+import {
+  SITEMAP_MAX,
+  isoDuration,
+  jsonLd,
+  ogTags,
+  robotsMeta,
+  robotsTxt,
+  sitemapXml,
+  type SeoMedia,
+} from "./seo.ts";
+import type { Visibility } from "./media.ts";
+
+const t = createT("de");
+const ctx = { origin: "https://hy.example.org", t, siteName: "HySocial" };
+const files = (...v: string[]) =>
+  v.map((variant) => ({
+    variant,
+    mime: "x",
+    width: null,
+    height: null,
+    url: `https://x/${variant}`,
+  }));
+const media = (over: Partial<SeoMedia> = {}): SeoMedia => ({
+  publicId: "abcdefghijklmnop",
+  type: "image",
+  title: "Sonnenuntergang",
+  description: "Abends am See",
+  visibility: "public",
+  width: 1600,
+  height: 1200,
+  durationMs: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  publishedAt: "2026-01-02T00:00:00.000Z",
+  files: files("display", "thumb"),
+  ...over,
+});
+const get = (tags: ReturnType<typeof ogTags>, key: string) => tags.find((x) => x[1] === key)?.[2];
+
+describe("ogTags je Sichtbarkeit", () => {
+  it("public: voller Satz mit Bild und twitter:card", () => {
+    const tags = ogTags(media(), ctx);
+    expect(get(tags, "og:title")).toBe("Sonnenuntergang · HySocial");
+    expect(get(tags, "og:description")).toBe("Abends am See");
+    expect(get(tags, "og:url")).toBe("https://hy.example.org/p/abcdefghijklmnop");
+    expect(get(tags, "og:type")).toBe("website");
+    expect(get(tags, "og:image")).toBe("https://hy.example.org/api/files/abcdefghijklmnop/display");
+    expect(get(tags, "og:image:alt")).toBe("Vorschaubild zu Sonnenuntergang");
+    expect(get(tags, "twitter:card")).toBe("summary_large_image");
+  });
+  it("Typen wählen Bildvariante und og:type; ohne Datei kein Bild", () => {
+    const video = ogTags(media({ type: "video", files: files("web", "poster") }), ctx);
+    expect(get(video, "og:type")).toBe("video.other");
+    expect(get(video, "og:image")).toContain("/poster");
+    const podcast = ogTags(media({ type: "podcast", files: files("web", "cover") }), ctx);
+    expect(get(podcast, "og:image")).toContain("/cover");
+    const bare = ogTags(media({ files: [] }), ctx);
+    expect(get(bare, "og:image")).toBeUndefined();
+    expect(get(bare, "twitter:card")).toBe("summary");
+  });
+  it("Beschreibung: erste 160 Zeichen, sonst Seitenbeschreibung", () => {
+    expect(
+      get(ogTags(media({ description: "x".repeat(300) }), ctx), "og:description"),
+    ).toHaveLength(160);
+    expect(get(ogTags(media({ description: null }), ctx), "og:description")).toContain("HySocial");
+  });
+  it("unlisted: Titel und Bild", () => {
+    const tags = ogTags(media({ visibility: "unlisted" }), ctx);
+    expect(get(tags, "og:title")).toContain("Sonnenuntergang");
+    expect(get(tags, "og:image")).toBeDefined();
+  });
+  it("password: nur generische Vorschau, nichts vom Beitrag", () => {
+    const tags = ogTags(media({ visibility: "password" }), ctx);
+    expect(JSON.stringify(tags)).not.toContain("Sonnenuntergang");
+    expect(JSON.stringify(tags)).not.toContain("See");
+    expect(get(tags, "og:title")).toBe("Geschützter Beitrag");
+    expect(get(tags, "og:image")).toBeUndefined();
+  });
+  it("private: keine Tags, kein JSON-LD", () => {
+    expect(ogTags(media({ visibility: "private" }), ctx)).toEqual([]);
+    expect(jsonLd(media({ visibility: "private" }), ctx)).toBeNull();
+  });
+});
+
+describe("robotsMeta und JSON-LD", () => {
+  it("nur public ist indexierbar", () => {
+    const v: Visibility[] = ["public", "unlisted", "password", "private"];
+    expect(v.map(robotsMeta)).toEqual([
+      null,
+      "noindex,nofollow",
+      "noindex,nofollow",
+      "noindex,nofollow",
+    ]);
+    expect(jsonLd(media({ visibility: "unlisted" }), ctx)).toBeNull();
+    expect(jsonLd(media({ visibility: "password" }), ctx)).toBeNull();
+  });
+  it("Typ je Medium mit Dauer und URLs aus APP_URL", () => {
+    const img = JSON.parse(jsonLd(media(), ctx)!);
+    expect(img["@type"]).toBe("ImageObject");
+    expect(img.contentUrl).toBe("https://hy.example.org/api/files/abcdefghijklmnop/display");
+    const vid = JSON.parse(
+      jsonLd(media({ type: "reel", durationMs: 3_725_000, files: files("web", "poster") }), ctx)!,
+    );
+    expect(vid["@type"]).toBe("VideoObject");
+    expect(vid.duration).toBe("PT1H2M5S");
+    const aud = JSON.parse(
+      jsonLd(media({ type: "podcast", durationMs: 90_000, files: files("web", "cover") }), ctx)!,
+    );
+    expect(aud["@type"]).toBe("AudioObject");
+    expect(isoDuration(0)).toBe("PT0H0M0S");
+  });
+  it("bösartiger Titel bricht nicht aus dem script-Element aus", () => {
+    const evil = "</script><script>alert(1)</script> ";
+    const out = jsonLd(media({ title: evil, description: evil }), ctx)!;
+    expect(out).not.toMatch(/<\/script/i);
+    expect(out).not.toContain("<");
+    expect(out).not.toContain(" ");
+    expect(JSON.parse(out).name).toBe(evil.trim());
+  });
+});
+
+describe("sitemapXml", () => {
+  const items = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      publicId: `id${i}`,
+      publishedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }));
+  it("enthält Beitrags-URLs aus APP_URL und escaped Sonderzeichen", () => {
+    const xml = sitemapXml("https://hy.example.org", [
+      { publicId: 'a&"<', publishedAt: null, createdAt: "2026-01-01" },
+    ])!;
+    expect(xml).toContain("<loc>https://hy.example.org/p/a&#38;&#34;&#60;</loc>");
+  });
+  it("teilt oberhalb der Grenze in Index und Abschnitte", () => {
+    const all = items(SITEMAP_MAX + 1);
+    expect(sitemapXml("https://o", all)).toContain("<loc>https://o/sitemap.xml?page=2</loc>");
+    expect(sitemapXml("https://o", all, 2)!.match(/<url>/g)).toHaveLength(1);
+    expect(sitemapXml("https://o", all, 3)).toBeNull();
+    expect(sitemapXml("https://o", items(3), 2)).toBeNull();
+    expect(sitemapXml("https://o", items(0))).toContain("<urlset");
+  });
+});
+
+describe("robotsTxt", () => {
+  it("sperrt /admin und /api/ und nennt die Sitemap", () => {
+    const txt = robotsTxt("https://hy.example.org");
+    expect(txt).toContain("Disallow: /admin\n");
+    expect(txt).toContain("Disallow: /api/\n");
+    expect(txt).toContain("Sitemap: https://hy.example.org/sitemap.xml");
+  });
+});

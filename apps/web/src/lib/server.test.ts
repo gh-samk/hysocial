@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adminGet, appOrigin, getMe } from "./server.ts";
+import { adminGet, appOrigin, getMe, publicDetail, siteOrigin, unlockCookieOf } from "./server.ts";
 
 const request = new Request("http://localhost/admin");
 const reply = (status: number, body: unknown = {}) =>
@@ -53,5 +53,37 @@ describe("appOrigin", () => {
     expect(appOrigin(new URL("http://localhost:4321/admin"))).toBe("http://localhost:4321");
     vi.stubEnv("APP_URL", "https://hy.example.org/x");
     expect(appOrigin(new URL("http://localhost:4321/admin"))).toBe("https://hy.example.org");
+  });
+});
+
+describe("unlockCookieOf", () => {
+  const pid = "abcdefghijklmnop";
+  it("reicht nur das Freigabe-Cookie dieses Beitrags weiter, nie die Sitzung", () => {
+    const header = `session=geheim; __Host-unlock-${pid}=tok; __Host-unlock-zzzzzzzzzzzzzzzz=fremd; theme=dark`;
+    expect(unlockCookieOf(header, pid)).toBe(`__Host-unlock-${pid}=tok`);
+    expect(unlockCookieOf(`unlock-${pid}=tok`, pid)).toBe(`unlock-${pid}=tok`);
+    expect(unlockCookieOf("session=geheim", pid)).toBeUndefined();
+    expect(unlockCookieOf(null, pid)).toBeUndefined();
+  });
+});
+
+describe("publicDetail und siteOrigin", () => {
+  it("Passwort-Beitrag ohne Cookie: 404 ohne Daten, Cookie geht an die API", async () => {
+    let sent: Headers | undefined;
+    vi.stubGlobal("fetch", async (_u: URL, init: RequestInit) => {
+      sent = new Headers(init.headers);
+      return new Response("{}", { status: 404 });
+    });
+    const req = new Request("http://x/p/abcdefghijklmnop", {
+      headers: { cookie: "session=s; unlock-abcdefghijklmnop=t" },
+    });
+    expect(await publicDetail(req, "abcdefghijklmnop")).toEqual({ status: 404, data: null });
+    expect(sent?.get("cookie")).toBe("unlock-abcdefghijklmnop=t");
+  });
+  it("siteOrigin kommt nur aus APP_URL", () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org/pfad");
+    expect(siteOrigin()).toBe("https://hy.example.org");
+    vi.stubEnv("APP_URL", "");
+    expect(siteOrigin()).toBeNull();
   });
 });

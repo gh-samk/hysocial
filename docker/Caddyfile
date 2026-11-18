@@ -1,5 +1,15 @@
 # APP_URL (z. B. https://hy.example.org) ist die Site-Adresse: https:// = automatisches HTTPS, http:// = ohne.
 {$APP_URL} {
+	# Uploads (tus): nicht puffern, kein Zeitlimit (Caddy-Standard), Grenze wie MAX_UPLOAD_MB.
+	# Dateien liefert ausschließlich die API (Rechteprüfung); kein file_server.
+	handle /api/uploads* {
+		request_body {
+			max_size {$MAX_UPLOAD_MB:4096}MB
+		}
+		reverse_proxy app:3001 {
+			flush_interval -1
+		}
+	}
 	handle /api/* {
 		reverse_proxy app:3001
 	}
