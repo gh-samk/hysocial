@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import { instanceProfile, media, owner } from "@hysocial/db";
+import { instanceProfile, media, mediaFile, owner } from "@hysocial/db";
+import { storageKey } from "@hysocial/storage";
 import { describe, expect, it } from "vitest";
 import { fixture } from "../media/test-fixture.ts";
 import { ORIGIN } from "../test-helpers.ts";
@@ -115,7 +116,20 @@ describe("Instanzprofil", () => {
     expect((await site(f)).coverUrl).toBeNull(); // privat: kein Cover
     await f.patch(img, { visibility: "public" });
     const pid = f.db.select().from(media).where(eq(media.id, img)).get()!.publicId;
-    expect((await site(f)).coverUrl).toBe(`${ORIGIN}/api/files/${pid}/display`);
+    expect((await site(f)).coverUrl).toBeNull(); // public, aber ohne JPEG-Variante "feed"
+    f.db
+      .insert(mediaFile)
+      .values({
+        id: crypto.randomUUID(),
+        ownerId: f.ownerId,
+        mediaId: img,
+        variant: "feed",
+        storageKey: storageKey(img, "feed", "jpg"),
+        mime: "image/jpeg",
+        sizeBytes: 1,
+      })
+      .run();
+    expect((await site(f)).coverUrl).toBe(`${ORIGIN}/api/files/${pid}/feed`);
     await f.patch(img, { visibility: "private" });
     expect((await site(f)).coverUrl).toBeNull();
     await f.patch(img, { visibility: "public" });

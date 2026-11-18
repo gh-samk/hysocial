@@ -1,4 +1,5 @@
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
+import type { FeedData, FeedSite } from "./feed.ts";
 import type { MediaType } from "./media.ts";
 import { listUrl, type PublicDetail, type PublicItem, type PublicPage } from "./public.ts";
 
@@ -130,3 +131,9 @@ export async function publicAll(): Promise<PublicItem[] | null> {
   }
   return null; // shortcut: Obergrenze gegen Endlosschleifen (10.000 Seiten à 24), bei mehr Beiträgen die API um größere Seiten erweitern
 }
+
+export const publicSite = () => apiJson<FeedSite>("/api/public/site");
+
+/** Feed-Einträge (public + ready, höchstens 50); status 404 bei unbekannter oder nicht öffentlicher Sammlung. */
+export const publicFeedItems = (params: { type?: MediaType; collection?: string }) =>
+  apiJson<FeedData>(`/api/public/feed-items?${new URLSearchParams(params)}`);

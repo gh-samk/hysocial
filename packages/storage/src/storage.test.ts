@@ -16,6 +16,7 @@ const text = async (s: Readable) => {
 describe("storageKey", () => {
   it("baut Schlüssel nur aus UUID, Variante und Endung", () => {
     expect(storageKey(ID, "web", "mp4")).toBe(`media/${ID}/web.mp4`);
+    expect(storageKey(ID, "feed", "jpg")).toBe(`media/${ID}/feed.jpg`);
   });
   it("lehnt Traversal, Schrägstriche, Nullbytes und fremde Varianten ab", () => {
     for (const bad of ["../x", `${ID}/..`, `${ID}\0`, "a/b", ID.toUpperCase(), ""])

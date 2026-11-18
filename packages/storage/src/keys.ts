@@ -1,4 +1,4 @@
-export const VARIANTS = ["original", "thumb", "display", "web", "poster", "cover"] as const;
+export const VARIANTS = ["original", "thumb", "display", "web", "poster", "cover", "feed"] as const;
 export type Variant = (typeof VARIANTS)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

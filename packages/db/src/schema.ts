@@ -114,7 +114,15 @@ export const media = sqliteTable(
   (t) => [index("media_list_idx").on(t.ownerId, t.type, t.status, t.visibility, t.publishedAt)],
 );
 
-export const mediaVariants = ["original", "thumb", "display", "web", "poster", "cover"] as const;
+export const mediaVariants = [
+  "original",
+  "thumb",
+  "display",
+  "web",
+  "poster",
+  "cover",
+  "feed",
+] as const;
 
 export const mediaFile = sqliteTable(
   "media_file",

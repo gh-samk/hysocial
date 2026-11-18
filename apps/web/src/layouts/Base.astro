@@ -5,7 +5,7 @@ import { createT, type Locale } from "@hysocial/i18n";
 import Switchers from "../components/Switchers.astro";
 import TypeNav from "../components/TypeNav.astro";
 import type { MediaType } from "../lib/media.ts";
-import { SOURCE_URL } from "../lib/server.ts";
+import { SOURCE_URL, siteOrigin } from "../lib/server.ts";
 
 interface Props {
   locale: Locale;
@@ -16,8 +16,11 @@ interface Props {
   /** Öffentliche Seiten: Typ-Navigation in der Kopfzeile; current markiert den aktiven Bereich. */
   typeNav?: boolean;
   current?: MediaType;
+  /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
+  feed?: string | null;
 }
-const { locale, title, chrome = true, noindex = true, typeNav = false, current } = Astro.props;
+const { locale, title, chrome = true, noindex = true, typeNav = false, current, feed = "/feed.xml" } = Astro.props;
+const origin = siteOrigin();
 const t = createT(locale);
 ---
 
@@ -29,6 +32,7 @@ const t = createT(locale);
     {noindex && <meta name="robots" content="noindex,nofollow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title === t("app.name") ? title : `${title} · ${t("app.name")}`}</title>
+    {!noindex && feed && origin && <link rel="alternate" type="application/rss+xml" title={title} href={`${origin}${feed}`} />}
     <slot name="head" />
     <!-- Vor dem ersten Paint: gespeicherte Darstellung anwenden; gespeicherte Sprache über ?lang= einmal nachziehen. -->
     <script is:inline>
