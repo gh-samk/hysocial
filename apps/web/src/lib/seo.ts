@@ -48,6 +48,9 @@ export const robotsMeta = (v: Visibility): string | null =>
 const fileUrl = (ctx: SeoCtx, pid: string, variant: string) =>
   `${ctx.origin}/api/files/${pid}/${variant}`;
 const postUrl = (ctx: SeoCtx, pid: string) => `${ctx.origin}/p/${pid}`;
+/** Kanonische URL nur für öffentliche Beiträge; unlisted/password bleiben bei noindex ohne canonical. */
+export const canonicalUrl = (m: SeoMedia, ctx: SeoCtx): string | null =>
+  m.visibility === "public" ? postUrl(ctx, m.publicId) : null;
 const hasVariant = (m: SeoMedia, v: string) => m.files.some((f) => f.variant === v);
 const title = (m: SeoMedia, ctx: SeoCtx) => m.title?.trim() || ctx.t("media.untitled");
 const summary = (m: SeoMedia, ctx: SeoCtx) =>

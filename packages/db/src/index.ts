@@ -17,6 +17,7 @@ export function openDb(file: string) {
   const sqlite = new Database(file);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma("busy_timeout = 5000"); // explizit, nicht vom Bibliotheks-Default abhängig
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder });
   // Einzige Zeile von setup_state; idempotent.

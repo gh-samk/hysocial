@@ -7,7 +7,7 @@ import Base from "../../layouts/Base.astro";
 import { formatDate, formatDuration } from "../../lib/format.ts";
 import { relUrl } from "../../lib/media.ts";
 import { SECTION_KEY, SECTION_PATH, playerSources } from "../../lib/public.ts";
-import { jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
+import { canonicalUrl, jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
 import { localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
 
 const locale = localeOf(Astro);
@@ -27,6 +27,7 @@ const title = m?.title?.trim() || t("media.untitled");
 const origin = siteOrigin();
 const ctx = { origin: origin ?? "", t, siteName: t("app.name") };
 const tags = m && origin ? ogTags(m, ctx) : [];
+const canonical = m && origin ? canonicalUrl(m, ctx) : null;
 const ld = m && origin ? jsonLd(m, ctx) : null;
 const file = (variant: string) => m?.files.find((f) => f.variant === variant);
 const display = file("display");
@@ -43,6 +44,7 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
 >
   <Fragment slot="head">
     {tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
+    {canonical && <link rel="canonical" href={canonical} />}
     {ld && <script type="application/ld+json" set:html={ld} />}
   </Fragment>
   {

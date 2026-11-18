@@ -66,12 +66,14 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     const q = signFile(env, pid, variant, Date.now());
     return `${url}?exp=${q.exp}&sig=${q.sig}`;
   };
-  const filesOf = (m: Media) =>
+  /** Das Original (mit Metadaten) nur für die Verwaltung, nie in öffentlichen Antworten. */
+  const filesOf = (m: Media, withOriginal: boolean) =>
     db
       .select()
       .from(mediaFile)
       .where(eq(mediaFile.mediaId, m.id))
       .all()
+      .filter((f) => withOriginal || f.variant !== "original")
       .map((f) => ({
         variant: f.variant,
         mime: f.mime,
@@ -191,7 +193,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
 
   r.get("/media/:id", authed, (c) => {
     const m = ownMedia(c);
-    return m ? c.json({ ...adminView(m), files: filesOf(m) }) : notFound(c);
+    return m ? c.json({ ...adminView(m), files: filesOf(m, true) }) : notFound(c);
   });
 
   r.patch("/media/:id", authed, async (c) => {
@@ -331,7 +333,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     if (!m || !canView(m, null, unlocked)) return notFound(c);
     c.header("cache-control", "private, no-store");
     if (m.visibility !== "public") c.header("x-robots-tag", "noindex");
-    return c.json({ ...publicView(m), visibility: m.visibility, files: filesOf(m) });
+    return c.json({ ...publicView(m), visibility: m.visibility, files: filesOf(m, false) });
   });
 
   return r;

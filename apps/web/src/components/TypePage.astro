@@ -2,8 +2,8 @@
 import { createT } from "@hysocial/i18n";
 import Base from "../layouts/Base.astro";
 import type { MediaType } from "../lib/media.ts";
-import { DESC_KEY, SECTION_KEY, toGridItem, toReel } from "../lib/public.ts";
-import { localeOf, publicList } from "../lib/server.ts";
+import { DESC_KEY, SECTION_KEY, SECTION_PATH, toGridItem, toReel } from "../lib/public.ts";
+import { localeOf, publicList, siteOrigin } from "../lib/server.ts";
 import MediaGrid from "./MediaGrid.tsx";
 import ReelViewer from "./ReelViewer.tsx";
 import { Notice } from "./ui.tsx";
@@ -15,12 +15,16 @@ const section = t(SECTION_KEY[type]);
 const cursor = Astro.url.searchParams.get("cursor");
 const res = await publicList(type, cursor);
 const items = (res.data?.items ?? []).map(toGridItem);
+const origin = siteOrigin();
 const state = !res.data ? "error" : items.length === 0 ? "empty" : "list";
 if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 ---
 
 <Base locale={locale} title={section} noindex={false} typeNav current={type}>
-  <meta slot="head" name="description" content={t(DESC_KEY[type], { site: t("app.name") })} />
+  <Fragment slot="head">
+    <meta name="description" content={t(DESC_KEY[type], { site: t("app.name") })} />
+    {origin && <link rel="canonical" href={`${origin}${SECTION_PATH[type]}`} />}
+  </Fragment>
   <div class="public">
     <h1>{section}</h1>
     {

@@ -111,6 +111,15 @@ describe("Verwaltungs-API: Zugriff", () => {
     expect((await f.admin("GET", `/api/media/${m.id}`)).status).toBe(200);
   });
 
+  it("öffentliche Detailantwort nennt nie die Variante original, die Verwaltung schon", async () => {
+    const f = await fixture();
+    const m = await f.add({ visibility: "public" });
+    const pub = await (await f.req("GET", `/api/public/media/${m.pid}`)).text();
+    expect(pub).not.toContain("original");
+    const own = await (await f.admin("GET", `/api/media/${m.id}`)).text();
+    expect(own).toContain("/original");
+  });
+
   it("unbekannte und ungültige IDs: 404", async () => {
     const f = await fixture();
     for (const id of [crypto.randomUUID(), "nope", "..%2Fx"])

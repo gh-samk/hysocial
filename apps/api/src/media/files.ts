@@ -52,6 +52,8 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage) {
     const s = currentSession(c, db, env);
     const signed = verifyFile(env, mediaId, variant, c.req.query(), Date.now());
     if (!canView(m, s ? { ownerId: s.ownerId } : null, signed)) return notFound();
+    // Das Original trägt Metadaten (z. B. GPS); es geht nur an den Besitzer, nie an Dritte (auch nicht signiert).
+    if (variant === "original" && s?.ownerId !== m.ownerId) return notFound();
 
     const file = db
       .select()

@@ -38,7 +38,7 @@ Uploads laufen fortsetzbar (tus) über `/api/uploads`; der Worker (eigener Compo
 | `MEDIA_DIR`                                                  | `${DATA_DIR}/media` | Zielordner bei `local`; darf ein Storagebox-Mount sein                       |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | leer                | Pflicht bei `s3`; `S3_REGION` Standard `us-east-1`                           |
 
-Die SQLite-Datei in `DATA_DIR` muss auf lokalem Disk bleiben, nie auf einem Netzwerk-Mount. Originale bleiben dauerhaft erhalten (Speicher gegen Qualität); Löschen entfernt alles. Bei S3 leitet die API nach der Rechteprüfung auf eine 60 Sekunden gültige Presigned-URL weiter.
+Die SQLite-Datei in `DATA_DIR` muss auf lokalem Disk bleiben, nie auf einem Netzwerk-Mount. Originale bleiben dauerhaft erhalten (Speicher gegen Qualität), sind aber nur für den Besitzer abrufbar (sie enthalten Metadaten wie GPS); Löschen entfernt alles. Bei S3 leitet die API nach der Rechteprüfung auf eine 60 Sekunden gültige Presigned-URL weiter.
 
 ### Hosting mit saas-instant
 
@@ -80,7 +80,7 @@ Uploads are resumable (tus) via `/api/uploads`; the worker (separate Compose ser
 | `MEDIA_DIR`                                                  | `${DATA_DIR}/media` | Target folder for `local`; may be a Storage Box mount                       |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty               | Required for `s3`; `S3_REGION` defaults to `us-east-1`                      |
 
-The SQLite file in `DATA_DIR` must stay on a local disk, never on a network mount. Originals are kept permanently (storage over quality); deleting removes everything. With S3 the API redirects to a presigned URL valid for 60 seconds after the permission check.
+The SQLite file in `DATA_DIR` must stay on a local disk, never on a network mount. Originals are kept permanently (storage over quality) but are only retrievable by the owner (they contain metadata such as GPS); deleting removes everything. With S3 the API redirects to a presigned URL valid for 60 seconds after the permission check.
 
 ### Hosting with saas-instant
 

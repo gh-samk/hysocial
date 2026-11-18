@@ -9,6 +9,13 @@ import { openDb, owner } from "./index.ts";
 
 const drizzleDir = new URL("../drizzle", import.meta.url).pathname;
 
+describe("openDb", () => {
+  it("setzt busy_timeout explizit auf 5000 ms", () => {
+    const db = openDb(":memory:");
+    expect(db.$client.pragma("busy_timeout", { simple: true })).toBe(5000);
+  });
+});
+
 describe("Migrationen", () => {
   it("laufen auf leerer DB und sind idempotent", () => {
     const dir = mkdtempSync(join(tmpdir(), "hy-db-"));

@@ -26,6 +26,8 @@ const titleFrom = (filename: string) =>
   filename
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[/\\]/g, "")
+    .replace(/^\.+/, "")
     .replace(/\.[^.]{1,8}$/, "")
     .trim()
     .slice(0, 200);

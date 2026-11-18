@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createT } from "@hysocial/i18n";
 import {
   SITEMAP_MAX,
+  canonicalUrl,
   isoDuration,
   jsonLd,
   ogTags,
@@ -120,6 +121,14 @@ describe("robotsMeta und JSON-LD", () => {
   });
 });
 
+describe("canonicalUrl", () => {
+  it("public: aus APP_URL (nicht aus dem Host); unlisted/password/private: keiner", () => {
+    expect(canonicalUrl(media(), ctx)).toBe("https://hy.example.org/p/abcdefghijklmnop");
+    for (const v of ["unlisted", "password", "private"] as const)
+      expect(canonicalUrl(media({ visibility: v }), ctx)).toBeNull();
+  });
+});
+
 describe("sitemapXml", () => {
   const items = (n: number) =>
     Array.from({ length: n }, (_, i) => ({
@@ -132,6 +141,14 @@ describe("sitemapXml", () => {
       { publicId: 'a&"<', publishedAt: null, createdAt: "2026-01-01" },
     ])!;
     expect(xml).toContain("<loc>https://hy.example.org/p/a&#38;&#34;&#60;</loc>");
+  });
+  it("lastmod: published_at, sonst created_at", () => {
+    const xml = sitemapXml("https://o", [
+      { publicId: "a", publishedAt: "2026-02-02T00:00:00.000Z", createdAt: "2026-01-01" },
+      { publicId: "b", publishedAt: null, createdAt: "2026-01-01" },
+    ])!;
+    expect(xml).toContain("<lastmod>2026-02-02T00:00:00.000Z</lastmod>");
+    expect(xml).toContain("<lastmod>2026-01-01</lastmod>");
   });
   it("teilt oberhalb der Grenze in Index und Abschnitte", () => {
     const all = items(SITEMAP_MAX + 1);
