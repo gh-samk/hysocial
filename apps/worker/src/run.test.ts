@@ -76,6 +76,7 @@ describe("runOne", () => {
       durationMs: 5000,
     });
     expect(s.job.status).toBe("done");
+    expect(s.media.publishedAt).toBeInstanceOf(Date); // H1: beim Übergang nach ready gesetzt
     expect(s.files.map((x) => x.variant).sort()).toEqual(["original", "web"]);
     for (const x of s.files)
       expect(await f.d.storage.stat(x.storageKey)).toMatchObject({ size: x.sizeBytes });

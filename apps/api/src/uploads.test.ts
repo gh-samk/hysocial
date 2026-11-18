@@ -109,8 +109,23 @@ describe("/api/uploads (tus)", () => {
       visibility: "private",
       sizeBytes: 10,
     });
-    expect(row.title).toBe("../../etc/Urlaub 1"); // nur Anzeige, nie Pfad
+    expect(row.title).toBe("etcUrlaub 1"); // nur Anzeige, nie Pfad; Trennzeichen und führende Punkte entfernt
     expect(row.publicId).toMatch(/^[a-z2-7]{16}$/);
+  });
+
+  it("Titel aus dem Dateinamen enthält weder Pfadtrennzeichen noch Steuerzeichen", async () => {
+    const f = await fixture();
+    expect((await f.create(5, meta("image", "../../etc/passwd.jpg"))).status).toBe(201);
+    expect((await f.create(5, meta("image", "..\\win\\a\u0007b.png"))).status).toBe(201);
+    const titles = f.db
+      .select()
+      .from(media)
+      .all()
+      .map((m) => m.title);
+    expect(titles).toContain("etcpasswd");
+    expect(titles).toContain("winab");
+    for (const t of titles)
+      expect(["/", "\\", "\u0007"].some((c) => t.includes(c)) || t.startsWith(".")).toBe(false);
   });
 
   it("Fortsetzen: Teil-Upload, HEAD, Rest-PATCH ergibt vollständige Datei; danach processing + Job", async () => {

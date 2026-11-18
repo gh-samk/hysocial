@@ -98,7 +98,11 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
       });
     }
     const done = d.db.transaction((tx) => {
-      const cur = tx.select({ status: media.status }).from(media).where(eq(media.id, m.id)).get();
+      const cur = tx
+        .select({ status: media.status, publishedAt: media.publishedAt })
+        .from(media)
+        .where(eq(media.id, m.id))
+        .get();
       if (!cur) return false; // während der Verarbeitung gelöscht
       assertTransition(cur.status, "ready");
       tx.delete(mediaFile).where(eq(mediaFile.mediaId, m.id)).run();
@@ -106,6 +110,7 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
       tx.update(media)
         .set({
           status: "ready",
+          publishedAt: cur.publishedAt ?? now(), // nur beim ersten Übergang
           error: null,
           width: out.width,
           height: out.height,

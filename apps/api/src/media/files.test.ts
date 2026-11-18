@@ -117,6 +117,16 @@ describe("GET /api/files/:mediaId/:variant", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("original: nur Besitzer 200, alle anderen 404 (public, unlisted, password mit Signatur)", async () => {
+    for (const visibility of ["public", "unlisted", "password", "private"] as const) {
+      const f = await fixture({ visibility });
+      const q = new URLSearchParams(signFile(env, f.pid, "original", Date.now())).toString();
+      expect((await f.get(`/api/files/${f.pid}/original`)).status, visibility).toBe(404);
+      expect((await f.get(`/api/files/${f.pid}/original?${q}`)).status, visibility).toBe(404);
+      expect((await f.get(`/api/files/${f.pid}/original`, {}, f.cookie)).status).toBe(200);
+    }
+  });
+
   it("nicht fertig (processing): fremd 404, Besitzer 200", async () => {
     const f = await fixture({ status: "processing" });
     expect((await f.get(`/api/files/${f.pid}/web`)).status).toBe(404);
