@@ -1,0 +1,125 @@
+---
+import { createT } from "@hysocial/i18n";
+import Player from "../../components/Player.tsx";
+import UnlockForm from "../../components/UnlockForm.tsx";
+import { Notice } from "../../components/ui.tsx";
+import Base from "../../layouts/Base.astro";
+import { formatDate, formatDuration } from "../../lib/format.ts";
+import { relUrl } from "../../lib/media.ts";
+import { SECTION_KEY, SECTION_PATH, playerSources } from "../../lib/public.ts";
+import { jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
+import { localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const id = Astro.params.id ?? "";
+const res = await publicDetail(Astro.request, id);
+const m = res.data;
+const unavailable = !m && res.status !== 404; // API nicht erreichbar oder 5xx: kein Beitragsurteil
+if (!m) {
+  // Jeder 404 (unbekannt, Passwort, privat, nicht fertig) sieht gleich aus und nennt nichts vom Beitrag.
+  Astro.response.status = unavailable ? 503 : 404;
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+} else if (m.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+
+const back = m ? `${SECTION_PATH[m.type]}?lang=${locale}` : `/?lang=${locale}`;
+const title = m?.title?.trim() || t("media.untitled");
+const origin = siteOrigin();
+const ctx = { origin: origin ?? "", t, siteName: t("app.name") };
+const tags = m && origin ? ogTags(m, ctx) : [];
+const ld = m && origin ? jsonLd(m, ctx) : null;
+const file = (variant: string) => m?.files.find((f) => f.variant === variant);
+const display = file("display");
+const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
+const noindex = !m || robotsMeta(m.visibility) !== null;
+---
+
+<Base
+  locale={locale}
+  title={m ? title : t("visibility.gateNeutralTitle")}
+  noindex={noindex}
+  typeNav
+  current={m?.type}
+>
+  <Fragment slot="head">
+    {tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
+    {ld && <script type="application/ld+json" set:html={ld} />}
+  </Fragment>
+  {
+    m && (
+      <article class="post">
+        <p>
+          <a class="text-link" href={back}>
+            {t("media.backTo", { section: t(SECTION_KEY[m.type]) })}
+          </a>
+        </p>
+        <h1 class={m.title?.trim() ? undefined : "muted"}>{title}</h1>
+        {m.type === "image" && (
+          <figure class="post-figure">
+            {display ? (
+              <img
+                src={relUrl(display.url)}
+                alt={title}
+                width={m.width ?? display.width ?? undefined}
+                height={m.height ?? display.height ?? undefined}
+                decoding="async"
+              />
+            ) : (
+              <div class="media-frame">
+                <span class="muted">{t("media.noThumb")}</span>
+              </div>
+            )}
+          </figure>
+        )}
+        {m.type !== "image" && media && (
+          <Player
+            client:visible
+            locale={locale}
+            type={m.type}
+            src={media.src}
+            poster={media.poster}
+            title={title}
+            width={m.width}
+            height={m.height}
+          />
+        )}
+        {m.type !== "image" && !media && (
+          <Notice kind="danger">
+            <p>{t("player.error")}</p>
+          </Notice>
+        )}
+        <p class="muted post-meta">
+          {t("media.publishedOn", { date: formatDate(m.publishedAt ?? m.createdAt, locale) })}
+          {m.type !== "image" && m.durationMs !== null && (
+            <> · {t("player.durationLabel", { duration: formatDuration(m.durationMs) })}</>
+          )}
+        </p>
+        {m.description && <p class="post-desc">{m.description}</p>}
+      </article>
+    )
+  }
+  {
+    unavailable && (
+      <div class="card">
+        <h1>{t("errors.server")}</h1>
+        <a class="text-link" href={Astro.url.pathname + `?lang=${locale}`}>
+          {t("app.retry")}
+        </a>
+      </div>
+    )
+  }
+  {
+    !m && !unavailable && (
+      <div class="card">
+        <h1>{t("visibility.gateNeutralTitle")}</h1>
+        <p>{t("visibility.gateNeutralBody")}</p>
+        <UnlockForm client:load locale={locale} publicId={id} />
+        <p>
+          <a class="text-link" href={`/?lang=${locale}`}>
+            {t("visibility.gateHome")}
+          </a>
+        </p>
+      </div>
+    )
+  }
+</Base>

@@ -16,10 +16,14 @@ danach v1.0.0. Orchestrator Opus, Programmierer/Designer und Reparatur Sonnet, P
 
 Prüfstand M0: 131 Tests grün, Typecheck, Lint und Build sauber.
 
+**M1 Kern**: Schritte 1 bis 12 sind gebaut (Storage, Datenmodell, Datei-Auslieferung, tus-Upload,
+Worker, Prozessoren, Verwaltungs-API, Oberfläche, öffentliche Seiten, SEO, Docker/Compose mit
+Worker-Dienst). Es stehen aus: Rauchtest (Haiku, `docker compose up` auf sauberer Maschine) und
+die gebündelte Endprüfung nach M3. Version bleibt 0.1.0 bis zur Freigabe.
+
 ## Nächste Schritte
 
-1. M1 Kern: Detailplan `docs/plans/M1-kern.md`, dann bauen (tus-Upload, Worker, Storage-Adapter,
-   vier Typ-Bereiche, Sichtbarkeitsstufen, Beitragsseiten mit OG/schema.org, Sitemap, Raster).
+1. M1 Kern: Rauchtest aus `docs/plans/M1-kern.md` durchlaufen, Befunde beheben.
 2. M2 Teilen/Abonnieren, dann M3 Betrieb.
 3. Endprüfung: E2E-Runde, Fable-Runde, FIX, v1.0.0 (Tag nur mit Freigabe).
 
@@ -34,7 +38,7 @@ Prüfstand M0: 131 Tests grün, Typecheck, Lint und Build sauber.
 - `docs/design/design-spec.md` nennt noch `app.loading` und `setNewMethod` (im Code entfernt)
   und 147 statt 152 Schlüssel.
 - H4 `reauth`-Meldung fehlt, bis die Passwort-ändern-Seite gebaut wird.
-- amd64-Image nie gebaut.
+- amd64/arm64-Image mit ffmpeg und sharp nur in CI gebaut, nie auf einer echten Zielmaschine gestartet.
 
 ## Aufgaben für Samuel (nicht Code)
 

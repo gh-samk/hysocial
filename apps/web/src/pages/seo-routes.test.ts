@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET as robots } from "./robots.txt.ts";
+import { GET as sitemap } from "./sitemap.xml.ts";
+
+type Ctx = Parameters<typeof sitemap>[0];
+const ctx = (host: string) =>
+  ({
+    url: new URL(`http://${host}/sitemap.xml`),
+    request: new Request(`http://${host}/`, { headers: { host } }),
+  }) as unknown as Ctx;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("Sitemap und robots.txt", () => {
+  it("Host-Header ändert keine URL; abgefragt wird nur die öffentliche Liste", async () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (u: URL) => {
+      calls.push(u.pathname + u.search);
+      const first = !u.searchParams.has("cursor");
+      return Response.json({
+        items: [
+          {
+            publicId: first ? "aaaaaaaaaaaaaaaa" : "bbbbbbbbbbbbbbbb",
+            publishedAt: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+        nextCursor: first ? "c1" : null,
+      });
+    });
+    const res = await sitemap(ctx("evil.example"));
+    const body = await res.text();
+    expect(calls).toEqual(["/api/public/media", "/api/public/media?cursor=c1"]);
+    expect(body).toContain("https://hy.example.org/p/aaaaaaaaaaaaaaaa");
+    expect(body).toContain("https://hy.example.org/p/bbbbbbbbbbbbbbbb");
+    expect(body).not.toContain("evil.example");
+    expect(await (await robots(ctx("evil.example"))).text()).not.toContain("evil.example");
+  });
+
+  it("ohne APP_URL oder bei API-Fehler 503 statt falscher Adressen", async () => {
+    vi.stubEnv("APP_URL", "");
+    expect((await sitemap(ctx("evil.example"))).status).toBe(503);
+    expect((await robots(ctx("evil.example"))).status).toBe(503);
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    expect((await sitemap(ctx("x"))).status).toBe(503);
+  });
+});

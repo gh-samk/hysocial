@@ -1,16 +1,47 @@
 ---
 import { createT } from "@hysocial/i18n";
+import MediaGrid from "../components/MediaGrid.tsx";
 import Base from "../layouts/Base.astro";
-import { localeOf } from "../lib/server.ts";
+import { MEDIA_TYPES } from "../lib/media.ts";
+import { SECTION_KEY, SECTION_PATH, toGridItem } from "../lib/public.ts";
+import { localeOf, publicList } from "../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
+const lists = await Promise.all(MEDIA_TYPES.map((type) => publicList(type)));
+const sections = MEDIA_TYPES.map((type, i) => ({
+  type,
+  name: t(SECTION_KEY[type]),
+  items: (lists[i]!.data?.items ?? []).slice(0, 4).map(toGridItem),
+})).filter((s) => s.items.length > 0);
 ---
 
-<Base locale={locale} title={t("home.title")} noindex={false}>
-  <section class="home">
-    <h1>{t("home.title")}</h1>
-    <p>{t("home.body")}</p>
-    <p class="muted">{t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a></p>
-  </section>
+<Base locale={locale} title={sections.length ? t("app.name") : t("home.title")} noindex={false} typeNav>
+  <meta slot="head" name="description" content={t("seo.siteDescription", { name: t("app.name") })} />
+  {
+    sections.length ? (
+      <div class="public">
+        <h1 class="visually-hidden">{t("app.name")}</h1>
+        {sections.map((s) => (
+          <section class="home-section" aria-labelledby={`home-${s.type}`}>
+            <div class="home-section-head">
+              <h2 id={`home-${s.type}`}>{t("grid.homeSection", { section: s.name })}</h2>
+              <a class="text-link" href={`${SECTION_PATH[s.type]}?lang=${locale}`}>
+                {t("grid.viewAll")}
+              </a>
+            </div>
+            <MediaGrid client:load locale={locale} type={s.type} items={s.items} nextCursor={null} section={s.name} row />
+          </section>
+        ))}
+      </div>
+    ) : (
+      <section class="home">
+        <h1>{t("home.title")}</h1>
+        <p>{t("home.body")}</p>
+        <p class="muted">
+          {t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a>
+        </p>
+      </section>
+    )
+  }
 </Base>

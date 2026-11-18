@@ -108,11 +108,21 @@ export default function MediaList({ locale, csrf, initial, deleted }: Props) {
 
   // Aktualisierung nur solange etwas verarbeitet wird; Fehler im Hintergrund bleiben still.
   const polling = !failed && shouldPoll(page.items);
-  usePoll(polling, async () => {
+  const refresh = async () => {
     const mine = request.current;
     const r = await get(url({ type, status }));
     if (r.status === 200 && mine === request.current) setPage((p) => mergeFirstPage(p, r.data));
-  });
+  };
+  usePoll(polling, refresh);
+
+  // Der Upload meldet fertige Anlage per Fensterereignis: sofort nachladen statt auf den nächsten Abruf zu warten.
+  const latest = useRef(refresh);
+  latest.current = refresh;
+  useEffect(() => {
+    const on = () => void latest.current();
+    window.addEventListener("hysocial:media-changed", on);
+    return () => window.removeEventListener("hysocial:media-changed", on);
+  }, []);
 
   function filter(next: { type: MediaType | ""; status: MediaStatus | "" }) {
     setType(next.type);

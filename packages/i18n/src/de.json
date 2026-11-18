@@ -314,7 +314,9 @@
     "gateSubmitting": "Wird geprüft …",
     "gateWrong": "Das Passwort stimmt nicht. Prüfe die Schreibweise.",
     "gateExpired": "Die Freigabe ist abgelaufen. Gib das Passwort erneut ein.",
-    "gateHome": "Zur Startseite"
+    "gateHome": "Zur Startseite",
+    "gateNeutralTitle": "Beitrag nicht gefunden oder geschützt",
+    "gateNeutralBody": "Gib das Passwort ein, falls du eines bekommen hast."
   },
   "grid": {
     "navLabel": "Bereiche",
