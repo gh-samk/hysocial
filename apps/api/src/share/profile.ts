@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { embedPolicies, instanceProfile, media, owner, type Db } from "@hysocial/db";
+import { embedPolicies, instanceProfile, media, mediaFile, owner, type Db } from "@hysocial/db";
 import { bad, parse } from "../http.ts";
 import type { MediaRoutesEnv } from "../media/routes.ts";
 import { mediaViews, UUID, type Vars } from "../media/shared.ts";
@@ -147,7 +147,16 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
       author: s.author,
       category: s.category,
       explicit: s.explicit,
-      coverUrl: cover ? fileUrl(cover.publicId, "display", false) : null,
+      // JPEG-Variante für Podcast-Verzeichnisse (Apple akzeptiert kein WebP); ohne sie kein Cover im Feed.
+      coverUrl:
+        cover &&
+        db
+          .select({ id: mediaFile.id })
+          .from(mediaFile)
+          .where(and(eq(mediaFile.mediaId, cover.id), eq(mediaFile.variant, "feed")))
+          .get()
+          ? fileUrl(cover.publicId, "feed", false)
+          : null,
       embedPolicy: s.embedPolicy,
       embedOrigins: s.embedOrigins,
     });

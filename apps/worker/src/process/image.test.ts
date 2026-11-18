@@ -20,7 +20,7 @@ const jpeg = (w: number, h: number) =>
     .toBuffer();
 
 describe("processImage", () => {
-  it("erzeugt thumb 480 und display 1600 als WebP ohne EXIF/GPS, Maße stimmen", async () => {
+  it("erzeugt thumb 480, display 1600 (WebP) und feed 1500 (JPEG) ohne EXIF/GPS, Maße stimmen", async () => {
     const dir = tmp();
     const input = join(dir, "in");
     await writeFile(input, await jpeg(2400, 1200));
@@ -33,12 +33,18 @@ describe("processImage", () => {
       durationMs: null,
       original: { ext: "jpg", mime: "image/jpeg" },
     });
-    const [thumb, display] = r.files;
+    const [thumb, display, feed] = r.files;
     expect([thumb?.variant, thumb?.width, thumb?.height]).toEqual(["thumb", 480, 240]);
     expect([display?.variant, display?.width, display?.height]).toEqual(["display", 1600, 800]);
+    expect([feed?.variant, feed?.width, feed?.height, feed?.mime]).toEqual([
+      "feed",
+      1500,
+      750,
+      "image/jpeg",
+    ]);
     for (const f of r.files) {
       const m = await sharp(f.path).metadata();
-      expect(m.format).toBe("webp");
+      expect(m.format).toBe(f.variant === "feed" ? "jpeg" : "webp");
       expect(m.exif).toBeUndefined();
       expect([m.width, m.height]).toEqual([f.width, f.height]);
     }
@@ -52,7 +58,25 @@ describe("processImage", () => {
     expect(r.files.map((f) => [f.width, f.height])).toEqual([
       [300, 200],
       [300, 200],
+      [300, 200],
     ]);
+  });
+
+  it("feed ist auch bei transparenter PNG ein JPEG (Hintergrund weiß)", async () => {
+    const dir = tmp();
+    const input = join(dir, "in");
+    await writeFile(
+      input,
+      await sharp({
+        create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+      })
+        .png()
+        .toBuffer(),
+    );
+    const feed = (await processImage(input, dir)).files.find((f) => f.variant === "feed")!;
+    const { data, info } = await sharp(feed.path).raw().toBuffer({ resolveWithObject: true });
+    expect(info.channels).toBe(3);
+    expect([...data.subarray(0, 3)]).toEqual([255, 255, 255]);
   });
 
   it("Orientierung: Anzeigemaße des Originals sind gedreht", async () => {

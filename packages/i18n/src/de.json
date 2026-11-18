@@ -373,5 +373,12 @@
     "passwordTitle": "Geschützter Beitrag",
     "passwordDescription": "Dieser Beitrag ist mit einem Passwort geschützt.",
     "ogImageAlt": "Vorschaubild zu {title}"
+  },
+  "embed": {
+    "viewOn": "Auf {site} ansehen",
+    "frameTitle": "Eingebetteter Beitrag: {title}",
+    "unavailableTitle": "Dieser Beitrag kann hier nicht gezeigt werden",
+    "unavailableBody": "Er ist nicht öffentlich, wurde entfernt, oder das Einbetten ist abgeschaltet.",
+    "openSite": "{site} öffnen"
   }
 }

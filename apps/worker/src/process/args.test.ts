@@ -182,6 +182,13 @@ describe("ffmpeg-Argumente", () => {
         "/data/tmp/work/job-1/out",
       ]
     `);
+    // Variante feed: Box 1500, Cover von 2000 px wird verkleinert, ein kleineres nie vergrößert.
+    expect(
+      buildCoverArgs({ ...a, cover: { index: 1, width: 2000, height: 1000 } }, IN, OUT, 1500),
+    ).toContain("scale=1500:750");
+    expect(
+      buildCoverArgs({ ...a, cover: { index: 1, width: 600, height: 600 } }, IN, OUT, 1500),
+    ).toContain("scale=600:600");
   });
   it("Eingabe nie als Option lesbar: Pfade stehen nur hinter -i bzw. am Ende, alle absolut", () => {
     for (const args of [buildVideoArgs(base, IN, OUT), buildPosterArgs(base, IN, OUT)]) {

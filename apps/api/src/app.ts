@@ -9,6 +9,8 @@ import { authRoutes, type AuthEnv } from "./auth.ts";
 import { collectionRoutes } from "./collections.ts";
 import { fileRoutes } from "./media/files.ts";
 import { mediaRoutes } from "./media/routes.ts";
+import { feedRoutes } from "./share/feed.ts";
+import { oembedRoutes } from "./share/oembed.ts";
 import { profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
@@ -88,6 +90,8 @@ export function createApp(
   app.route(UPLOAD_PATH, uploadRoutes(env, db));
   app.route("/api", collectionRoutes(env, db));
   app.route("/api", profileRoutes(env, db));
+  app.route("/api", oembedRoutes(env, db));
+  app.route("/api", feedRoutes(db));
   if (opts.storage) {
     app.route("/api/files", fileRoutes(env, db, opts.storage));
     app.route("/api", mediaRoutes(env, db, opts.storage));

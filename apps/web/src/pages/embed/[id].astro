@@ -1,0 +1,170 @@
+---
+import "../../styles/tokens.css";
+import { createT } from "@hysocial/i18n";
+import { relUrl } from "../../lib/media.ts";
+import { playerSources } from "../../lib/public.ts";
+import { publicDetail, siteOrigin } from "../../lib/server.ts";
+import { embedSite } from "../../lib/site.ts";
+
+const site = await embedSite();
+const locale = site?.language ?? "de";
+const t = createT(locale);
+const siteName = site?.title || t("app.name");
+// Ohne Cookie-Header: die Freigabe eines Passwort-Beitrags gilt hier nie; password/private/nicht fertig/unbekannt sind 404.
+const res =
+  site && site.embedPolicy !== "off"
+    ? await publicDetail(new Request(Astro.url), Astro.params.id ?? "")
+    : null;
+const m = res?.data && res.data.visibility !== "password" ? res.data : null;
+if (!m) Astro.response.status = res && res.status !== 404 ? 503 : 404; // API-Fehler ist kein Beitragsurteil
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+
+const title = m?.title?.trim() || t("media.untitled");
+const home = `${siteOrigin() ?? ""}/`;
+const postUrl = m ? `${siteOrigin() ?? ""}/p/${m.publicId}` : home;
+const display = m?.files.find((f) => f.variant === "display");
+const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
+---
+
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>{m ? title : t("embed.unavailableTitle")}</title>
+  </head>
+  <body>
+    <main class={`embed${m ? ` embed-${m.type}` : ""}`}>
+      {
+        m ? (
+          <>
+            <h1 class="visually-hidden">{title}</h1>
+            <div class="embed-media">
+              {m.type === "image" &&
+                (display ? (
+                  <img
+                    src={relUrl(display.url)}
+                    alt={title}
+                    width={m.width ?? display.width ?? undefined}
+                    height={m.height ?? display.height ?? undefined}
+                    decoding="async"
+                  />
+                ) : null)}
+              {m.type === "podcast" && media && (
+                <>
+                  {media.poster && <img class="embed-cover" src={media.poster} alt="" />}
+                  <audio controls preload="none" src={media.src} aria-label={title}>
+                    {t("player.unsupported")}
+                  </audio>
+                </>
+              )}
+              {(m.type === "video" || m.type === "reel") && media && (
+                <video
+                  controls
+                  preload="none"
+                  playsinline
+                  poster={media.poster ?? undefined}
+                  src={media.src}
+                  aria-label={title}
+                >
+                  {t("player.unsupported")}
+                </video>
+              )}
+            </div>
+            <p class="embed-link">
+              <span class="embed-title" title={title}>
+                {title}
+              </span>
+              <a
+                href={postUrl}
+                target="_blank"
+                rel="noopener"
+                aria-label={`${t("embed.viewOn", { site: siteName })}: ${title}`}
+              >
+                {t("embed.viewOn", { site: siteName })}
+              </a>
+            </p>
+          </>
+        ) : (
+          <div class="embed-gone">
+            <h1>{t("embed.unavailableTitle")}</h1>
+            <p>{t("embed.unavailableBody")}</p>
+            <a href={home}>{t("embed.openSite", { site: siteName })}</a>
+          </div>
+        )
+      }
+    </main>
+  </body>
+</html>
+
+<style>
+  .embed {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .embed-gone {
+    grid-row: 1 / -1;
+    padding: var(--space-5);
+  }
+  .embed-media {
+    min-height: 0;
+    display: grid;
+    background: var(--sunken);
+  }
+  .embed-media img,
+  .embed-media video {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+  .embed-podcast .embed-media {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+  .embed-cover {
+    width: var(--space-9);
+    height: auto;
+    aspect-ratio: var(--ratio-podcast);
+    border-radius: var(--radius-md);
+  }
+  .embed-media audio {
+    width: 100%;
+  }
+  @media (max-width: 29.99em) {
+    .embed-cover {
+      display: none;
+    }
+    .embed-podcast .embed-media {
+      grid-template-columns: 1fr;
+    }
+  }
+  .embed-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--tap);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+    max-width: none;
+  }
+  .embed-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
+  }
+  .embed-link a {
+    flex: none;
+    white-space: nowrap;
+  }
+</style>

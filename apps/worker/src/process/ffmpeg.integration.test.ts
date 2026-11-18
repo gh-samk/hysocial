@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { tmp } from "../test-helpers.ts";
 import { processMedia } from "./index.ts";
@@ -52,7 +53,7 @@ describe.skipIf(!ffmpegVorhanden)("ffmpeg-Integration", () => {
     expect(await probeFile(r.files[0]!.path, sig)).toMatchObject({ width: 1920, height: 1080 });
   }, 60_000);
 
-  it("Podcast (mp3 mit Cover) ergibt m4a + cover.jpg", async () => {
+  it("Podcast (mp3 mit Cover) ergibt m4a + cover.jpg + feed.jpg", async () => {
     const dir = tmp();
     const cover = await gen(dir, "c.png", [...lavfi("color=c=red:size=600x600"), "-frames:v", "1"]);
     const input = await gen(dir, "in.mp3", [
@@ -71,12 +72,17 @@ describe.skipIf(!ffmpegVorhanden)("ffmpeg-Integration", () => {
       "attached_pic",
     ]);
     const r = await processMedia({ id: "x", type: "podcast" }, input, dir, sig);
-    expect(r.files.map((f) => f.variant)).toEqual(["web", "cover"]);
+    expect(r.files.map((f) => f.variant)).toEqual(["web", "cover", "feed"]);
     expect(await probeFile(r.files[0]!.path, sig)).toMatchObject({
       kind: "audio",
       original: { ext: "m4a" },
     });
     expect(existsSync(r.files[1]!.path)).toBe(true);
+    expect(await sharp(r.files[2]!.path).metadata()).toMatchObject({
+      format: "jpeg",
+      width: 600,
+      height: 600,
+    });
   }, 60_000);
 
   it("lehnt kaputte und artfremde Dateien ab", async () => {

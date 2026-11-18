@@ -25,10 +25,10 @@ export const buildAudioArgs = (p: Probe, input: string, output: string): string[
   output,
 ];
 
-/** Nur mit eingebettetem Cover aufrufen. */
-export function buildCoverArgs(p: Probe, input: string, output: string): string[] {
+/** Nur mit eingebettetem Cover aufrufen; box = längste Seite (nie hochskaliert). */
+export function buildCoverArgs(p: Probe, input: string, output: string, box = 1200): string[] {
   const c = p.cover!;
-  const { width, height } = fit(c.width, c.height, 1200, 1200);
+  const { width, height } = fit(c.width, c.height, box, box);
   return [
     ...FFMPEG_BASE,
     "-i",
@@ -57,13 +57,19 @@ export async function processAudio(
   await run("ffmpeg", buildAudioArgs(p, input, out), { timeoutMs: encodeTimeout(p), signal });
   const files: Processed["files"] = [{ variant: "web", path: out, ext: "m4a", mime: "audio/mp4" }];
   if (p.cover) {
-    const cover = join(work, "cover.jpg");
-    try {
-      await run("ffmpeg", buildCoverArgs(p, input, cover), { timeoutMs: 60_000, signal });
-      files.push({ variant: "cover", path: cover, ext: "jpg", mime: "image/jpeg" });
-    } catch (e) {
-      // Das Cover ist optional; nur Abbruch (SIGTERM) zählt als Fehler.
-      if (signal.aborted || !(e instanceof FfmpegError)) throw e;
+    // cover (Seite/Player) und feed (JPEG bis 1500 px für Podcast-Verzeichnisse) aus dem eingebetteten Bild.
+    for (const [variant, box] of [
+      ["cover", 1200],
+      ["feed", 1500],
+    ] as const) {
+      const path = join(work, `${variant}.jpg`);
+      try {
+        await run("ffmpeg", buildCoverArgs(p, input, path, box), { timeoutMs: 60_000, signal });
+        files.push({ variant, path, ext: "jpg", mime: "image/jpeg" });
+      } catch (e) {
+        // Das Cover ist optional; nur Abbruch (SIGTERM) zählt als Fehler.
+        if (signal.aborted || !(e instanceof FfmpegError)) throw e;
+      }
     }
   }
   return { width: null, height: null, durationMs: p.durationMs, original: p.original, files };

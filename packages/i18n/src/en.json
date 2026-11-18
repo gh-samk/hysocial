@@ -373,5 +373,12 @@
     "passwordTitle": "Protected post",
     "passwordDescription": "This post is protected by a password.",
     "ogImageAlt": "Preview image for {title}"
+  },
+  "embed": {
+    "viewOn": "View on {site}",
+    "frameTitle": "Embedded post: {title}",
+    "unavailableTitle": "This post cannot be shown here",
+    "unavailableBody": "It is not public, was removed, or embedding is turned off.",
+    "openSite": "Open {site}"
   }
 }

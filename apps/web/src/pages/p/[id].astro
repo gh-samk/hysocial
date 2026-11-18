@@ -32,6 +32,11 @@ const ld = m && origin ? jsonLd(m, ctx) : null;
 const file = (variant: string) => m?.files.find((f) => f.variant === variant);
 const display = file("display");
 const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
+// oEmbed-Autodiscovery nur für public/unlisted (password/private nie); die API prüft Richtlinie und Rechte erneut.
+const oembedHref =
+  m && origin && (m.visibility === "public" || m.visibility === "unlisted")
+    ? `${origin}/api/oembed?${new URLSearchParams({ url: `${origin}/p/${m.publicId}`, format: "json" })}`
+    : null;
 const noindex = !m || robotsMeta(m.visibility) !== null;
 ---
 
@@ -45,6 +50,7 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
   <Fragment slot="head">
     {tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
     {canonical && <link rel="canonical" href={canonical} />}
+    {oembedHref && <link rel="alternate" type="application/json+oembed" href={oembedHref} />}
     {ld && <script type="application/ld+json" set:html={ld} />}
   </Fragment>
   {
