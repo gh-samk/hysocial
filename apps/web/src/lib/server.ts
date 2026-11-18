@@ -57,3 +57,25 @@ export async function adminGuard(
   }
   return { locale, me: me === "error" ? null : me };
 }
+
+/** Größtes erlaubtes Upload-Maß; die API erzwingt dasselbe aus MAX_UPLOAD_MB (Standard wie packages/config). */
+export const maxUploadBytes = () => (Number(process.env.MAX_UPLOAD_MB) || 4096) * 1024 * 1024;
+
+/** Öffentliche Adresse für Beitragslinks: APP_URL, nie der Host-Header (Plan E11); ohne APP_URL der eigene Ursprung. */
+export const appOrigin = (url: URL) => {
+  try {
+    return new URL(process.env.APP_URL ?? "").origin;
+  } catch {
+    return url.origin;
+  }
+};
+
+/** Abruf der Verwaltungs-API mit dem Cookie des Besuchers; status 0 = API nicht erreichbar, data nur bei 2xx. */
+export async function adminGet<T>(
+  request: Request,
+  path: string,
+): Promise<{ status: number; data: T | null }> {
+  const res = await api(path, request.headers.get("cookie"));
+  if (!res) return { status: 0, data: null };
+  return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
+}

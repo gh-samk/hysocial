@@ -16,7 +16,8 @@
     "astro": "^7.4.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@hysocial/i18n": "workspace:*"
+    "@hysocial/i18n": "workspace:*",
+    "tus-js-client": "4.3.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

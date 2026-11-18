@@ -36,3 +36,31 @@ export function verifyFile(
   const ok = safeEqual(mac(env, publicId, variant, exp), q.sig);
   return ok && exp * 1000 > nowMs;
 }
+
+export const UNLOCK_TTL_SEC = 12 * 3600;
+
+// Der Passwort-Hash fließt in die Signatur: ein neues Passwort macht alle alten Cookies ungültig.
+const unlockMac = (env: Key, publicId: string, passwordHash: string, exp: number) =>
+  createHmac("sha256", env.SESSION_SECRET)
+    .update(`unlock:${publicId}:${passwordHash}:${exp}`)
+    .digest("base64url");
+
+/** Cookie-Wert "<exp>.<mac>", gebunden an Medium und aktuelles Passwort. */
+export function signUnlock(env: Key, publicId: string, passwordHash: string, nowMs: number) {
+  const exp = Math.floor(nowMs / 1000) + UNLOCK_TTL_SEC;
+  return `${exp}.${unlockMac(env, publicId, passwordHash, exp)}`;
+}
+
+export function verifyUnlock(
+  env: Key,
+  publicId: string,
+  passwordHash: string | null,
+  value: string | undefined,
+  nowMs: number,
+): boolean {
+  const m = /^(\d{1,12})\.([\w-]{43})$/.exec(value ?? "");
+  if (!m || !passwordHash) return false;
+  const exp = Number(m[1]);
+  const ok = safeEqual(unlockMac(env, publicId, passwordHash, exp), m[2]!);
+  return ok && exp * 1000 > nowMs;
+}
