@@ -4,7 +4,6 @@ import AdminLayout from "../../layouts/AdminLayout.astro";
 import { adminGuard } from "../../lib/server.ts";
 
 const sections = {
-  media: ["admin.mediaTitle", "admin.mediaPlaceholder"],
   collections: ["admin.collectionsTitle", "admin.collectionsPlaceholder"],
   settings: ["admin.settingsTitle", "admin.settingsPlaceholder"],
 } as const satisfies Record<string, readonly [Key, Key]>;

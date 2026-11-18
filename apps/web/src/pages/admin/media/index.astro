@@ -1,0 +1,26 @@
+---
+import { createT } from "@hysocial/i18n";
+import MediaList from "../../../components/MediaList.tsx";
+import UploadPanel from "../../../components/UploadPanel.tsx";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import type { MediaPage } from "../../../lib/media.ts";
+import { adminGet, adminGuard, maxUploadBytes } from "../../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const csrf = g.me?.csrf ?? "";
+const list = g.me ? await adminGet<MediaPage>(Astro.request, "/api/media") : null;
+const deleted = Astro.url.searchParams.get("deleted") === "1";
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="media" title="admin.mediaTitle">
+  <h1>{t("admin.mediaTitle")}</h1>
+  <div class="media-admin">
+    <UploadPanel client:load locale={g.locale} csrf={csrf} maxBytes={maxUploadBytes()} />
+    <section aria-labelledby="media-list-title">
+      <h2 id="media-list-title">{t("media.listLabel")}</h2>
+      <MediaList client:load locale={g.locale} csrf={csrf} initial={list?.data ?? null} deleted={deleted} />
+    </section>
+  </div>
+</AdminLayout>

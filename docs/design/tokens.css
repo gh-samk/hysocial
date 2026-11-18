@@ -41,6 +41,12 @@
   --sidebar-w: 15rem;
   --tap: 2.75rem;             /* 44px Mindestgroesse */
 
+  /* Seitenverhaeltnisse der Medienfelder (M1) */
+  --ratio-image: 4 / 3;
+  --ratio-reel: 9 / 16;
+  --ratio-video: 16 / 9;
+  --ratio-podcast: 1 / 1;
+
   /* Radien */
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;

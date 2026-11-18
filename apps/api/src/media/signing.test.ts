@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signFile, verifyFile } from "./signing.ts";
+import { signFile, signUnlock, verifyFile, verifyUnlock } from "./signing.ts";
 
 const env = { SESSION_SECRET: "secret-secret-secret-1" };
 const NOW = 1_700_000_000_000;
@@ -39,5 +39,18 @@ describe("Datei-Signaturen", () => {
     expect(verifyFile(env, "abcdefghijklmnop", "web", {}, NOW)).toBe(false);
     expect(verifyFile(env, "abcdefghijklmnop", "web", { exp: "1e12", sig }, NOW)).toBe(false);
     expect(verifyFile(env, "abcdefghijklmnop", "web", { exp, sig: "" }, NOW)).toBe(false);
+  });
+});
+
+describe("Unlock-Cookie", () => {
+  const v = signUnlock(env, "abcdefghijklmnop", "hash-1", NOW);
+  it("gültig, abgelaufen, anderes Medium, neues Passwort, Müll", () => {
+    expect(verifyUnlock(env, "abcdefghijklmnop", "hash-1", v, NOW)).toBe(true);
+    expect(verifyUnlock(env, "abcdefghijklmnop", "hash-1", v, NOW + 12 * 3600_000)).toBe(false);
+    expect(verifyUnlock(env, "bbcdefghijklmnop", "hash-1", v, NOW)).toBe(false);
+    expect(verifyUnlock(env, "abcdefghijklmnop", "hash-2", v, NOW)).toBe(false);
+    expect(verifyUnlock(env, "abcdefghijklmnop", null, v, NOW)).toBe(false);
+    expect(verifyUnlock(env, "abcdefghijklmnop", "hash-1", "x.y", NOW)).toBe(false);
+    expect(verifyUnlock(env, "abcdefghijklmnop", "hash-1", undefined, NOW)).toBe(false);
   });
 });

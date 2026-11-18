@@ -1,0 +1,20 @@
+{
+  "name": "@hysocial/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@hysocial/config": "workspace:*",
+    "@hysocial/db": "workspace:*",
+    "@hysocial/storage": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "sharp": "0.35.5"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
