@@ -40,6 +40,14 @@ Uploads laufen fortsetzbar (tus) über `/api/uploads`; der Worker (eigener Compo
 
 Die SQLite-Datei in `DATA_DIR` muss auf lokalem Disk bleiben, nie auf einem Netzwerk-Mount. Originale bleiben dauerhaft erhalten (Speicher gegen Qualität), sind aber nur für den Besitzer abrufbar (sie enthalten Metadaten wie GPS); Löschen entfernt alles. Bei S3 leitet die API nach der Rechteprüfung auf eine 60 Sekunden gültige Presigned-URL weiter.
 
+### Teilen und Abonnieren
+
+- **Feeds** (nur öffentliche Beiträge, die neuesten 50): alle Beiträge `/feed.xml`, je Typ `/feed/images.xml`, `/feed/reels.xml`, `/feed/videos.xml`, `/feed/podcasts.xml`, je öffentlicher Sammlung `/feed/c-<id>.xml`. Die Adressen stehen in der Verwaltung unter „Teilen“ und im Kopf der Seiten (Autodiscovery).
+- **Podcast-App**: `/feed/podcasts.xml` in der App als Feed-Adresse eintragen. Für Verzeichnisse wie Apple Podcasts braucht die Instanz unter „Teilen“ Name, Beschreibung und ein öffentliches Cover mit mindestens 1400 Pixel.
+- **Einbetten**: Auf jeder öffentlichen Beitragsseite und bei „Nur mit Link“ zeigt „Teilen“ einen `<iframe>`-Code (`/embed/<id>`, ohne Autoplay, ohne Cookies).
+- **Embed-Richtlinie** (Verwaltung, „Teilen“): _Überall_, _Nur bestimmte Seiten_ (Liste von `https://host`-Ursprüngen, `*.` am Anfang erlaubt) oder _Nirgends_. Sie wird als `frame-ancestors` ausgeliefert. Der Reverse-Proxy darf für `/embed/*` keine eigenen Frame-Header setzen. Beiträge mit Passwort und private Beiträge lassen sich nie einbetten.
+- **Suche**: `/search` durchsucht Titel, Beschreibungen und Tags öffentlicher Beiträge (30 Anfragen je Minute und IP). Tags stehen auf der Beitragsseite und führen zu `/tag/<tag>`; Sammlungen unter `/c`.
+
 ### Hosting mit saas-instant
 
 [saas-instant](https://github.com/gh-samk/saas-instant) legt Instanzen an und verwaltet sie. Die Datei [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) beschreibt HySocial dafür: Health `/api/health`, Setup-Status `/api/setup-status`, Kennzahlen `/api/metrics` (Bearer `METRICS_TOKEN`), Einladungslink `/setup?token=…`. `SETUP_TOKEN`, `METRICS_TOKEN` und Secrets setzt die Verwaltung selbst.
@@ -81,6 +89,14 @@ Uploads are resumable (tus) via `/api/uploads`; the worker (separate Compose ser
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty               | Required for `s3`; `S3_REGION` defaults to `us-east-1`                      |
 
 The SQLite file in `DATA_DIR` must stay on a local disk, never on a network mount. Originals are kept permanently (storage over quality) but are only retrievable by the owner (they contain metadata such as GPS); deleting removes everything. With S3 the API redirects to a presigned URL valid for 60 seconds after the permission check.
+
+### Sharing and subscribing
+
+- **Feeds** (public posts only, newest 50): all posts `/feed.xml`, per type `/feed/images.xml`, `/feed/reels.xml`, `/feed/videos.xml`, `/feed/podcasts.xml`, per public collection `/feed/c-<id>.xml`. The addresses are listed in the admin under “Share” and in the page head (autodiscovery).
+- **Podcast app**: add `/feed/podcasts.xml` as the feed address. For directories such as Apple Podcasts the instance needs a name, description and a public cover of at least 1400 pixels under “Share”.
+- **Embedding**: on every public post page and for “Link only” posts, “Share” shows an `<iframe>` code (`/embed/<id>`, no autoplay, no cookies).
+- **Embed policy** (admin, “Share”): _Anywhere_, _Only certain sites_ (list of `https://host` origins, a leading `*.` is allowed) or _Nowhere_. It is served as `frame-ancestors`. The reverse proxy must not set its own frame headers for `/embed/*`. Password-protected and private posts can never be embedded.
+- **Search**: `/search` searches titles, descriptions and tags of public posts (30 requests per minute per IP). Tags appear on the post page and lead to `/tag/<tag>`; collections live under `/c`.
 
 ### Hosting with saas-instant
 

@@ -5,6 +5,7 @@ import type { MediaType } from "../lib/media.ts";
 import { typeSlug } from "../lib/feed.ts";
 import { DESC_KEY, SECTION_KEY, SECTION_PATH, toGridItem, toReel } from "../lib/public.ts";
 import { localeOf, publicList, siteOrigin } from "../lib/server.ts";
+import FeedHint from "./FeedHint.astro";
 import MediaGrid from "./MediaGrid.tsx";
 import ReelViewer from "./ReelViewer.tsx";
 import { Notice } from "./ui.tsx";
@@ -28,6 +29,12 @@ if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
   </Fragment>
   <div class="public">
     <h1>{section}</h1>
+    <FeedHint
+      locale={locale}
+      href={`/feed/${typeSlug(type)}.xml`}
+      label={type === "podcast" ? "feed.subscribePodcasts" : "feed.subscribe"}
+      hint={type === "podcast" ? "feed.podcastHint" : "feed.hint"}
+    />
     {
       state === "error" && (
         <Notice kind="danger">

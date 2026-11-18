@@ -1,0 +1,43 @@
+---
+import { createT } from "@hysocial/i18n";
+import MediaGrid from "../components/MediaGrid.tsx";
+import SearchForm from "../components/SearchForm.tsx";
+import Base from "../layouts/Base.astro";
+import { searchApiUrl, searchInput, searchState, toGridItem } from "../lib/public.ts";
+import { localeOf, publicSearch } from "../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const input = searchInput(Astro.url.searchParams.get("q") ?? "");
+const { q } = input;
+const res = q && input.hasTerms ? await publicSearch(Astro.request, q, Astro.url.searchParams.get("cursor")) : null;
+const state = searchState(input, res);
+if (state === "rateLimited") Astro.response.status = 429;
+if (state === "error") Astro.response.status = 503;
+const items = (res?.data?.items ?? []).map(toGridItem);
+// Suchseiten gehören nicht in den Index: Base setzt noindex (Standard), robots.txt sperrt /search.
+---
+
+<Base locale={locale} title={t("search.title")} typeNav current="search" feed={null}>
+  <div class="public">
+    <SearchForm
+      locale={locale}
+      q={q}
+      state={state}
+      truncated={input.truncated}
+      retryHref={Astro.url.pathname + Astro.url.search}
+    />
+    {
+      state === "results" && (
+        <MediaGrid
+          client:load
+          locale={locale}
+          items={items}
+          nextCursor={res?.data?.nextCursor ?? null}
+          section={t("search.title")}
+          more={{ api: searchApiUrl(q), page: `?${new URLSearchParams({ q })}` }}
+        />
+      )
+    }
+  </div>
+</Base>

@@ -3,6 +3,7 @@ import { createT } from "@hysocial/i18n";
 import {
   SITEMAP_MAX,
   canonicalUrl,
+  collectionSeo,
   isoDuration,
   jsonLd,
   ogTags,
@@ -165,6 +166,44 @@ describe("robotsTxt", () => {
     const txt = robotsTxt("https://hy.example.org");
     expect(txt).toContain("Disallow: /admin\n");
     expect(txt).toContain("Disallow: /api/\n");
+    expect(txt).toContain("Disallow: /search\n");
+    expect(txt).toContain("Disallow: /embed/\n");
     expect(txt).toContain("Sitemap: https://hy.example.org/sitemap.xml");
+  });
+});
+
+describe("Sammlungen im SEO", () => {
+  const col = (visibility: "public" | "unlisted") => ({
+    publicId: "cccccccccccccccc",
+    title: 'Reise "Nord"',
+    description: "",
+    visibility,
+  });
+  it("public: indexierbar, canonical und Vorschau-Tags", () => {
+    const s = collectionSeo(col("public"), ctx);
+    expect(s.noindex).toBe(false);
+    expect(s.canonical).toBe("https://hy.example.org/c/cccccccccccccccc");
+    expect(s.tags).toContainEqual([
+      "property",
+      "og:url",
+      "https://hy.example.org/c/cccccccccccccccc",
+    ]);
+    expect(s.tags).toContainEqual(["property", "og:title", 'Reise "Nord" · HySocial']);
+    expect(s.tags.find((x) => x[1] === "description")![2]).toContain("Reise");
+  });
+  it("unlisted: noindex, kein canonical, Vorschau bleibt", () => {
+    const s = collectionSeo(col("unlisted"), ctx);
+    expect(s.noindex).toBe(true);
+    expect(s.canonical).toBeNull();
+    expect(s.tags.some((x) => x[1] === "og:title")).toBe(true);
+  });
+  it("Beschreibung auf 160 Zeichen gekürzt", () => {
+    const s = collectionSeo({ ...col("public"), description: "ä".repeat(300) }, ctx);
+    expect(s.tags.find((x) => x[1] === "description")![2]).toHaveLength(160);
+  });
+  it("Sitemap: Sammlungen ohne lastmod vor den Beiträgen", () => {
+    const xml = sitemapXml("https://o", [], undefined, [{ publicId: "cccccccccccccccc" }])!;
+    expect(xml).toContain("<url><loc>https://o/c/cccccccccccccccc</loc></url>");
+    expect(xml).not.toContain("lastmod");
   });
 });

@@ -15,11 +15,15 @@ afterEach(() => {
 });
 
 describe("Sitemap und robots.txt", () => {
-  it("Host-Header ändert keine URL; abgefragt wird nur die öffentliche Liste", async () => {
+  it("Host-Header ändert keine URL; abgefragt werden nur die öffentlichen Listen", async () => {
     vi.stubEnv("APP_URL", "https://hy.example.org");
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (u: URL) => {
       calls.push(u.pathname + u.search);
+      if (u.pathname === "/api/public/collections")
+        return Response.json({
+          items: [{ publicId: "cccccccccccccccc", title: "T", description: "" }],
+        });
       const first = !u.searchParams.has("cursor");
       return Response.json({
         items: [
@@ -34,7 +38,12 @@ describe("Sitemap und robots.txt", () => {
     });
     const res = await sitemap(ctx("evil.example"));
     const body = await res.text();
-    expect(calls).toEqual(["/api/public/media", "/api/public/media?cursor=c1"]);
+    expect(calls).toEqual([
+      "/api/public/media",
+      "/api/public/media?cursor=c1",
+      "/api/public/collections",
+    ]);
+    expect(body).toContain("https://hy.example.org/c/cccccccccccccccc");
     expect(body).toContain("https://hy.example.org/p/aaaaaaaaaaaaaaaa");
     expect(body).toContain("https://hy.example.org/p/bbbbbbbbbbbbbbbb");
     expect(body).not.toContain("evil.example");

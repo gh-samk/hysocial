@@ -1,0 +1,19 @@
+---
+import { createT, type Key, type Locale } from "@hysocial/i18n";
+import { Icon } from "./ui.tsx";
+
+/** Eine Zeile unter der Überschrift: Link auf den passenden Feed plus Hilfetext (kein Button, keine Zahl). */
+const { locale, href, label, hint } = Astro.props as {
+  locale: Locale;
+  href: string;
+  label: Key;
+  hint: Key;
+};
+const t = createT(locale);
+const hintId = "feed-hint-text";
+---
+
+<p class="feed-hint">
+  <a class="text-link" href={href} aria-describedby={hintId}><Icon name="rss" size={16} />{t(label)}</a>
+  <span class="help" id={hintId}>{t(hint)}</span>
+</p>

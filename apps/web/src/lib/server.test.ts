@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adminGet, appOrigin, getMe, publicDetail, siteOrigin, unlockCookieOf } from "./server.ts";
+import {
+  adminGet,
+  appOrigin,
+  getMe,
+  publicDetail,
+  publicSearch,
+  siteOrigin,
+  visitorIp,
+  unlockCookieOf,
+} from "./server.ts";
 
 const request = new Request("http://localhost/admin");
 const reply = (status: number, body: unknown = {}) =>
@@ -85,5 +94,22 @@ describe("publicDetail und siteOrigin", () => {
     expect(siteOrigin()).toBe("https://hy.example.org");
     vi.stubEnv("APP_URL", "");
     expect(siteOrigin()).toBeNull();
+  });
+});
+
+describe("Suche", () => {
+  it("reicht die Besucher-Adresse (letzter X-Forwarded-For-Eintrag) und q kodiert an die API", async () => {
+    let seen: { url: string; ip: string | null } | null = null;
+    vi.stubGlobal("fetch", async (u: URL, init: RequestInit) => {
+      seen = { url: u.pathname + u.search, ip: new Headers(init.headers).get("x-forwarded-for") };
+      return new Response("{}", { status: 429 });
+    });
+    const req = new Request("http://x/search", {
+      headers: { "x-forwarded-for": "1.1.1.1, 9.9.9.9" },
+    });
+    const res = await publicSearch(req, '"><b>');
+    expect(res).toEqual({ status: 429, data: null });
+    expect(seen).toEqual({ url: "/api/public/search?q=%22%3E%3Cb%3E", ip: "9.9.9.9" });
+    expect(visitorIp(new Request("http://x/"))).toEqual({});
   });
 });

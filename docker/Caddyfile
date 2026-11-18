@@ -1,5 +1,9 @@
 # APP_URL (z. B. https://hy.example.org) ist die Site-Adresse: https:// = automatisches HTTPS, http:// = ohne.
 {$APP_URL} {
+	# Nur dieser Header kommt von Caddy. Frame-Schutz (frame-ancestors, auch für /embed/*) setzt die Astro-Middleware je Seite;
+	# hier darf nie CSP oder X-Frame-Options gesetzt werden, sonst überschreibt es die Einbettungsrichtlinie.
+	header X-Content-Type-Options nosniff
+
 	# Uploads (tus): nicht puffern, kein Zeitlimit (Caddy-Standard), Grenze wie MAX_UPLOAD_MB.
 	# Dateien liefert ausschließlich die API (Rechteprüfung); kein file_server.
 	handle /api/uploads* {
@@ -12,6 +16,11 @@
 	}
 	handle /api/* {
 		reverse_proxy app:3001
+	}
+	# Feeds (/feed.xml, /feed/*.xml) und die Embed-Seite rendert Astro, wie alle übrigen Seiten.
+	@astro path /feed* /embed/*
+	handle @astro {
+		reverse_proxy app:4321
 	}
 	handle {
 		reverse_proxy app:4321
