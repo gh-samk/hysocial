@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post, type ApiResult } from "../lib/client.ts";
-import { messageFor, setupCheckPhase } from "../lib/outcome.ts";
+import { setupCheckPhase, setupMessage, settleCreate } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { useHeadingFocus } from "../lib/useHeadingFocus.ts";
 import { Button, ErrorSummary, Field, Notice } from "./ui.tsx";
@@ -40,7 +40,7 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
     post("/api/setup/check", { token }).then((r) => {
       const next = setupCheckPhase(r);
       setPhase(next);
-      if (next === "account" && r.status !== 204) setError(messageFor(t, r));
+      if (next === "account" && r.status !== 204) setError(setupMessage(t, r));
     });
   }, []);
 
@@ -56,7 +56,7 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
     setBusy(false);
     if (r.status === 410) return setPhase("gone");
     if (r.status === 403 && r.data.error !== "csrf") return setPhase("invalid");
-    setError(messageFor(t, r));
+    setError(setupMessage(t, r));
   }
 
   function toMethod(e: React.SubmitEvent) {
@@ -87,22 +87,22 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
         const response = await startRegistration({ optionsJSON: o.data.options });
         if (attempt !== run.current) return;
         body = { ...account, method, challengeId: o.data.challengeId, response };
-      } catch {
+      } catch (err) {
         if (attempt !== run.current) return;
         setBusy(false);
-        return setError(t("errors.passkeyCancelled"));
+        const cancelled = err instanceof Error && err.name === "NotAllowedError";
+        return setError(t(cancelled ? "errors.passkeyCancelled" : "errors.server"));
       }
     }
     setBusy(true);
     const r = await post<{ recoveryCodes: string[] }>("/api/setup", body);
-    // Erfolg nie verwerfen: Konto ist angelegt, die Codes gibt es nur einmal.
-    if (r.status === 201) {
+    const verdict = settleCreate(attempt !== run.current, r.status);
+    if (verdict === "adopt") {
       setBusy(false);
       setCodes(r.data.recoveryCodes);
       return setPhase("codes");
     }
-    if (attempt !== run.current) return;
-    failed(r);
+    if (verdict === "handle") failed(r);
   }
 
   async function copy() {
@@ -341,7 +341,7 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
               {t("setup.recoveryDownload")}
             </Button>
           </div>
-          <p className="help" aria-live="polite">
+          <p className="help" role="status">
             {hint}
           </p>
           <label className="check">

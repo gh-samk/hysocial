@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createT } from "@hysocial/i18n";
-import { classify, messageFor, setupCheckPhase } from "./outcome.ts";
+import { classify, messageFor, settleCreate, setupCheckPhase, setupMessage } from "./outcome.ts";
 
 const r = (status: number, data: Record<string, unknown> = {}) => ({ status, data });
 const t = createT("de");
@@ -50,5 +50,24 @@ describe("setupCheckPhase", () => {
     [r(401), "invalid"],
   ] as const)("%j -> %s", (res, expected) => {
     expect(setupCheckPhase(res)).toBe(expected);
+  });
+});
+
+describe("setupMessage", () => {
+  it("csrf: Setup-Text, sonst wie messageFor", () => {
+    expect(setupMessage(t, r(403, { error: "csrf" }))).toBe(t("setup.wrongOrigin"));
+    expect(setupMessage(t, r(403, { error: "csrf" }))).not.toBe(t("errors.wrongOrigin"));
+    expect(setupMessage(t, r(0))).toBe(t("errors.network"));
+  });
+});
+
+describe("settleCreate", () => {
+  it.each([
+    [true, 201, "adopt"],
+    [true, 400, "ignore"],
+    [false, 201, "adopt"],
+    [false, 400, "handle"],
+  ] as const)("veraltet=%s status=%s -> %s", (stale, status, expected) => {
+    expect(settleCreate(stale, status)).toBe(expected);
   });
 });
