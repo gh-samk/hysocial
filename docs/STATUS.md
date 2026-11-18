@@ -1,37 +1,27 @@
 # Projektstand HySocial
 
-Stand: 2026-11-17 · Version im Repo: 0.1.0 (noch nicht getaggt) · Branch `main`
+Stand: 2026-11-18 · Version im Repo: 0.1.0 (noch nicht getaggt) · Branch `main`
 
 ## Wo wir sind
 
-**M0 Fundament** ist implementiert und mehrfach geprüft, aber noch nicht abgenommen.
-Der Stand ist als Zwischenstand committet. Es gibt noch keinen Tag und kein Release.
+**M0 Fundament** ist fertig und abgenommen (Tester PASS-Stand nach Runde 5, Design-Stichprobe ohne
+offene Befunde bis auf die Überschrift bei 768 px, die per Rechnung behoben ist und in der
+End-E2E-Runde im Browser gegengeprüft wird). Version im Repo 0.1.0, noch kein Tag.
 
-Fertig (Schritte 1–10 aus `docs/plans/M0-fundament.md`):
-Monorepo (pnpm), API (Hono), Web (Astro + React-Inseln), Einrichtung per Setup-Link,
-Anmeldung mit Passkey und Passwort, Wiederherstellungscodes, Passwort-Reset (nur mit SMTP),
-Rate-Limit in SQLite, `/api/health`, `/api/setup-status`, `/api/metrics`, DE/EN-Texte,
-Docker + Caddy, CI, release-please, Doku, AGPL-3.0.
+Entscheidung vom 2026-11-18: **M1 bis M3 am Stück bauen**, pro Meilenstein Selbsttests des
+Programmierers plus ein kurzer Rauchtest (Haiku), am Ende **eine gebündelte E2E-Runde**
+(Haiku führt aus, Sonnet bewertet Fehlschläge), dann **eine Sicherheits- und Fehlerrunde mit Fable**,
+danach v1.0.0. Orchestrator Opus, Programmierer/Designer und Reparatur Sonnet, Prüfer Haiku
+(bei zu vielen Fehlern Sonnet). Samuel wird benachrichtigt, wenn die Endprüfung erreicht ist.
 
-Prüfstand: 126 Tests grün, Typecheck, Lint und Build sauber (Stand letzte FIX-Runde 4).
-Tester: vier Runden, alle Findings der Runden 1–4 sind behoben.
+Prüfstand M0: 131 Tests grün, Typecheck, Lint und Build sauber.
 
-## Was offen ist (Reihenfolge)
+## Nächste Schritte
 
-1. **Design-Nachprüfung im Browser** (`team-design-tester`). Wurde abgebrochen, weil Dutzende
-   Browserfenster aufgingen. Beim nächsten Lauf Stichproben statt voller Matrix, ein Browser,
-   vorher ansagen. Zu prüfen: Fehlerzusammenfassung verschwindet bei gültigen Feldern (Login,
-   Recovery, Reset, Setup), Überschrift ohne Trennung mitten im Wort, Admin-Drawer „Menü",
-   Setup-Zurück ohne „undefined:", `/setup` über falsche Adresse, Radios während busy gesperrt.
-2. **Letzte Tester-Nachprüfung** (`team-tester`, kurz): W1–W3 aus Runde 4 sind behoben und
-   durch Tests belegt, aber vom Tester noch nicht bestätigt.
-3. **Sicherheitsprüfung** (`team-sicherheitspruefer`, Fable 5.2) erst nach PASS von 1 und 2.
-   Dabei prüfen: amd64/x64-gnu-argon2 im Lockfile, Coolify-Kompatibilität des mitgelieferten
-   Caddy (saas-instant erwartet evtl. `docker-compose.coolify.yml`).
-4. Findings per `team-programmierer` (FIX) beheben, `team-tester` Nachprüfung.
-5. Tag `v0.1.0` setzen. Nur mit Freigabe von Samuel.
-6. Dann **M1 Kern** planen (Detailplan vor Beginn, wie bei M0), danach M2, M3 → **v1.0.0**
-   öffentlich auf github.com/gh-samk.
+1. M1 Kern: Detailplan `docs/plans/M1-kern.md`, dann bauen (tus-Upload, Worker, Storage-Adapter,
+   vier Typ-Bereiche, Sichtbarkeitsstufen, Beitragsseiten mit OG/schema.org, Sitemap, Raster).
+2. M2 Teilen/Abonnieren, dann M3 Betrieb.
+3. Endprüfung: E2E-Runde, Fable-Runde, FIX, v1.0.0 (Tag nur mit Freigabe).
 
 ## Bekannte Lücken in M0 (bewusst offen)
 

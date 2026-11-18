@@ -35,6 +35,17 @@ export function messageFor(t: T, r: ApiResult): string {
   }
 }
 
+/** Wie messageFor, aber im Einrichtungsablauf mit der dort passenden Origin-Meldung. */
+export function setupMessage(t: T, r: ApiResult): string {
+  return classify(r) === "csrf" ? t("setup.wrongOrigin") : messageFor(t, r);
+}
+
+/** Antwort auf das Anlegen: ein veralteter Versuch (Methodenwechsel) zählt nur bei Erfolg, weil das Konto dann existiert und die Codes nur einmal kommen. */
+export function settleCreate(stale: boolean, status: number): "adopt" | "ignore" | "handle" {
+  if (status === 201) return "adopt";
+  return stale ? "ignore" : "handle";
+}
+
 /** Erst-Check des Einrichtungslinks: Phase und (bei Netz-, Server-, Origin- und Limitfehlern) eine Meldung statt "ungültig". */
 export function setupCheckPhase(r: ApiResult): "account" | "gone" | "invalid" {
   if (r.status === 204) return "account";

@@ -135,6 +135,8 @@ input {
 .card > h1,
 .card > div > h1 {
   margin-top: 0;
+  /* 22 Zeichen "Wiederherstellungscode" x 0,62em x 24px = 327px <= 352px Karteninnenbreite */
+  font-size: var(--text-xl);
 }
 @media (min-width: 48em) {
   .card {
