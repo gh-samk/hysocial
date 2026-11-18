@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { loadEnv } from "@hysocial/config";
 import { openDb } from "@hysocial/db";
+import { createStorage } from "@hysocial/storage";
 import { createApp } from "./app.ts";
 import { smtpSender } from "./mail.ts";
 
@@ -14,6 +15,10 @@ try {
 }
 
 const db = openDb(join(env.DATA_DIR, "hysocial.db"));
-serve({ fetch: createApp(env, db, { sendMail: smtpSender(env) }).fetch, port: env.PORT }, (info) =>
-  console.log(`API läuft auf Port ${info.port}`),
+serve(
+  {
+    fetch: createApp(env, db, { sendMail: smtpSender(env), storage: createStorage(env) }).fetch,
+    port: env.PORT,
+  },
+  (info) => console.log(`API läuft auf Port ${info.port}`),
 );

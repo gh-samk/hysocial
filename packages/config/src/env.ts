@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { z } from "zod";
 
 const bool = z.enum(["true", "false"]).transform((v) => v === "true");
@@ -20,6 +21,14 @@ const schema = z
     SMTP_USER: z.string().min(1).optional(),
     SMTP_PASS: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
+    MEDIA_DIR: z.string().min(1).optional(),
+    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+    S3_REGION: z.string().min(1).default("us-east-1"),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY: z.string().min(1).optional(),
+    S3_SECRET_KEY: z.string().min(1).optional(),
+    MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(102_400).default(4096),
   })
   // SMTP ganz oder gar nicht: ein halbes Setup würde den Mail-Reset still abschalten.
   .superRefine((v, ctx) => {
@@ -29,7 +38,13 @@ const schema = z
     ] as const)
       if (Boolean(v[a]) !== Boolean(v[b]))
         ctx.addIssue({ code: "custom", path: [a], message: `${a} und ${b} nur zusammen setzen` });
-  });
+    // S3 ganz oder gar nicht: ein halbes Setup soll beim Start scheitern, nicht beim ersten Upload.
+    if (v.STORAGE_DRIVER === "s3")
+      for (const k of ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"] as const)
+        if (!v[k])
+          ctx.addIssue({ code: "custom", path: [k], message: "bei STORAGE_DRIVER=s3 Pflicht" });
+  })
+  .transform((v) => ({ ...v, MEDIA_DIR: v.MEDIA_DIR ?? join(v.DATA_DIR, "media") }));
 
 export type Env = z.infer<typeof schema>;
 

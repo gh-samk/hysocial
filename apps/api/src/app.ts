@@ -3,17 +3,24 @@ import { bodyLimit } from "hono/body-limit";
 import { sql, max } from "drizzle-orm";
 import type { Env } from "@hysocial/config";
 import { session, type Db } from "@hysocial/db";
+import type { Storage } from "@hysocial/storage";
 import pkg from "../package.json" with { type: "json" };
 import { authRoutes, type AuthEnv } from "./auth.ts";
+import { fileRoutes } from "./media/files.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { safeEqual } from "./safe-equal.ts";
+import { uploadRoutes, UPLOAD_PATH, type UploadsEnv } from "./uploads.ts";
 import { setupRoutes, type SetupEnv } from "./setup.ts";
 import { needsSetup } from "./setup-token.ts";
 
-export type AppEnv = Pick<Env, "METRICS_TOKEN"> & AuthEnv & SetupEnv;
+export type AppEnv = Pick<Env, "METRICS_TOKEN"> & AuthEnv & SetupEnv & UploadsEnv;
 
-export function createApp(env: AppEnv, db: Db, opts: { sendMail?: SendMail } = {}) {
+export function createApp(
+  env: AppEnv,
+  db: Db,
+  opts: { sendMail?: SendMail; storage?: Storage } = {},
+) {
   const app = new Hono();
   const origin = new URL(env.APP_URL).origin;
   const challenges = createChallengeStore();
@@ -24,9 +31,15 @@ export function createApp(env: AppEnv, db: Db, opts: { sendMail?: SendMail } = {
   });
 
   // CSRF, Teil 1: zustandsändernde Anfragen müssen vom eigenen Ursprung kommen (Browser senden Origin immer bei POST/PUT).
-  app.use(
-    "/api/*",
-    bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: "too_large" }, 413) }),
+  const smallBody = bodyLimit({
+    maxSize: 64 * 1024,
+    onError: (c) => c.json({ error: "too_large" }, 413),
+  });
+  // Nur die Upload-Route ist ausgenommen (eigenes Limit in uploads.ts); alles andere bleibt bei 64 KB.
+  app.use("/api/*", (c, next) =>
+    c.req.path === UPLOAD_PATH || c.req.path.startsWith(`${UPLOAD_PATH}/`)
+      ? next()
+      : smallBody(c, next),
   );
   app.use("/api/*", async (c, next) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("origin") !== origin) {
@@ -69,6 +82,8 @@ export function createApp(env: AppEnv, db: Db, opts: { sendMail?: SendMail } = {
 
   app.route("/api/auth", authRoutes(env, db, challenges, opts.sendMail));
   app.route("/api/setup", setupRoutes(env, db, challenges));
+  app.route(UPLOAD_PATH, uploadRoutes(env, db));
+  if (opts.storage) app.route("/api/files", fileRoutes(env, db, opts.storage));
 
   return app;
 }

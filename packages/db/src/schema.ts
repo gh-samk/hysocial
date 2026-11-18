@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const ts = (name: string) => integer(name, { mode: "timestamp_ms" });
 
@@ -71,3 +71,80 @@ export const rateLimit = sqliteTable("rate_limit", {
   count: integer("count").notNull(),
   windowStart: ts("window_start").notNull(),
 });
+
+export const mediaTypes = ["image", "reel", "video", "podcast"] as const;
+export const mediaVisibilities = ["public", "unlisted", "password", "private"] as const;
+export const mediaStatuses = ["uploading", "processing", "ready", "failed"] as const;
+
+// id = UUID, zugleich tus-Upload-ID und Speicherschlüssel; publicId ist die Adresse nach außen (/p/<publicId>).
+export const media = sqliteTable(
+  "media",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    publicId: text("public_id").notNull().unique(),
+    type: text("type", { enum: mediaTypes }).notNull(),
+    title: text("title").notNull().default(""),
+    description: text("description").notNull().default(""),
+    visibility: text("visibility", { enum: mediaVisibilities }).notNull().default("private"),
+    passwordHash: text("password_hash"),
+    status: text("status", { enum: mediaStatuses }).notNull().default("uploading"),
+    error: text("error"),
+    width: integer("width"),
+    height: integer("height"),
+    durationMs: integer("duration_ms"),
+    sizeBytes: integer("size_bytes"),
+    createdAt: ts("created_at").notNull(),
+    publishedAt: ts("published_at"),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [index("media_list_idx").on(t.ownerId, t.type, t.status, t.visibility, t.publishedAt)],
+);
+
+export const mediaVariants = ["original", "thumb", "display", "web", "poster", "cover"] as const;
+
+export const mediaFile = sqliteTable(
+  "media_file",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    variant: text("variant", { enum: mediaVariants }).notNull(),
+    storageKey: text("storage_key").notNull(),
+    mime: text("mime").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+  },
+  (t) => [uniqueIndex("media_file_variant_idx").on(t.mediaId, t.variant)],
+);
+
+export const jobStatuses = ["queued", "running", "done", "failed"] as const;
+
+// Queue des Workers (kind "process"); Übernahme per atomarem UPDATE, lockedAt-Timeout gibt hängende Jobs frei.
+export const job = sqliteTable(
+  "job",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["process"] }).notNull(),
+    status: text("status", { enum: jobStatuses }).notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    lockedAt: ts("locked_at"),
+    runAfter: ts("run_after").notNull(),
+    error: text("error"),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [index("job_queue_idx").on(t.status, t.runAfter)],
+);
