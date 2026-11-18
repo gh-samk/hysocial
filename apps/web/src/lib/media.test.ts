@@ -3,6 +3,7 @@ import {
   buildPatch,
   charsLeftAnnounce,
   editDirty,
+  editValuesOf,
   errorKey,
   isRestrictive,
   mergeFirstPage,
@@ -32,6 +33,9 @@ const item = (id: string, createdAt: string, over: Partial<MediaItem> = {}): Med
   previewUrl: null,
   createdAt,
   publishedAt: null,
+  season: null,
+  episode: null,
+  explicit: false,
   ...over,
 });
 const values = (over: Partial<EditValues> = {}): EditValues => ({
@@ -39,6 +43,10 @@ const values = (over: Partial<EditValues> = {}): EditValues => ({
   description: "",
   visibility: "private",
   password: "",
+  tags: [],
+  season: "",
+  episode: "",
+  explicit: false,
   ...over,
 });
 const priv = { visibility: "private", hasPassword: false } as const;
@@ -95,13 +103,48 @@ describe("validateEdit / buildPatch", () => {
     expect(validateEdit(values({ title: "a".repeat(120) }), priv)).toEqual({});
   });
   it("sendet das Passwort nur mit Stufe Passwort und nur wenn eingegeben", () => {
-    expect(buildPatch(values({ visibility: "password", password: "langgenug" })).password).toBe(
-      "langgenug",
-    );
-    expect(buildPatch(values({ visibility: "password" }))).not.toHaveProperty("password");
-    expect(buildPatch(values({ visibility: "public", password: "verworfen!" }))).not.toHaveProperty(
-      "password",
-    );
+    expect(
+      buildPatch(values({ visibility: "password", password: "langgenug" }), "image").password,
+    ).toBe("langgenug");
+    expect(buildPatch(values({ visibility: "password" }), "image")).not.toHaveProperty("password");
+    expect(
+      buildPatch(values({ visibility: "public", password: "verworfen!" }), "image"),
+    ).not.toHaveProperty("password");
+  });
+});
+
+describe("Tags, Staffel und Folge", () => {
+  it("prüft Staffel und Folge: leer ok, sonst ganze Zahl 1–9999", () => {
+    for (const ok of ["", " ", "1", "9999"])
+      expect(validateEdit(values({ season: ok, episode: ok }), priv), ok).toEqual({});
+    for (const bad of ["0", "10000", "1.5", "-1", "abc", "1e3", "12345"]) {
+      const e = validateEdit(values({ season: bad, episode: "2" }), priv);
+      expect(e.season, bad).toEqual({ key: "episode.errorNumber" });
+      expect(e.episode).toBeUndefined();
+    }
+  });
+  it("sendet Tags immer, Folgenfelder nur bei Podcast (null löscht)", () => {
+    const v = values({ tags: ["a", "b"], season: "2", episode: "", explicit: true });
+    expect(buildPatch(v, "image")).toEqual({
+      title: "",
+      description: "",
+      visibility: "private",
+      tags: ["a", "b"],
+    });
+    expect(buildPatch(v, "podcast")).toMatchObject({ season: 2, episode: null, explicit: true });
+  });
+  it("Änderungen: Tag-Reihenfolge zählt nicht, Inhalt schon", () => {
+    const base = item("a", "2026-01-01T00:00:00Z", {
+      type: "podcast",
+      tags: ["x", "y"],
+      season: 1,
+    });
+    const same = values({ tags: ["y", "x"], season: "1" });
+    expect(editDirty(same, base)).toBe(false);
+    expect(editDirty({ ...same, tags: ["x"] }, base)).toBe(true);
+    expect(editDirty({ ...same, season: "" }, base)).toBe(true);
+    expect(editDirty({ ...same, explicit: true }, base)).toBe(true);
+    expect(editValuesOf(base)).toEqual({ ...same, tags: ["x", "y"] });
   });
 });
 

@@ -1,6 +1,24 @@
 import { useEffect, useRef } from "react";
 import { statusKey, visibilityKey, type MediaStatus, type Visibility } from "../lib/media.ts";
+import type { Key } from "@hysocial/i18n";
 import { Notice, Spinner, type T } from "./ui.tsx";
+
+const DELETE_KEYS = {
+  media: {
+    title: "media.deleteTitle",
+    body: "media.deleteBody",
+    confirm: "media.deleteConfirm",
+    busy: "media.deleting",
+    error: "media.deleteError",
+  },
+  collection: {
+    title: "collection.deleteTitle",
+    body: "collection.deleteBody",
+    confirm: "collection.deleteConfirm",
+    busy: "collection.deleting",
+    error: "collection.deleteError",
+  },
+} as const satisfies Record<string, Record<string, Key>>;
 
 const CIRCLE = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0";
 const TRIANGLE =
@@ -54,12 +72,24 @@ type DeleteProps = {
   title: string;
   busy: boolean;
   failed: boolean;
+  /** Welche Texte: Beitrag (Standard) oder Sammlung. */
+  scope?: keyof typeof DELETE_KEYS;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
 /** Native modale <dialog>: Fokusfalle, Escape und inert nativ; Fokus startet auf "Abbrechen" (erstes fokussierbares Element). */
-export function DeleteDialog({ t, open, title, busy, failed, onCancel, onConfirm }: DeleteProps) {
+export function DeleteDialog({
+  t,
+  open,
+  title,
+  busy,
+  failed,
+  scope = "media",
+  onCancel,
+  onConfirm,
+}: DeleteProps) {
+  const k = DELETE_KEYS[scope];
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -82,9 +112,9 @@ export function DeleteDialog({ t, open, title, busy, failed, onCancel, onConfirm
       }}
     >
       <div className="dialog-body">
-        <h2 id="delete-title">{t("media.deleteTitle")}</h2>
-        <p id="delete-body">{t("media.deleteBody", { title })}</p>
-        {failed && <Notice kind="danger">{t("media.deleteError")}</Notice>}
+        <h2 id="delete-title">{t(k.title)}</h2>
+        <p id="delete-body">{t(k.body, { title })}</p>
+        {failed && <Notice kind="danger">{t(k.error)}</Notice>}
         <div className="dialog-actions">
           <button
             type="button"
@@ -102,7 +132,7 @@ export function DeleteDialog({ t, open, title, busy, failed, onCancel, onConfirm
             onClick={() => !busy && onConfirm()}
           >
             {busy && <Spinner />}
-            {busy ? t("media.deleting") : t("media.deleteConfirm")}
+            {busy ? t(k.busy) : t(k.confirm)}
           </button>
         </div>
       </div>
