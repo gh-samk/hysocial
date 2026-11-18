@@ -25,6 +25,11 @@ export type MediaItem = {
   previewUrl: string | null;
   createdAt: string;
   publishedAt: string | null;
+  season: number | null;
+  episode: number | null;
+  explicit: boolean;
+  /** Nur in der Einzelabfrage (GET /api/media/:id), nicht in der Liste. */
+  tags?: string[];
 };
 export type MediaPage = { items: MediaItem[]; nextCursor: string | null };
 export type MediaFile = {
@@ -124,9 +129,14 @@ export type EditValues = {
   description: string;
   visibility: Visibility;
   password: string;
+  tags: string[];
+  /** Zahlfelder als Text; leer = nicht gesetzt. */
+  season: string;
+  episode: string;
+  explicit: boolean;
 };
 export type EditSaved = Pick<MediaItem, "visibility" | "hasPassword">;
-export type EditField = "title" | "description" | "password";
+export type EditField = "title" | "description" | "password" | "season" | "episode";
 export type EditError = { key: Key; params?: { max: number } };
 
 /** Passwortregel zur Sichtbarkeit: nur bei "password"; bereits gesetztes Passwort darf leer bleiben (behalten). */
@@ -141,6 +151,11 @@ export function passwordProblem(v: EditValues, saved: EditSaved): Key | null {
   return null;
 }
 
+export const EPISODE_MAX = 9999;
+/** Staffel/Folge: leer ist erlaubt, sonst eine ganze Zahl 1–9999 (wie PATCH /api/media/:id). */
+export const numberValid = (s: string) =>
+  s.trim() === "" || (/^\d{1,4}$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= EPISODE_MAX);
+
 export function validateEdit(
   v: EditValues,
   saved: EditSaved,
@@ -152,27 +167,61 @@ export function validateEdit(
     out.description = { key: "media.errorDescriptionLong", params: { max: DESCRIPTION_MAX } };
   const pw = passwordProblem(v, saved);
   if (pw) out.password = { key: pw };
+  if (!numberValid(v.season)) out.season = { key: "episode.errorNumber" };
+  if (!numberValid(v.episode)) out.episode = { key: "episode.errorNumber" };
   return out;
 }
 
-/** Körper für PATCH /api/media/:id; ein Passwort geht nur mit Stufe "password" und nur, wenn eines eingegeben wurde. */
-export function buildPatch(v: EditValues) {
+const toNumber = (s: string) => (s.trim() === "" ? null : Number(s));
+
+/**
+ * Körper für PATCH /api/media/:id; ein Passwort geht nur mit Stufe "password" und nur, wenn eines eingegeben wurde.
+ * Staffel, Folge und Explicit nur bei Podcast (andere Typen lehnt der Server ab).
+ */
+export function buildPatch(v: EditValues, type: MediaType) {
   return {
     title: v.title,
     description: v.description,
     visibility: v.visibility,
+    tags: v.tags,
     ...(v.visibility === "password" && v.password ? { password: v.password } : {}),
+    ...(type === "podcast"
+      ? { season: toNumber(v.season), episode: toNumber(v.episode), explicit: v.explicit }
+      : {}),
   };
 }
 
-export const editDirty = (
-  v: EditValues,
-  item: Pick<MediaItem, "title" | "description" | "visibility">,
-) =>
-  v.title !== (item.title ?? "") ||
-  v.description !== (item.description ?? "") ||
-  v.visibility !== item.visibility ||
-  v.password !== "";
+type EditBase = Pick<
+  MediaItem,
+  "title" | "description" | "visibility" | "season" | "episode" | "explicit" | "tags"
+>;
+
+/** Formularwerte, die zum gespeicherten Stand gehören. */
+export const editValuesOf = (item: EditBase): EditValues => ({
+  title: item.title ?? "",
+  description: item.description ?? "",
+  visibility: item.visibility,
+  password: "",
+  tags: item.tags ?? [],
+  season: item.season?.toString() ?? "",
+  episode: item.episode?.toString() ?? "",
+  explicit: item.explicit,
+});
+
+/** Der Server liefert Tags alphabetisch, die Eingabe hat ihre eigene Reihenfolge: nur der Inhalt zählt. */
+const sameTags = (a: string[], b: string[]) =>
+  [...a].sort().join("\n") === [...b].sort().join("\n");
+
+export const editDirty = (v: EditValues, item: EditBase) => {
+  const base = editValuesOf(item);
+  return (
+    v.password !== "" ||
+    !sameTags(v.tags, base.tags) ||
+    (["title", "description", "visibility", "season", "episode", "explicit"] as const).some(
+      (k) => v[k] !== base[k],
+    )
+  );
+};
 
 /** Ansage des Zeichenzählers nur in Zehnerschritten (unter 10 genau), damit Screenreader nicht pro Taste sprechen. */
 export const charsLeftAnnounce = (left: number) =>

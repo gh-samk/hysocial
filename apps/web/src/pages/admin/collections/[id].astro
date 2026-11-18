@@ -1,0 +1,48 @@
+---
+import { createT } from "@hysocial/i18n";
+import CollectionForm from "../../../components/CollectionForm.tsx";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import type { CollectionDetail } from "../../../lib/collections.ts";
+import { adminGet, adminGuard, appOrigin } from "../../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+// Die API prüft die ID selbst (UUID, sonst 404); hier nur sicher in den Pfad setzen.
+const res = g.me
+  ? await adminGet<CollectionDetail>(Astro.request, `/api/collections/${encodeURIComponent(Astro.params.id ?? "")}`)
+  : null;
+if (res?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const detail = res?.data ?? null;
+const notFound = res?.status === 404;
+const back = `/admin/collections?lang=${g.locale}`;
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="collections" title="collection.editTitle">
+  <p><a class="text-link" href={back}>{t("media.backTo", { section: t("admin.collectionsTitle") })}</a></p>
+  <h1>{notFound ? t("collection.notFoundTitle") : t("collection.editTitle")}</h1>
+  {
+    detail ? (
+      <CollectionForm
+        client:load
+        locale={g.locale}
+        csrf={g.me?.csrf ?? ""}
+        collection={detail}
+        origin={appOrigin(Astro.url)}
+        created={Astro.url.searchParams.get("created") === "1"}
+      />
+    ) : notFound ? (
+      <>
+        <p>{t("collection.notFoundBody")}</p>
+        <a class="text-link" href={back}>{t("collection.notFoundLink")}</a>
+      </>
+    ) : (
+      <div class="notice notice-danger" role="alert">
+        <div>
+          <p>{t("admin.loadError")}</p>
+          <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
+        </div>
+      </div>
+    )
+  }
+</AdminLayout>

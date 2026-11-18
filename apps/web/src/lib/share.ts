@@ -1,4 +1,5 @@
-import type { MediaType } from "./media.ts";
+import type { Key } from "@hysocial/i18n";
+import { relUrl, type EditError, type MediaType } from "./media.ts";
 
 /** Standardgrößen des iframe (Design-Spezifikation M2 4.6); apps/api/src/share/oembed.ts führt dieselben Maße. */
 export const EMBED_SIZE = {
@@ -27,3 +28,141 @@ export function embedCode(o: {
   ];
   return `<iframe ${attrs.map(([k, v]) => `${k}="${escapeAttr(v!)}"`).join(" ")} allowfullscreen></iframe>`;
 }
+
+// ---------- Verwaltung "Teilen" ----------
+
+/** Grenzen wie PUT /api/settings/site (apps/api/src/share/profile.ts). */
+export const SITE_TITLE_MAX = 200;
+export const SITE_DESCRIPTION_MAX = 5000;
+export const SITE_AUTHOR_MAX = 200;
+/** Apple Podcasts verlangt mindestens 1400 Pixel an der kürzeren Kante; Feeds nennen höchstens 50 Einträge. */
+export const COVER_MIN = 1400;
+export const FEED_MAX = 50;
+
+/** Gespeicherter Wert = englischer Apple-Name (wie CATEGORIES der API), Anzeige übersetzt. */
+export const CATEGORIES = [
+  ["Arts", "share.catArts"],
+  ["Business", "share.catBusiness"],
+  ["Comedy", "share.catComedy"],
+  ["Education", "share.catEducation"],
+  ["Fiction", "share.catFiction"],
+  ["Government", "share.catGovernment"],
+  ["Health & Fitness", "share.catHealth"],
+  ["History", "share.catHistory"],
+  ["Kids & Family", "share.catKids"],
+  ["Leisure", "share.catLeisure"],
+  ["Music", "share.catMusic"],
+  ["News", "share.catNews"],
+  ["Religion & Spirituality", "share.catReligion"],
+  ["Science", "share.catScience"],
+  ["Society & Culture", "share.catSociety"],
+  ["Sports", "share.catSports"],
+  ["Technology", "share.catTechnology"],
+  ["True Crime", "share.catTrueCrime"],
+  ["TV & Film", "share.catTvFilm"],
+] as const satisfies readonly (readonly [string, Key])[];
+
+export const EMBED_POLICIES = ["any", "list", "off"] as const;
+export type EmbedPolicy = (typeof EMBED_POLICIES)[number];
+const POLICY_KEYS = {
+  any: ["share.policyAny", "share.policyAnyHelp"],
+  list: ["share.policyList", "share.policyListHelp"],
+  off: ["share.policyOff", "share.policyOffHelp"],
+} as const satisfies Record<EmbedPolicy, readonly [Key, Key]>;
+export const policyKeys = (p: EmbedPolicy) => POLICY_KEYS[p];
+
+/** Antwort von GET/PUT /api/settings/site. */
+export type SiteSettings = {
+  title: string;
+  description: string;
+  language: "de" | "en";
+  author: string | null;
+  category: string | null;
+  explicit: boolean;
+  coverMediaId: string | null;
+  embedPolicy: EmbedPolicy;
+  embedOrigins: string[];
+};
+
+/** Hinweis nur, wenn die Richtlinie restriktiver wird (Überall → Liste/Nirgends, Liste → Nirgends). */
+export const policyTightened = (from: EmbedPolicy, to: EmbedPolicy) =>
+  EMBED_POLICIES.indexOf(to) > EMBED_POLICIES.indexOf(from);
+
+export type SiteField = "title" | "description" | "author";
+
+export function validateSite(v: {
+  title: string;
+  description: string;
+  author: string;
+}): Partial<Record<SiteField, EditError>> {
+  const out: Partial<Record<SiteField, EditError>> = {};
+  if (!v.title.trim()) out.title = { key: "share.errorTitleRequired" };
+  else if (v.title.trim().length > SITE_TITLE_MAX)
+    out.title = { key: "share.errorTitleLong", params: { max: SITE_TITLE_MAX } };
+  if (v.description.trim().length > SITE_DESCRIPTION_MAX)
+    out.description = { key: "share.errorDescriptionLong", params: { max: SITE_DESCRIPTION_MAX } };
+  if (v.author.trim().length > SITE_AUTHOR_MAX)
+    out.author = { key: "share.errorAuthorLong", params: { max: SITE_AUTHOR_MAX } };
+  return out;
+}
+
+export type CoverState = "ok" | "notPublic" | "noFeedVariant" | "small";
+export type CoverInfo = {
+  mediaId: string;
+  title: string | null;
+  /** Relative Vorschau-Adresse; null, wenn keine Vorschau-Variante existiert. */
+  thumbUrl: string | null;
+  width: number | null;
+  height: number | null;
+  state: CoverState;
+};
+
+const COVER_WARNING = {
+  notPublic: "share.coverNotPublic",
+  noFeedVariant: "share.coverNoFeed",
+  small: "share.coverSmall",
+} as const satisfies Record<Exclude<CoverState, "ok">, Key>;
+/** Warntext zum Cover-Zustand; ohne Cover "coverMissing"; null, wenn alles in Ordnung ist. */
+export const coverWarning = (cover: CoverInfo | null): Key | null =>
+  cover === null ? "share.coverMissing" : cover.state === "ok" ? null : COVER_WARNING[cover.state];
+
+/** Zustand des Cover-Mediums aus der Einzelabfrage GET /api/media/:id: öffentlich und fertig, Variante "feed", Mindestgröße. */
+export function coverInfo(m: {
+  id: string;
+  title: string | null;
+  visibility: string;
+  status: string;
+  width: number | null;
+  height: number | null;
+  files: { variant: string; url: string }[];
+}): CoverInfo {
+  const file = (v: string) => m.files.find((f) => f.variant === v)?.url;
+  const thumb = file("thumb") ?? file("display");
+  const small = m.width !== null && m.height !== null && Math.min(m.width, m.height) < COVER_MIN;
+  return {
+    mediaId: m.id,
+    title: m.title,
+    thumbUrl: thumb ? relUrl(thumb) : null,
+    width: m.width,
+    height: m.height,
+    state:
+      m.visibility !== "public" || m.status !== "ready"
+        ? "notPublic"
+        : file("feed") === undefined
+          ? "noFeedVariant"
+          : small
+            ? "small"
+            : "ok",
+  };
+}
+
+/** Feed-Adressen der Instanz: Anzeigename, Pfad (Reihenfolge der Verwaltung). */
+export const FEEDS = [
+  ["feed.allLabel", "/feed.xml"],
+  ["media.typeImages", "/feed/images.xml"],
+  ["media.typeReels", "/feed/reels.xml"],
+  ["media.typeVideos", "/feed/videos.xml"],
+  ["media.typePodcasts", "/feed/podcasts.xml"],
+] as const satisfies readonly (readonly [Key, string])[];
+
+export const collectionFeedPath = (publicId: string) => `/feed/c-${publicId}.xml`;

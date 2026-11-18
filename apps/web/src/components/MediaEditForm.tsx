@@ -4,12 +4,14 @@ import { post } from "../lib/client.ts";
 import { formatBytes, formatDate, formatDuration } from "../lib/format.ts";
 import {
   DESCRIPTION_MAX,
+  EPISODE_MAX,
   TITLE_MAX,
   VISIBILITIES,
   buildPatch,
   canRetryProcessing,
   charsLeftAnnounce,
   editDirty,
+  editValuesOf,
   errorKey,
   isRestrictive,
   relUrl,
@@ -25,8 +27,10 @@ import {
   type MediaItem,
 } from "../lib/media.ts";
 import { usePoll } from "../lib/usePoll.ts";
+import CopyField from "./CopyField.tsx";
 import { Chip, DeleteDialog } from "./MediaParts.tsx";
-import { Button, Field, Icon, Notice, type T } from "./ui.tsx";
+import TagInput from "./TagInput.tsx";
+import { Button, Field, FieldError, Notice, type T } from "./ui.tsx";
 
 type Props = {
   locale: Locale;
@@ -42,6 +46,8 @@ const FIELD_LABELS: Record<EditField, Key> = {
   title: "media.fieldTitle",
   description: "media.fieldDescription",
   password: "visibility.passwordLabel",
+  season: "episode.season",
+  episode: "episode.episode",
 };
 
 export default function MediaEditForm({
@@ -54,19 +60,13 @@ export default function MediaEditForm({
   const t = createT(locale);
   const [item, setItem] = useState(first);
   const [files, setFiles] = useState(firstFiles);
-  const [values, setValues] = useState<EditValues>({
-    title: first.title ?? "",
-    description: first.description ?? "",
-    visibility: first.visibility,
-    password: "",
-  });
+  const [values, setValues] = useState<EditValues>(editValuesOf(first));
   const [errors, setErrors] = useState<Partial<Record<EditField, EditError>>>({});
   const [summary, setSummary] = useState<EditField[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [gone, setGone] = useState(false);
-  const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -115,11 +115,18 @@ export default function MediaEditForm({
     setSaveFailed(false);
     const found = check(values);
     setErrors(found);
-    const fields = (["title", "description", "password"] as const).filter((f) => found[f]);
+    const fields = (["title", "description", "password", "season", "episode"] as const).filter(
+      (f) => found[f],
+    );
     setSummary(fields);
     if (fields.length) return void document.getElementById(fields[0]!)?.focus();
     setSaving(true);
-    const r = await post<MediaItem>(`/api/media/${item.id}`, buildPatch(values), csrf, "PATCH");
+    const r = await post<MediaItem>(
+      `/api/media/${item.id}`,
+      buildPatch(values, item.type),
+      csrf,
+      "PATCH",
+    );
     setSaving(false);
     if (r.status === 401) return expired();
     if (r.status === 404) return setGone(true);
@@ -150,14 +157,6 @@ export default function MediaEditForm({
   }
 
   const link = `${origin}/p/${item.publicId}`;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied("ok");
-    } catch {
-      setCopied("fail");
-    }
-  }
 
   if (gone)
     return (
@@ -287,6 +286,65 @@ export default function MediaEditForm({
             </span>
           </div>
 
+          <TagInput
+            locale={locale}
+            value={values.tags}
+            readOnly={saving}
+            onChange={(tags) => change({ tags })}
+          />
+
+          {item.type === "podcast" && (
+            <fieldset className="methods episode-fields">
+              <legend>{t("episode.legend")}</legend>
+              <p className="help">{t("episode.hint")}</p>
+              <div className="episode-numbers">
+                {(["season", "episode"] as const).map((f) => (
+                  <div className="field" key={f}>
+                    <label htmlFor={f}>
+                      {t(f === "season" ? "episode.season" : "episode.episode")}
+                    </label>
+                    <input
+                      id={f}
+                      name={f}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={EPISODE_MAX}
+                      step={1}
+                      value={values[f]}
+                      readOnly={saving}
+                      aria-invalid={errors[f] ? true : undefined}
+                      aria-describedby={`episode-number-help${errors[f] ? ` ${f}-error` : ""}`}
+                      onChange={(e) =>
+                        change(
+                          f === "season" ? { season: e.target.value } : { episode: e.target.value },
+                        )
+                      }
+                      onBlur={blur(f)}
+                    />
+                    <FieldError id={f} text={errorText(errors[f])} />
+                  </div>
+                ))}
+              </div>
+              <p id="episode-number-help" className="help">
+                {t("episode.numberHelp")}
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={values.explicit}
+                  aria-describedby="episode-explicit-help"
+                  disabled={saving}
+                  onChange={(e) => change({ explicit: e.target.checked })}
+                />
+                <span>{t("episode.explicit")}</span>
+              </label>
+              <p id="episode-explicit-help" className="help">
+                {t("episode.explicitHelp")}
+              </p>
+            </fieldset>
+          )}
+
           <fieldset className="methods">
             <legend>{t("visibility.legend")}</legend>
             {VISIBILITIES.map((v) => (
@@ -342,25 +400,12 @@ export default function MediaEditForm({
           </fieldset>
 
           {showLink && (
-            <div className="field field-link">
-              <label htmlFor="link">{t("visibility.linkLabel")}</label>
-              <div className="input-row">
-                <input
-                  id="link"
-                  type="text"
-                  readOnly
-                  value={link}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <button type="button" className="btn btn-secondary" onClick={copy}>
-                  {t("visibility.copyLink")}
-                </button>
-              </div>
-              <p className="help" aria-live="polite">
-                {copied === "ok" && t("visibility.linkCopied")}
-                {copied === "fail" && t("visibility.linkCopyFailed")}
-              </p>
-            </div>
+            <CopyField
+              locale={locale}
+              label={t("visibility.linkLabel")}
+              value={link}
+              copyLabel={t("visibility.copyLink")}
+            />
           )}
 
           {dirty && <p className="help">{t("media.unsaved")}</p>}
@@ -375,12 +420,7 @@ export default function MediaEditForm({
                 kind="secondary"
                 type="button"
                 onClick={() => {
-                  setValues({
-                    title: item.title ?? "",
-                    description: item.description ?? "",
-                    visibility: item.visibility,
-                    password: "",
-                  });
+                  setValues(editValuesOf(item));
                   setErrors({});
                   setSummary([]);
                 }}
@@ -503,15 +543,5 @@ function Preview({
         </Notice>
       )}
     </div>
-  );
-}
-
-function FieldError({ id, text }: { id: string; text: string | null }) {
-  if (!text) return null;
-  return (
-    <p id={`${id}-error`} className="field-error" aria-live="polite">
-      <Icon name="danger" />
-      <span>{text}</span>
-    </p>
   );
 }

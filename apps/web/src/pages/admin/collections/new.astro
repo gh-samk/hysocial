@@ -1,0 +1,16 @@
+---
+import { createT } from "@hysocial/i18n";
+import CollectionForm from "../../../components/CollectionForm.tsx";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { adminGuard, appOrigin } from "../../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="collections" title="collection.newTitle">
+  <p><a class="text-link" href={`/admin/collections?lang=${g.locale}`}>{t("media.backTo", { section: t("admin.collectionsTitle") })}</a></p>
+  <h1>{t("collection.newTitle")}</h1>
+  <CollectionForm client:load locale={g.locale} csrf={g.me?.csrf ?? ""} origin={appOrigin(Astro.url)} />
+</AdminLayout>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { Key } from "@hysocial/i18n";
+import { charsLeftAnnounce, type EditError } from "../lib/media.ts";
 import { summaryEntries } from "../lib/useForm.ts";
 
 export type T = (key: Key, params?: Record<string, string | number>) => string;
@@ -11,14 +12,17 @@ const ICONS = {
     "M12 9v4m0 3.5h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
   success: "M5 12.5 10 17.5 19 7",
   info: "M12 11v5m0-8.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
+  up: "M12 19V5m0 0-6 6m6-6 6 6",
+  down: "M12 5v14m0 0-6-6m6 6 6-6",
+  close: "M6 6l12 12M18 6 6 18",
 };
 
-export function Icon({ name }: { name: keyof typeof ICONS }) {
+export function Icon({ name, size = 20 }: { name: keyof typeof ICONS; size?: number }) {
   return (
     <svg
       className="icon"
-      width="20"
-      height="20"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -220,5 +224,82 @@ export function ErrorSummary({
         ))}
       </ul>
     </Notice>
+  );
+}
+
+/** Fehlertext unter einem Feld (id-error, passend zu aria-describedby). */
+export function FieldError({ id, text }: { id: string; text: string | null }) {
+  if (!text) return null;
+  return (
+    <p id={`${id}-error`} className="field-error" aria-live="polite">
+      <Icon name="danger" />
+      <span>{text}</span>
+    </p>
+  );
+}
+
+type TextFieldProps = {
+  t: T;
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onBlur?: () => void;
+  error?: EditError;
+  /** Hilfetext (enthält die Grenze); der Zähler "Noch n Zeichen" kommt ab 80 % dazu. */
+  help: string;
+  max: number;
+  /** Mehrzeilig, wenn gesetzt. */
+  rows?: number;
+  required?: boolean;
+  readOnly?: boolean;
+};
+
+/** Text- oder Mehrzeilenfeld mit Hilfetext, Zeichenzähler (Ansage in Zehnerschritten) und Fehler am Feld. */
+export function TextField({
+  t,
+  id,
+  label,
+  value,
+  onChange,
+  onBlur,
+  error,
+  help,
+  max,
+  rows,
+  required,
+  readOnly,
+}: TextFieldProps) {
+  const len = value.length;
+  const left = len >= max * 0.8 ? max - len : null;
+  const shared = {
+    id,
+    name: id,
+    value,
+    readOnly,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": `${id}-help${error ? ` ${id}-error` : ""}`,
+    onBlur,
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>
+        {label}
+        {required && <span className="req"> ({t("app.required")})</span>}
+      </label>
+      {rows ? (
+        <textarea {...shared} rows={rows} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input {...shared} type="text" onChange={(e) => onChange(e.target.value)} />
+      )}
+      <p id={`${id}-help`} className="help">
+        {help}
+        {left !== null && ` ${t("media.charsLeft", { count: left })}`}
+      </p>
+      <FieldError id={id} text={error ? t(error.key, error.params) : null} />
+      <span className="visually-hidden" aria-live="polite">
+        {left !== null && t("media.charsLeft", { count: charsLeftAnnounce(left) })}
+      </span>
+    </div>
   );
 }

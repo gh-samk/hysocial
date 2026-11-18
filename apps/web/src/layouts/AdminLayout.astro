@@ -7,7 +7,7 @@ import type { Me } from "../lib/server.ts";
 interface Props {
   locale: Locale;
   me: Me | null;
-  current: "overview" | "media" | "collections" | "settings";
+  current: "overview" | "media" | "collections" | "share" | "settings";
   title: Key;
 }
 const { locale, me, current, title } = Astro.props;
@@ -16,6 +16,7 @@ const nav = [
   ["overview", "/admin", "admin.navOverview"],
   ["media", "/admin/media", "admin.navMedia"],
   ["collections", "/admin/collections", "admin.navCollections"],
+  ["share", "/admin/share", "admin.navShare"],
   ["settings", "/admin/settings", "admin.navSettings"],
 ] as const;
 ---
@@ -48,7 +49,7 @@ const nav = [
               <li>
                 <a href={`${href}?lang=${locale}`} aria-current={id === current ? "page" : undefined}>
                   <span>{t(key)}</span>
-                  {id !== "overview" && id !== "media" && <span class="soon">{t("admin.navSoon")}</span>}
+                  {id === "settings" && <span class="soon">{t("admin.navSoon")}</span>}
                 </a>
               </li>
             ))
