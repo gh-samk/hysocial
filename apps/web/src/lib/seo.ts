@@ -115,6 +115,37 @@ export function jsonLd(m: SeoMedia, ctx: SeoCtx): string | null {
     .replace(/\u2029/g, "\\u2029");
 }
 
+export type SeoCollection = {
+  publicId: string;
+  title: string;
+  description: string;
+  visibility: "public" | "unlisted";
+};
+
+/** Sammlung: public indexierbar mit canonical; unlisted noindex ohne canonical; Vorschau-Tags in beiden Fällen (Link-Vorschau). */
+export function collectionSeo(
+  c: SeoCollection,
+  ctx: SeoCtx,
+): { noindex: boolean; canonical: string | null; tags: MetaTag[] } {
+  const url = `${ctx.origin}/c/${c.publicId}`;
+  const description =
+    [...c.description.trim()].slice(0, 160).join("") ||
+    ctx.t("collection.seoDescription", { title: c.title, site: ctx.siteName });
+  return {
+    noindex: c.visibility !== "public",
+    canonical: c.visibility === "public" ? url : null,
+    tags: [
+      ["name", "description", description],
+      ["property", "og:site_name", ctx.siteName],
+      ["property", "og:title", ctx.t("seo.titleTemplate", { title: c.title, site: ctx.siteName })],
+      ["property", "og:description", description],
+      ["property", "og:url", url],
+      ["property", "og:type", "website"],
+      ["name", "twitter:card", "summary"],
+    ],
+  };
+}
+
 const xml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
@@ -125,9 +156,15 @@ export function sitemapXml(
   origin: string,
   items: { publicId: string; publishedAt: string | null; createdAt: string }[],
   page?: number,
+  /** Nur öffentliche Sammlungen (die API liefert keine anderen); stehen vor den Beiträgen, ohne lastmod. */
+  collections: { publicId: string }[] = [],
 ): string | null {
+  const entries = [
+    ...collections.map((c) => ({ path: `/c/${c.publicId}`, lastmod: null })),
+    ...items.map((i) => ({ path: `/p/${i.publicId}`, lastmod: i.publishedAt ?? i.createdAt })),
+  ];
   const head = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  const parts = Math.ceil(items.length / SITEMAP_MAX);
+  const parts = Math.ceil(entries.length / SITEMAP_MAX);
   if (parts > 1 && page === undefined)
     return `${head}<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Array.from(
       { length: parts },
@@ -135,14 +172,14 @@ export function sitemapXml(
     ).join("")}</sitemapindex>`;
   const n = page ?? 1;
   if (!Number.isInteger(n) || n < 1 || n > Math.max(parts, 1)) return null;
-  const slice = items.slice((n - 1) * SITEMAP_MAX, n * SITEMAP_MAX);
+  const slice = entries.slice((n - 1) * SITEMAP_MAX, n * SITEMAP_MAX);
   return `${head}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${slice
     .map(
-      (i) =>
-        `<url><loc>${xml(`${origin}/p/${i.publicId}`)}</loc><lastmod>${xml(i.publishedAt ?? i.createdAt)}</lastmod></url>`,
+      (e) =>
+        `<url><loc>${xml(`${origin}${e.path}`)}</loc>${e.lastmod ? `<lastmod>${xml(e.lastmod)}</lastmod>` : ""}</url>`,
     )
     .join("")}</urlset>`;
 }
 
 export const robotsTxt = (origin: string) =>
-  `User-agent: *\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+  `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /search\nDisallow: /embed/\n\nSitemap: ${origin}/sitemap.xml\n`;

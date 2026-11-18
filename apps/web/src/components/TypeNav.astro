@@ -2,17 +2,24 @@
 import { createT, type Locale } from "@hysocial/i18n";
 import { MEDIA_TYPES, type MediaType } from "../lib/media.ts";
 import { SECTION_KEY, SECTION_PATH } from "../lib/public.ts";
+import { Icon } from "./ui.tsx";
 
-const { locale, current } = Astro.props as { locale: Locale; current?: MediaType };
+export type NavCurrent = MediaType | "collections" | "search";
+const { locale, current } = Astro.props as { locale: Locale; current?: NavCurrent };
 const t = createT(locale);
+const page = (c: NavCurrent) => (c === current ? "page" : undefined);
 ---
 
 <nav class="type-nav" aria-label={t("grid.navLabel")}>
   {
     MEDIA_TYPES.map((type) => (
-      <a href={`${SECTION_PATH[type]}?lang=${locale}`} aria-current={type === current ? "page" : undefined}>
+      <a href={`${SECTION_PATH[type]}?lang=${locale}`} aria-current={page(type)}>
         {t(SECTION_KEY[type])}
       </a>
     ))
   }
+  <a href={`/c?lang=${locale}`} aria-current={page("collections")}>{t("site.navCollections")}</a>
+  <a class="nav-search" href={`/search?lang=${locale}`} aria-current={page("search")}>
+    <Icon name="search" size={16} />{t("site.navSearch")}
+  </a>
 </nav>

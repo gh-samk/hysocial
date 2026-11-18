@@ -1,7 +1,15 @@
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
 import type { MediaType } from "./media.ts";
-import { listUrl, type PublicDetail, type PublicItem, type PublicPage } from "./public.ts";
+import {
+  listUrl,
+  searchApiUrl,
+  type PublicCollection,
+  type PublicCollectionEntry,
+  type PublicDetail,
+  type PublicItem,
+  type PublicPage,
+} from "./public.ts";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:3001";
 const fallback: Locale = isLocale(process.env.DEFAULT_LOCALE) ? process.env.DEFAULT_LOCALE : "de";
@@ -19,10 +27,14 @@ export function localeOf({ request, url }: Ctx): Locale {
 }
 
 /** Serverseitiger API-Aufruf mit Cookie des Besuchers; null bei Netzfehler. */
-async function api(path: string, cookie?: string | null): Promise<Response | null> {
+async function api(
+  path: string,
+  cookie?: string | null,
+  headers: Record<string, string> = {},
+): Promise<Response | null> {
   try {
     return await fetch(new URL(path, API_URL), {
-      headers: cookie ? { cookie } : {},
+      headers: { ...(cookie ? { cookie } : {}), ...headers },
       signal: AbortSignal.timeout(3000),
     });
   } catch {
@@ -77,8 +89,12 @@ export const appOrigin = (url: URL) => {
 
 type Got<T> = { status: number; data: T | null };
 
-async function apiJson<T>(path: string, cookie?: string | null): Promise<Got<T>> {
-  const res = await api(path, cookie);
+async function apiJson<T>(
+  path: string,
+  cookie?: string | null,
+  headers?: Record<string, string>,
+): Promise<Got<T>> {
+  const res = await api(path, cookie, headers);
   if (!res) return { status: 0, data: null };
   return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
 }
@@ -131,6 +147,29 @@ export async function publicAll(): Promise<PublicItem[] | null> {
   }
   return null; // shortcut: Obergrenze gegen Endlosschleifen (10.000 Seiten à 24), bei mehr Beiträgen die API um größere Seiten erweitern
 }
+
+export const publicCollections = () =>
+  apiJson<{ items: PublicCollectionEntry[] }>("/api/public/collections");
+
+export const publicCollection = (publicId: string, cursor?: string | null) =>
+  apiJson<PublicCollection>(
+    `/api/public/collections/${encodeURIComponent(publicId)}${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`,
+  );
+
+/** Das Such-Rate-Limit zählt je IP: ohne die Besucher-Adresse teilten sich alle Besucher die des Servers. */
+/** Letzter X-Forwarded-For-Eintrag (hängt Caddy an); ohne Header keiner. */
+export const visitorIp = (request: Request): Record<string, string> => {
+  const ip = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return ip ? { "x-forwarded-for": ip } : {};
+};
+
+export const publicSearch = (request: Request, q: string, cursor?: string | null) =>
+  apiJson<PublicPage>(searchApiUrl(q, cursor), null, visitorIp(request));
+
+export const publicTag = (tag: string, cursor?: string | null) =>
+  apiJson<PublicPage>(
+    `/api/public/tags/${encodeURIComponent(tag)}${cursor ? `?${new URLSearchParams({ cursor })}` : ""}`,
+  );
 
 export const publicSite = () => apiJson<FeedSite>("/api/public/site");
 

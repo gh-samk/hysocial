@@ -15,6 +15,9 @@ const ICONS = {
   up: "M12 19V5m0 0-6 6m6-6 6 6",
   down: "M12 5v14m0 0-6-6m6 6 6-6",
   close: "M6 6l12 12M18 6 6 18",
+  search: "m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z",
+  rss: "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M5.5 19h.01",
+  share: "M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7",
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof ICONS; size?: number }) {

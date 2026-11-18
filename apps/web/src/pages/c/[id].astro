@@ -1,0 +1,102 @@
+---
+import { createT } from "@hysocial/i18n";
+import FeedHint from "../../components/FeedHint.astro";
+import MediaGrid from "../../components/MediaGrid.tsx";
+import { Notice } from "../../components/ui.tsx";
+import Base from "../../layouts/Base.astro";
+import { collectionPath, feedPath, toGridItem } from "../../lib/public.ts";
+import { collectionSeo } from "../../lib/seo.ts";
+import { localeOf, publicCollection, siteOrigin } from "../../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const id = Astro.params.id ?? "";
+const cursor = Astro.url.searchParams.get("cursor");
+const n = Astro.url.searchParams.get("n");
+const start = n && /^\d{1,6}$/.test(n) ? Number(n) : 0; // Zahl der Beiträge vor dieser Seite (die API liefert keine Positionen)
+const res = await publicCollection(id, cursor);
+const c = res.data;
+const unavailable = !c && res.status !== 404 && res.status !== 400;
+if (!c) {
+  // Unbekannt und privat sehen gleich aus.
+  Astro.response.status = unavailable ? 503 : 404;
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+} else if (c.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+
+const origin = siteOrigin();
+const seo = c && origin ? collectionSeo(c, { origin, t, siteName: t("app.name") }) : null;
+const items = (c?.items ?? []).map(toGridItem);
+const feed = c ? feedPath({ kind: "collection", publicId: c.publicId, visibility: c.visibility }) : null;
+---
+
+<Base
+  locale={locale}
+  title={c ? c.title : t("media.notFoundTitle")}
+  noindex={!c || c.visibility !== "public"}
+  typeNav
+  current="collections"
+  feed={feed}
+>
+  <Fragment slot="head">
+    {seo?.tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
+    {seo?.canonical && <link rel="canonical" href={seo.canonical} />}
+  </Fragment>
+  <div class="public">
+    {
+      c && (
+        <>
+          <p>
+            <a class="text-link" href={`/c?lang=${locale}`}>
+              {t("collection.pageBack")}
+            </a>
+          </p>
+          <h1>{c.title}</h1>
+          {c.description && <p class="post-desc">{c.description}</p>}
+          {feed && (
+            <FeedHint locale={locale} href={feed} label="feed.subscribeCollection" hint="feed.hint" />
+          )}
+          {items.length === 0 ? (
+            <div class="empty">
+              <h2>{t("collection.emptyPublicTitle")}</h2>
+              <p>{t("collection.emptyPublicBody")}</p>
+            </div>
+          ) : (
+            <MediaGrid
+              client:load
+              locale={locale}
+              items={items}
+              nextCursor={c.nextCursor}
+              section={c.title}
+              label={t("collection.itemsPublicLabel")}
+              numbered={{ start }}
+              more={{ api: `/api/public/collections/${encodeURIComponent(c.publicId)}`, page: "" }}
+            />
+          )}
+        </>
+      )
+    }
+    {
+      unavailable && (
+        <Notice kind="danger">
+          <p>{t("errors.server")}</p>
+          <a class="text-link" href={`${collectionPath(id)}?lang=${locale}`}>
+            {t("app.retry")}
+          </a>
+        </Notice>
+      )
+    }
+    {
+      !c && !unavailable && (
+        <div class="card">
+          <h1>{t("media.notFoundTitle")}</h1>
+          <p>{t("media.notFoundBody")}</p>
+          <p>
+            <a class="text-link" href={`/?lang=${locale}`}>
+              {t("media.notFoundLink")}
+            </a>
+          </p>
+        </div>
+      )
+    }
+  </div>
+</Base>

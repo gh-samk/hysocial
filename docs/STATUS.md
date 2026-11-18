@@ -1,6 +1,6 @@
 # Projektstand HySocial
 
-Stand: 2026-11-18 · Version im Repo: 0.1.0 (noch nicht getaggt) · Branch `main`
+Stand: 2026-11-19 · Version im Repo: 0.1.0 (noch nicht getaggt), M2 entspricht 0.3.0 (ungetaggt) · Branch `main`
 
 ## Wo wir sind
 
@@ -21,10 +21,17 @@ Worker, Prozessoren, Verwaltungs-API, Oberfläche, öffentliche Seiten, SEO, Doc
 Worker-Dienst). Es stehen aus: Rauchtest (Haiku, `docker compose up` auf sauberer Maschine) und
 die gebündelte Endprüfung nach M3. Version bleibt 0.1.0 bis zur Freigabe.
 
+**M2 Teilen/Abonnieren**: Schritte 1 bis 11 sind gebaut (Suchindex, Tags, Sammlungen, Instanzprofil,
+Feeds und Podcast-Feed, oEmbed, Embed-Seite mit Frame-Schutz, Verwaltung für Sammlungen/Teilen/Tags,
+öffentliche Seiten für Sammlungen, Tags und Suche, Teilen-Dialog, Caddy und README). Version 0.3.0,
+nicht getaggt. Es stehen aus: Rauchtest aus `docs/plans/M2-teilen.md` (Browser/`curl`, Haiku) und
+die gebündelte Endprüfung nach M3. Nicht im Browser geprüft: Teilen-Dialog, Fokus über
+`data-focus-first`, Kopf-Navigation bei 1024 px, Sammlungs-Raster mit Nummern.
+
 ## Nächste Schritte
 
-1. M1 Kern: Rauchtest aus `docs/plans/M1-kern.md` durchlaufen, Befunde beheben.
-2. M2 Teilen/Abonnieren, dann M3 Betrieb.
+1. M1-Rauchtest aus `docs/plans/M1-kern.md` und M2-Rauchtest aus `docs/plans/M2-teilen.md` durchlaufen, Befunde beheben.
+2. M3 Betrieb.
 3. Endprüfung: E2E-Runde, Fable-Runde, FIX, v1.0.0 (Tag nur mit Freigabe).
 
 ## Bekannte Lücken in M0 (bewusst offen)

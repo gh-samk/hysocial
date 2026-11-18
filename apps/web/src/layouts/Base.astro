@@ -3,8 +3,7 @@ import "../styles/tokens.css";
 import "../styles/app.css";
 import { createT, type Locale } from "@hysocial/i18n";
 import Switchers from "../components/Switchers.astro";
-import TypeNav from "../components/TypeNav.astro";
-import type { MediaType } from "../lib/media.ts";
+import TypeNav, { type NavCurrent } from "../components/TypeNav.astro";
 import { SOURCE_URL, siteOrigin } from "../lib/server.ts";
 
 interface Props {
@@ -15,7 +14,7 @@ interface Props {
   noindex?: boolean;
   /** Öffentliche Seiten: Typ-Navigation in der Kopfzeile; current markiert den aktiven Bereich. */
   typeNav?: boolean;
-  current?: MediaType;
+  current?: NavCurrent;
   /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
   feed?: string | null;
 }
@@ -70,9 +69,14 @@ const t = createT(locale);
           <footer class="site-footer">
             <div class="wrap">
               <p>{t("home.footerNote")}</p>
-              <a class="text-link" href={SOURCE_URL} rel="noopener">
-                {t("home.footerSource")}
-              </a>
+              <span>
+                <a class="text-link" href="/feed.xml">
+                  {t("site.footerFeed")}
+                </a>
+                <a class="text-link" href={SOURCE_URL} rel="noopener">
+                  {t("home.footerSource")}
+                </a>
+              </span>
             </div>
           </footer>
         </div>
@@ -81,6 +85,8 @@ const t = createT(locale);
       )
     }
     <script>
+      // Seiten mit eigenem Fokusziel (Suche) markieren es mit data-focus-first.
+      document.querySelector<HTMLElement>("[data-focus-first]")?.focus();
       const root = document.documentElement;
       const read = (k: string) => {
         try {

@@ -1,0 +1,58 @@
+---
+import { createT } from "@hysocial/i18n";
+import { Notice } from "../../components/ui.tsx";
+import Base from "../../layouts/Base.astro";
+import { collectionPath } from "../../lib/public.ts";
+import { localeOf, publicCollections, siteOrigin } from "../../lib/server.ts";
+
+const locale = localeOf(Astro);
+const t = createT(locale);
+const res = await publicCollections();
+const items = res.data?.items ?? [];
+if (!res.data) Astro.response.status = 503;
+const origin = siteOrigin();
+const description = t("collection.seoListDescription", { site: t("app.name") });
+---
+
+<Base locale={locale} title={t("collection.publicTitle")} noindex={false} typeNav current="collections" feed="/feed.xml">
+  <Fragment slot="head">
+    <meta name="description" content={description} />
+    {origin && <link rel="canonical" href={`${origin}/c`} />}
+  </Fragment>
+  <div class="public">
+    <h1>{t("collection.publicTitle")}</h1>
+    <p class="public-intro">{t("collection.publicIntro")}</p>
+    {
+      !res.data && (
+        <Notice kind="danger">
+          <p>{t("grid.error")}</p>
+          <a class="text-link" href={`/c?lang=${locale}`}>
+            {t("app.retry")}
+          </a>
+        </Notice>
+      )
+    }
+    {
+      res.data && items.length === 0 && (
+        <div class="empty">
+          <h2>{t("collection.publicEmptyTitle")}</h2>
+          <p>{t("collection.publicEmptyBody")}</p>
+        </div>
+      )
+    }
+    {
+      items.length > 0 && (
+        <ul class="collection-list" aria-label={t("collection.publicListLabel")}>
+          {items.map((c) => (
+            <li>
+              <a href={`${collectionPath(c.publicId)}?lang=${locale}`}>
+                <span class="collection-title">{c.title}</span>
+                {c.description && <span class="collection-desc">{c.description}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</Base>

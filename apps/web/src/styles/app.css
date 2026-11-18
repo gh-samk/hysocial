@@ -1128,11 +1128,23 @@ progress::-moz-progress-bar {
     text-decoration: underline;
   }
 }
-@media (min-width: 48em) {
+/* Sechs Einträge plus Umschalter passen erst ab 1024 neben die Wortmarke. */
+@media (min-width: 64em) {
   .type-nav {
     order: 0;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
   }
+  .type-nav .nav-search {
+    margin-inline-start: auto;
+  }
+}
+.type-nav .nav-search {
+  gap: var(--space-2);
+}
+.site-footer .wrap > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
 }
 
 .public {
@@ -1805,4 +1817,185 @@ body:has(.reel-dialog[open]) {
 }
 .field-error p {
   margin: 0;
+}
+
+/* ---------- Öffentliche Seiten (M2) ---------- */
+.public-intro {
+  max-width: var(--measure);
+}
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+.public > h1:has(+ .feed-hint) {
+  margin-bottom: var(--space-3);
+}
+.feed-hint {
+  margin: 0 0 var(--space-5);
+}
+.feed-hint a {
+  gap: var(--space-2);
+}
+.feed-hint a:hover {
+  text-decoration: underline;
+}
+
+.collection-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.collection-list > li {
+  max-width: none;
+  min-width: 0;
+}
+.collection-list a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+.collection-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.collection-desc {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+@media (hover: hover) {
+  .collection-list a:hover {
+    border-color: var(--border-strong);
+  }
+  .collection-list a:hover .collection-title {
+    text-decoration: underline;
+  }
+}
+.collection-list a:active {
+  opacity: 0.85;
+}
+@media (min-width: 48em) {
+  .collection-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
+  .collection-list a {
+    padding: var(--space-5);
+  }
+}
+@media (min-width: 64em) {
+  .collection-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.search-form {
+  max-width: var(--container-text);
+  margin-bottom: var(--space-6);
+}
+.search-form label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.search-row input[type="search"] {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-base);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.search-row input[aria-invalid="true"] {
+  border: 2px solid var(--danger);
+}
+[data-focus-first]:focus {
+  outline: none;
+}
+
+.post-share {
+  margin-block: var(--space-4);
+}
+.tag-links {
+  list-style: none;
+  max-width: var(--container-text);
+  margin: var(--space-4) auto 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.tag-links > li {
+  max-width: 100%;
+}
+.tag-links a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+  background: var(--sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  color: var(--text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .tag-links a:hover {
+    text-decoration: underline;
+  }
+}
+
+.dialog.share-dialog[open] {
+  width: min(var(--container-text), calc(100% - 2 * var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--space-5));
+  overflow-y: auto;
+  z-index: var(--z-overlay);
+}
+.dialog.share-dialog.no-motion[open] {
+  animation: none;
+}
+.share-dialog section + section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.share-dialog h3 {
+  margin-top: 0;
+  font-size: var(--text-base);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
 }

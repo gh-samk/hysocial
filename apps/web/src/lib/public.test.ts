@@ -4,8 +4,15 @@ import { MEDIA_TYPES, ratioVar } from "./media.ts";
 import {
   SECTION_KEY,
   SECTION_PATH,
+  feedPath,
   listUrl,
   playerSources,
+  searchApiUrl,
+  searchInput,
+  searchPageUrl,
+  searchState,
+  tagPath,
+  withCursor,
   reelStep,
   toGridItem,
   toReel,
@@ -88,5 +95,68 @@ describe("Listen-Abbildung", () => {
   it("listUrl kodiert den Cursor", () => {
     expect(listUrl("reel")).toBe("/api/public/media?type=reel");
     expect(listUrl("video", "a b&c")).toBe("/api/public/media?type=video&cursor=a+b%26c");
+  });
+});
+
+describe("Suche", () => {
+  it("kürzt auf 100 Zeichen und meldet mehr als 5 Wörter", () => {
+    expect(searchInput("  Berge  ")).toEqual({ q: "Berge", truncated: false, hasTerms: true });
+    expect(searchInput("a b c d e f").truncated).toBe(true);
+    expect(searchInput("a b c d e").truncated).toBe(false);
+    const long = searchInput("x".repeat(10_000));
+    expect(long.q).toHaveLength(100);
+    expect(long.truncated).toBe(true);
+  });
+  it("nur Leerzeichen und nur Sonderzeichen unterscheiden sich", () => {
+    expect(searchInput("   ").q).toBe("");
+    expect(searchInput("!!! ???")).toMatchObject({ q: "!!! ???", hasTerms: false });
+    expect(searchInput("Große Berge, Äpfel 🍎").hasTerms).toBe(true);
+  });
+  it("URLs kodieren q und Cursor, auch bei Anführungszeichen", () => {
+    expect(searchApiUrl('"><script>')).toBe("/api/public/search?q=%22%3E%3Cscript%3E");
+    expect(searchApiUrl("a b", "c&d")).toBe("/api/public/search?q=a+b&cursor=c%26d");
+    expect(searchPageUrl("a&b", "de", "c1", 24)).toBe("/search?q=a%26b&cursor=c1&n=24&lang=de");
+    expect(searchPageUrl("x", "en")).toBe("/search?q=x&lang=en");
+  });
+  it("Zustände: idle, noTerms, 429, Fehler, leer, Treffer", () => {
+    const ok = { q: "a", hasTerms: true };
+    const page = (n: number) => ({
+      status: 200,
+      data: { items: Array.from({ length: n }, () => item()), nextCursor: null },
+    });
+    expect(searchState({ q: "", hasTerms: false }, null)).toBe("idle");
+    expect(searchState({ q: "!!", hasTerms: false }, null)).toBe("noTerms");
+    expect(searchState(ok, { status: 429, data: null })).toBe("rateLimited");
+    expect(searchState(ok, { status: 500, data: null })).toBe("error");
+    expect(searchState(ok, { status: 0, data: null })).toBe("error");
+    expect(searchState(ok, page(0))).toBe("empty");
+    expect(searchState(ok, page(2))).toBe("results");
+  });
+});
+
+describe("Tag- und Sammlungs-Adressen", () => {
+  it("Tag-Link kodiert Umlaute und Sonderzeichen", () => {
+    expect(tagPath("große-berge")).toBe("/tag/gro%C3%9Fe-berge");
+    expect(tagPath("a/b")).toBe("/tag/a%2Fb");
+  });
+  it("withCursor hängt an mit ? oder &", () => {
+    expect(withCursor("", "5")).toBe("?cursor=5");
+    expect(withCursor("?q=x", "a b")).toBe("?q=x&cursor=a%20b");
+    expect(withCursor("/api/public/tags/x", "c")).toBe("/api/public/tags/x?cursor=c");
+  });
+});
+
+describe("Autodiscovery pro Seite", () => {
+  it("Typ-Seiten zeigen ihren Typ-Feed", () => {
+    expect(feedPath({ kind: "type", type: "podcast" })).toBe("/feed/podcasts.xml");
+    expect(feedPath({ kind: "type", type: "image" })).toBe("/feed/images.xml");
+  });
+  it("Sammlung: nur public hat einen Feed, unlisted keinen", () => {
+    const pid = "cccccccccccccccc";
+    expect(feedPath({ kind: "collection", publicId: pid, visibility: "public" })).toBe(
+      `/feed/c-${pid}.xml`,
+    );
+    expect(feedPath({ kind: "collection", publicId: pid, visibility: "unlisted" })).toBeNull();
+    expect(feedPath({ kind: "none" })).toBeNull();
   });
 });

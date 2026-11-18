@@ -1,14 +1,16 @@
 ---
 import { createT } from "@hysocial/i18n";
 import Player from "../../components/Player.tsx";
+import ShareDialog from "../../components/ShareDialog.tsx";
 import UnlockForm from "../../components/UnlockForm.tsx";
 import { Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { formatDate, formatDuration } from "../../lib/format.ts";
 import { relUrl } from "../../lib/media.ts";
-import { SECTION_KEY, SECTION_PATH, playerSources } from "../../lib/public.ts";
+import { SECTION_KEY, SECTION_PATH, playerSources, tagPath } from "../../lib/public.ts";
 import { canonicalUrl, jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
-import { localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
+import { appOrigin, localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
+import { embedSite } from "../../lib/site.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
@@ -37,6 +39,10 @@ const oembedHref =
   m && origin && (m.visibility === "public" || m.visibility === "unlisted")
     ? `${origin}/api/oembed?${new URLSearchParams({ url: `${origin}/p/${m.publicId}`, format: "json" })}`
     : null;
+// Teilen-Dialog nur für öffentliche und Link-Beiträge; ohne Antwort der API gilt die Einbettung als aus.
+const shareable = m && (m.visibility === "public" || m.visibility === "unlisted") ? m : null;
+const embedPolicy = shareable ? ((await embedSite())?.embedPolicy ?? "off") : "off";
+const base = appOrigin(Astro.url);
 const noindex = !m || robotsMeta(m.visibility) !== null;
 ---
 
@@ -102,7 +108,31 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
             <> · {t("player.durationLabel", { duration: formatDuration(m.durationMs) })}</>
           )}
         </p>
+        {shareable && (
+          <p class="post-share">
+            <ShareDialog
+              client:only="react"
+              locale={locale}
+              postUrl={`${base}/p/${shareable.publicId}`}
+              type={shareable.type}
+              publicId={shareable.publicId}
+              title={title}
+              visibility={shareable.visibility === "public" ? "public" : "unlisted"}
+              embedPolicy={embedPolicy}
+              origin={base}
+            />
+          </p>
+        )}
         {m.description && <p class="post-desc">{m.description}</p>}
+        {m.tags.length > 0 && (
+          <ul class="tag-links" aria-label={t("tag.postLabel")}>
+            {m.tags.map((tag) => (
+              <li>
+                <a href={`${tagPath(tag)}?lang=${locale}`}>{tag}</a>
+              </li>
+            ))}
+          </ul>
+        )}
       </article>
     )
   }
