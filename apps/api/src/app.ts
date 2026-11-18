@@ -35,6 +35,14 @@ export function createApp(
     return c.json({ error: "server" }, 500);
   });
 
+  // Keine API-Antwort darf eingerahmt werden; die Datei-Route setzt ihre CSP selbst (default-src 'none'; sandbox).
+  app.use("/api/*", async (c, next) => {
+    await next();
+    c.header("X-Frame-Options", "DENY");
+    if (!c.res.headers.has("content-security-policy"))
+      c.header("Content-Security-Policy", "frame-ancestors 'none'");
+  });
+
   // CSRF, Teil 1: zustandsändernde Anfragen müssen vom eigenen Ursprung kommen (Browser senden Origin immer bei POST/PUT).
   const smallBody = bodyLimit({
     maxSize: 64 * 1024,

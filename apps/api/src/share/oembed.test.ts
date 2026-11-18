@@ -23,7 +23,7 @@ describe("oEmbed", () => {
       const j = (await res.json()) as Record<string, unknown>;
       expect(j).toMatchObject({
         version: "1.0",
-        type: type === "image" ? "photo" : "video",
+        type: "rich",
         title: "Hallo",
         provider_url: ORIGIN,
         width: type === "image" ? 560 : 560,
@@ -76,7 +76,11 @@ describe("oEmbed", () => {
       width: 560,
       height: 315,
     });
-    for (const bad of ["0", "-5", "abc", "99999"])
+    expect(await (await get(f, url, "&maxwidth=99999&maxheight=99999")).json()).toMatchObject({
+      width: 560,
+      height: 315,
+    });
+    for (const bad of ["0", "-5", "abc", "1.5", ""])
       expect((await get(f, url, `&maxwidth=${bad}`)).status).toBe(400);
   });
 

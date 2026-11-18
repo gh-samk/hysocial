@@ -20,7 +20,13 @@ const FRAME_TITLE = { de: "Eingebetteter Beitrag: ", en: "Embedded post: " } as 
 const MAX_DIM = 10_000;
 
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const dim = z.coerce.number().int().min(1).max(MAX_DIM).optional();
+// Über der Obergrenze wird geklemmt (fit vergrößert ohnehin nie); ungültige Werte bleiben 400.
+const dim = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .transform((n) => Math.min(n, MAX_DIM))
+  .optional();
 const query = z.object({
   url: z.string().max(2048),
   format: z.string().optional(),
@@ -78,25 +84,15 @@ export function oembedRoutes(env: MediaRoutesEnv, db: Db) {
       .from(mediaFile)
       .where(and(eq(mediaFile.mediaId, m.id), eq(mediaFile.variant, THUMB[m.type])))
       .get();
-    const main =
-      m.type === "image"
-        ? db
-            .select()
-            .from(mediaFile)
-            .where(and(eq(mediaFile.mediaId, m.id), eq(mediaFile.variant, "display")))
-            .get()
-        : undefined;
-
     return c.json({
       version: "1.0",
-      type: m.type === "image" ? "photo" : "video",
+      type: "rich", // photo/video verlangen url bzw. spielen direkt ab; wir liefern nur ein iframe
       title,
       provider_name: site.title,
       provider_url: origin,
       html,
       width,
       height,
-      ...(m.type === "image" && main && { url: fileUrl(m.publicId, "display", false) }),
       ...(thumb?.width &&
         thumb.height && {
           thumbnail_url: fileUrl(m.publicId, thumb.variant, false),

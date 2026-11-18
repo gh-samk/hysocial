@@ -16,6 +16,26 @@ describe("GET /api/health und /api/setup-status", () => {
   });
 });
 
+describe("Frame-Schutz", () => {
+  it("alle API-Antworten tragen X-Frame-Options und frame-ancestors", async () => {
+    const { app, call } = setup();
+    for (const path of [
+      "/api/health",
+      "/api/metrics",
+      "/api/oembed",
+      "/api/nichts",
+      "/api/public/feed-items",
+    ]) {
+      const res = await app.request(path);
+      expect(res.headers.get("x-frame-options"), path).toBe("DENY");
+      expect(res.headers.get("content-security-policy"), path).toBe("frame-ancestors 'none'");
+    }
+    const csrf = await call("POST", "/api/auth/login", {}, { origin: "https://evil.example" });
+    expect(csrf.status).toBe(403);
+    expect(csrf.headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
 describe("Fehlerbehandlung", () => {
   it("zu großer Body: 413 too_large", async () => {
     const { call } = setup();

@@ -85,6 +85,8 @@ describe("GET /api/files/:mediaId/:variant", () => {
     expect(res.headers.get("x-robots-tag")).toBeNull();
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-type")).toBe("video/mp4");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   });
 
   it("unlisted: 200 mit noindex und no-store", async () => {

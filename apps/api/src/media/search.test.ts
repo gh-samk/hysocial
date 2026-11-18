@@ -88,6 +88,22 @@ describe("Suchindex: Konsistenz über alle Übergänge", () => {
     expect(await f.titles("alpha")).toHaveLength(1);
   });
 
+  it("Rebuild bei gleicher Zeilenzahl, aber falschem Inhalt; unveränderter Index bleibt", async () => {
+    const f = await fixture();
+    const id = f.add({ visibility: "public", title: "Alpha-Öffentlich" });
+    f.add({ visibility: "private", title: "Alpha-Privat" });
+    rebuildSearchIndex(f.db);
+    expect(ensureSearchIndex(f.db)).toBe(false);
+    f.db.$client.prepare("delete from search_idx").run();
+    f.db.$client
+      .prepare("insert into search_idx (media_id, title, description, tags) values (?,?,?,?)")
+      .run(id, "Alpha-Privat", "", ""); // eine Zeile wie vorher, aber falscher Titel
+    expect(await f.titles("alpha")).toHaveLength(1);
+    expect(ensureSearchIndex(f.db)).toBe(true);
+    expect(ensureSearchIndex(f.db)).toBe(false);
+    expect(await f.titles("öffentlich")).toHaveLength(1);
+  });
+
   it("Besitzer-Suche findet nichts Zusätzliches", async () => {
     const f = await fixture();
     f.add({ visibility: "private", title: "Geheim" });
