@@ -63,4 +63,30 @@ describe("loadEnv", () => {
       loadEnv({ ...valid, SMTP_HOST: "mail", SMTP_FROM: "a@b.de", SMTP_USER: "u" }),
     ).toThrow(/SMTP_USER/);
   });
+
+  it("setzt Medien-Standards und prüft MAX_UPLOAD_MB", () => {
+    const env = loadEnv({ ...valid, DATA_DIR: "/x" });
+    expect(env.MEDIA_DIR).toBe("/x/media");
+    expect(env.STORAGE_DRIVER).toBe("local");
+    expect(env.MAX_UPLOAD_MB).toBe(4096);
+    expect(loadEnv({ ...valid, MEDIA_DIR: "/mnt/box" }).MEDIA_DIR).toBe("/mnt/box");
+    for (const bad of ["0", "-1", "1.5", "abc", "102401"])
+      expect(() => loadEnv({ ...valid, MAX_UPLOAD_MB: bad })).toThrow(/MAX_UPLOAD_MB/);
+  });
+
+  it("verlangt bei STORAGE_DRIVER=s3 alle S3-Felder", () => {
+    expect(() => loadEnv({ ...valid, STORAGE_DRIVER: "s3" })).toThrow(
+      /S3_ENDPOINT[\s\S]*S3_BUCKET[\s\S]*S3_ACCESS_KEY[\s\S]*S3_SECRET_KEY/,
+    );
+    expect(() => loadEnv({ ...valid, STORAGE_DRIVER: "ftp" })).toThrow(/STORAGE_DRIVER/);
+    const ok = loadEnv({
+      ...valid,
+      STORAGE_DRIVER: "s3",
+      S3_ENDPOINT: "https://s3.example.com",
+      S3_BUCKET: "b",
+      S3_ACCESS_KEY: "a",
+      S3_SECRET_KEY: "s",
+    });
+    expect(ok.S3_REGION).toBe("us-east-1");
+  });
 });

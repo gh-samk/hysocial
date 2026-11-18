@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openDb } from "@hysocial/db";
 import { createApp, type AppEnv } from "./app.ts";
 import type { SendMail } from "./mail.ts";
@@ -9,6 +12,8 @@ export const env: AppEnv = {
   SESSION_SECRET: "session-secret-1234567",
   APP_URL: `${ORIGIN}/`,
   COOKIE_SECURE: true,
+  DATA_DIR: mkdtempSync(join(tmpdir(), "hy-data-")),
+  MAX_UPLOAD_MB: 1,
 };
 // Simuliert Caddy: Socket-Peer ist privat, X-Forwarded-For trägt die Client-IP.
 const socket = { incoming: { socket: { remoteAddress: "10.0.0.2" } } };
