@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { job, media, mediaFile, type Db } from "@hysocial/db";
+import { job, media, mediaFile, reindexMedia, type Db } from "@hysocial/db";
 import { storageKey, type Storage } from "@hysocial/storage";
 import { assertTransition } from "../../api/src/media/domain.ts";
 import { cleanupUploads, removeUpload } from "./cleanup.ts";
@@ -123,6 +123,7 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
         .set({ status: "done", lockedAt: null, error: null })
         .where(eq(job.id, j.id))
         .run();
+      reindexMedia(tx, m.id);
       return true;
     });
     if (!done) throw new JobError("media_gone", false);

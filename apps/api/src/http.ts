@@ -35,7 +35,7 @@ export function guard(c: Context, db: Db, keys: [string, number][]) {
 }
 
 /** Wie guard, zählt den Versuch aber sofort mit (vor jedem await), ohne Freigabe. */
-export function claim(c: Context, db: Db, keys: [string, number][]) {
-  const wait = reserveAttempt(db, keys);
+export function claim(c: Context, db: Db, keys: [string, number][], windowMs?: number) {
+  const wait = reserveAttempt(db, keys, Date.now(), windowMs);
   return wait ? limited(c, wait) : undefined;
 }

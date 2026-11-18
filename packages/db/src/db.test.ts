@@ -26,7 +26,16 @@ describe("Migrationen", () => {
       .prepare("select name from sqlite_master where type='table'")
       .all() as { name: string }[];
     expect(tables.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["media", "media_file", "job"]),
+      expect.arrayContaining([
+        "media",
+        "media_file",
+        "job",
+        "instance_profile",
+        "collection",
+        "collection_item",
+        "media_tag",
+        "search_idx",
+      ]),
     );
   });
 
@@ -49,5 +58,51 @@ describe("Migrationen", () => {
     const db = openDb(file);
     expect(db.select().from(owner).all()).toHaveLength(1);
     expect(db.$client.prepare("select count(*) c from media").get()).toEqual({ c: 0 });
+  });
+});
+
+describe("Migration 0002/0003 auf einer M1-DB", () => {
+  it("erhält Medien, neue Spalten haben Standardwerte, Suchindex ist leer", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hy-db-"));
+    const m1 = join(dir, "m1");
+    cpSync(drizzleDir, m1, { recursive: true });
+    const journalFile = join(m1, "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+    journal.entries = journal.entries.slice(0, 2); // 0000 + 0001 = Stand M1
+    writeFileSync(journalFile, JSON.stringify(journal));
+    const file = join(dir, "m1.db");
+    const sqlite = new Database(file);
+    migrate(drizzle(sqlite), { migrationsFolder: m1 });
+    sqlite
+      .prepare("insert into owner (id, name, email, created_at) values ('o1','Sam','s@x.de',1)")
+      .run();
+    sqlite
+      .prepare(
+        "insert into media (id, owner_id, public_id, type, created_at, updated_at) values ('m1','o1','p1','image',1,1)",
+      )
+      .run();
+    sqlite.close();
+
+    const db = openDb(file);
+    expect(db.$client.prepare("select season, episode, explicit from media").get()).toEqual({
+      season: null,
+      episode: null,
+      explicit: 0,
+    });
+    expect(db.$client.prepare("select count(*) c from search_idx").get()).toEqual({ c: 0 });
+  });
+});
+
+describe("FTS5 (Suchindex)", () => {
+  it("ist verfügbar: INSERT und MATCH mit Diakritika-Faltung und Präfix", () => {
+    const db = openDb(":memory:");
+    db.$client
+      .prepare("insert into search_idx (media_id, title, description, tags) values (?,?,?,?)")
+      .run("m1", "Café am Meer", "", "urlaub");
+    const hit = (q: string) =>
+      db.$client.prepare("select media_id from search_idx where search_idx match ?").all(q);
+    expect(hit('"cafe"*')).toEqual([{ media_id: "m1" }]);
+    expect(hit('"urla"*')).toHaveLength(1);
+    expect(hit('"nope"*')).toHaveLength(0);
   });
 });

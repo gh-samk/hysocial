@@ -2,34 +2,45 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { and, desc, eq, inArray, lt, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { createMiddleware } from "hono/factory";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import type { Env } from "@hysocial/config";
-import { job, media, mediaFile, mediaStatuses, mediaTypes, mediaVisibilities } from "@hysocial/db";
+import {
+  collectionItem,
+  job,
+  media,
+  mediaFile,
+  mediaStatuses,
+  mediaTag,
+  mediaTypes,
+  mediaVisibilities,
+  reindexMedia,
+} from "@hysocial/db";
 import type { Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
+import { compactPositions } from "../collections.ts";
 import { clientIp } from "../client-ip.ts";
 import { bad, claim, guard, parse } from "../http.ts";
+import { buildMatchQuery, normalizeTag, normalizeTags } from "../share/domain.ts";
 import { hashSecret, verifySecret } from "../password.ts";
 import { clearFailures, recordFailure } from "../rate-limit.ts";
-import { csrfValid, currentSession, type SessionEnv } from "../session.ts";
+import type { SessionEnv } from "../session.ts";
 import { assertTransition, canView, PUBLIC_ID } from "./domain.ts";
-import { signFile, signUnlock, UNLOCK_TTL_SEC, verifyUnlock } from "./signing.ts";
+import { mediaViews, UUID, type Vars } from "./shared.ts";
+import { signUnlock, UNLOCK_TTL_SEC, verifyUnlock } from "./signing.ts";
 import { uploadDir } from "../uploads.ts";
 
 export type MediaRoutesEnv = SessionEnv & Pick<Env, "APP_URL" | "DATA_DIR">;
 
 type Media = typeof media.$inferSelect;
-type Vars = { Variables: { ownerId: string } };
 
 const PAGE = 24;
 const UNLOCK_IP_MAX = 5; // Fehlversuche je IP + Medium (Fenster siehe rate-limit.ts)
 const UNLOCK_MEDIA_MAX = 50; // Fehlversuche je Medium über alle IPs
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const PREVIEW = ["thumb", "poster", "cover"] as const;
+const SEARCH_IP_MAX = 30; // Suchanfragen je IP und Minute
+const SEARCH_WINDOW_MS = 60_000;
 
 const encodeCursor = (m: Pick<Media, "createdAt" | "id">) =>
   Buffer.from(`${m.createdAt.getTime()}_${m.id}`).toString("base64url");
@@ -43,29 +54,21 @@ const patchBody = z.strictObject({
   description: z.string().trim().max(5000).optional(),
   visibility: z.enum(mediaVisibilities).optional(),
   password: z.string().min(8).max(256).optional(),
+  tags: z.array(z.string().max(100)).max(50).optional(),
+  // Nur Podcast; null löscht den Wert.
+  season: z.int().min(1).max(9999).nullable().optional(),
+  episode: z.int().min(1).max(9999).nullable().optional(),
+  explicit: z.boolean().optional(),
 });
 
 export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   const r = new Hono<Vars>();
-  const base = new URL(env.APP_URL).origin; // Links nie aus dem Host-Header
   const unlockCookie = (pid: string) => `${env.COOKIE_SECURE ? "__Host-" : ""}unlock-${pid}`;
   const notFound = (c: Context) =>
     c.json({ error: "not_found" }, 404, { "cache-control": "no-store" });
 
-  const authed = createMiddleware<Vars>(async (c, next) => {
-    const s = currentSession(c, db, env);
-    if (!s) return c.json({ error: "unauthorized" }, 401);
-    if (c.req.method !== "GET" && !csrfValid(c, env, s.id)) return c.json({ error: "csrf" }, 403);
-    c.set("ownerId", s.ownerId);
-    await next();
-  });
+  const { authed, fileUrl, previews, publicView } = mediaViews(env, db);
 
-  const fileUrl = (pid: string, variant: string, signed: boolean) => {
-    const url = `${base}/api/files/${pid}/${variant}`;
-    if (!signed) return url;
-    const q = signFile(env, pid, variant, Date.now());
-    return `${url}?exp=${q.exp}&sig=${q.sig}`;
-  };
   /** Das Original (mit Metadaten) nur für die Verwaltung, nie in öffentlichen Antworten. */
   const filesOf = (m: Media, withOriginal: boolean) =>
     db
@@ -83,43 +86,6 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
         url: fileUrl(m.publicId, f.variant, true),
       }));
 
-  /** Je Medium eine Vorschau-URL (thumb vor poster vor cover); die Datei-Route prüft die Rechte erneut. */
-  function previews(rows: Media[]) {
-    if (!rows.length) return new Map<string, string>();
-    const files = db
-      .select({ mediaId: mediaFile.mediaId, variant: mediaFile.variant })
-      .from(mediaFile)
-      .where(
-        and(
-          inArray(
-            mediaFile.mediaId,
-            rows.map((m) => m.id),
-          ),
-          inArray(mediaFile.variant, [...PREVIEW]),
-        ),
-      )
-      .all();
-    const out = new Map<string, string>();
-    for (const m of rows) {
-      const have = files.filter((f) => f.mediaId === m.id).map((f) => f.variant);
-      const v = PREVIEW.find((p) => have.includes(p));
-      if (v) out.set(m.id, fileUrl(m.publicId, v, false));
-    }
-    return out;
-  }
-
-  const publicView = (m: Media, previewUrl: string | null = null) => ({
-    publicId: m.publicId,
-    type: m.type,
-    title: m.title,
-    description: m.description,
-    width: m.width,
-    height: m.height,
-    durationMs: m.durationMs,
-    createdAt: m.createdAt,
-    publishedAt: m.publishedAt,
-    previewUrl,
-  });
   // passwordHash bleibt draußen; hasPassword reicht der Oberfläche.
   const adminView = (m: Media, previewUrl: string | null = null) => ({
     ...publicView(m, previewUrl),
@@ -129,6 +95,9 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     status: m.status,
     error: m.error,
     sizeBytes: m.sizeBytes,
+    season: m.season,
+    episode: m.episode,
+    explicit: m.explicit,
     updatedAt: m.updatedAt,
   });
 
@@ -170,6 +139,15 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     return UUID.test(id) ? db.select().from(media).where(eq(media.id, id)).get() : undefined;
   };
 
+  const tagsOf = (id: string) =>
+    db
+      .select({ tag: mediaTag.tag })
+      .from(mediaTag)
+      .where(eq(mediaTag.mediaId, id))
+      .orderBy(mediaTag.tag)
+      .all()
+      .map((t) => t.tag);
+
   // ---------- Verwaltung (Session + CSRF) ----------
 
   const adminQuery = z.object({
@@ -193,7 +171,9 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
 
   r.get("/media/:id", authed, (c) => {
     const m = ownMedia(c);
-    return m ? c.json({ ...adminView(m), files: filesOf(m, true) }) : notFound(c);
+    return m
+      ? c.json({ ...adminView(m), tags: tagsOf(m.id), files: filesOf(m, true) })
+      : notFound(c);
   });
 
   r.patch("/media/:id", authed, async (c) => {
@@ -201,6 +181,9 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     if (!m) return notFound(c);
     const body = await parse(c, patchBody);
     if (!body) return bad(c);
+    const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
+    if (tags === null) return bad(c);
+    if (m.type !== "podcast" && (body.season || body.episode || body.explicit)) return bad(c);
     const visibility = body.visibility ?? m.visibility;
     // Wechsel auf "password" braucht ein Passwort; ein Passwort ohne Stufe "password" wäre ein Fehler im Aufruf.
     if (visibility === "password" ? m.visibility !== "password" && !body.password : body.password)
@@ -211,17 +194,33 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
         : body.password
           ? await hashSecret(body.password)
           : m.passwordHash;
-    db.update(media)
-      .set({
-        title: body.title ?? m.title,
-        description: body.description ?? m.description,
-        visibility,
-        passwordHash,
-        updatedAt: new Date(),
-      })
-      .where(eq(media.id, m.id))
-      .run();
-    return c.json(adminView(db.select().from(media).where(eq(media.id, m.id)).get()!));
+    db.transaction((tx) => {
+      tx.update(media)
+        .set({
+          title: body.title ?? m.title,
+          description: body.description ?? m.description,
+          visibility,
+          passwordHash,
+          season: body.season === undefined ? m.season : body.season,
+          episode: body.episode === undefined ? m.episode : body.episode,
+          explicit: body.explicit ?? m.explicit,
+          updatedAt: new Date(),
+        })
+        .where(eq(media.id, m.id))
+        .run();
+      if (tags) {
+        tx.delete(mediaTag).where(eq(mediaTag.mediaId, m.id)).run();
+        if (tags.length)
+          tx.insert(mediaTag)
+            .values(tags.map((tag) => ({ mediaId: m.id, ownerId: m.ownerId, tag })))
+            .run();
+      }
+      reindexMedia(tx, m.id);
+    });
+    return c.json({
+      ...adminView(db.select().from(media).where(eq(media.id, m.id)).get()!),
+      tags: tagsOf(m.id),
+    });
   });
 
   r.delete("/media/:id", authed, async (c) => {
@@ -233,7 +232,16 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     const tmp = join(uploadDir(env), m.id); // m.id ist eine geprüfte UUID, kein Nutzerpfad
     await rm(tmp, { force: true });
     await rm(`${tmp}.json`, { force: true });
-    db.delete(media).where(eq(media.id, m.id)).run(); // media_file und job per Cascade
+    db.transaction((tx) => {
+      const cols = tx
+        .select({ id: collectionItem.collectionId })
+        .from(collectionItem)
+        .where(eq(collectionItem.mediaId, m.id))
+        .all();
+      tx.delete(media).where(eq(media.id, m.id)).run(); // media_file, job, media_tag, collection_item per Cascade
+      for (const { id } of cols) compactPositions(tx, id);
+      reindexMedia(tx, m.id);
+    });
     return c.body(null, 204);
   });
 
@@ -265,6 +273,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
           createdAt: now,
         })
         .run();
+      reindexMedia(tx, m.id);
     });
     return c.json(adminView(db.select().from(media).where(eq(media.id, m.id)).get()!));
   });
@@ -333,7 +342,49 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     if (!m || !canView(m, null, unlocked)) return notFound(c);
     c.header("cache-control", "private, no-store");
     if (m.visibility !== "public") c.header("x-robots-tag", "noindex");
-    return c.json({ ...publicView(m), visibility: m.visibility, files: filesOf(m, false) });
+    return c.json({
+      ...publicView(m),
+      visibility: m.visibility,
+      tags: tagsOf(m.id),
+      files: filesOf(m, false),
+    });
+  });
+
+  // Nur public + ready (wie die Liste). Die Treffer kommen aus dem Index, gefiltert wird trotzdem erneut in media.
+  const listPublic = (cursor: string | undefined, hit: SQL) => {
+    const res = page(
+      cursor,
+      [eq(media.visibility, "public"), eq(media.status, "ready"), hit],
+      publicView,
+    );
+    return res;
+  };
+
+  r.get("/public/search", (c) => {
+    const q = z
+      .object({ q: z.string().optional(), cursor: z.string().max(100).optional() })
+      .safeParse(c.req.query());
+    if (!q.success) return bad(c);
+    const blocked = claim(c, db, [[`search:ip:${clientIp(c)}`, SEARCH_IP_MAX]], SEARCH_WINDOW_MS);
+    if (blocked) return blocked;
+    const match = buildMatchQuery(q.data.q ?? "");
+    if (!match) return c.json({ items: [], nextCursor: null });
+    const res = listPublic(
+      q.data.cursor,
+      sql`${media.id} in (select media_id from search_idx where search_idx match ${match})`,
+    );
+    return res ? c.json(res) : bad(c);
+  });
+
+  r.get("/public/tags/:tag", (c) => {
+    const tag = c.req.param("tag");
+    const cursor = c.req.query("cursor");
+    if (normalizeTag(tag) !== tag || (cursor !== undefined && cursor.length > 100)) return bad(c);
+    const res = listPublic(
+      cursor,
+      sql`${media.id} in (select media_id from media_tag where tag = ${tag})`,
+    );
+    return res ? c.json(res) : bad(c);
   });
 
   return r;
