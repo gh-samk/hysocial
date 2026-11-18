@@ -4,10 +4,11 @@ import type { Db } from "./index.ts";
 type Writer = Pick<Db, "run" | "get">;
 
 // Der Index enthält nur öffentlich sichtbare Medien (public + ready); Tags stehen als Wörter in einer Spalte.
-const INSERT_VISIBLE = sql`insert into search_idx (media_id, title, description, tags)
-  select m.id, m.title, m.description,
+const SELECT_VISIBLE = sql`select m.id, m.title, m.description,
     coalesce((select group_concat(t.tag, ' ') from media_tag t where t.media_id = m.id), '')
   from media m where m.visibility = 'public' and m.status = 'ready'`;
+const INSERT_VISIBLE = sql`insert into search_idx (media_id, title, description, tags) ${SELECT_VISIBLE}`;
+const SELECT_INDEXED = sql`select media_id, title, description, tags from search_idx`;
 
 /**
  * Einzige Schreibstelle des Index: löscht die Zeile immer, fügt nur ein, wenn das Medium sichtbar ist.
@@ -25,13 +26,13 @@ export function rebuildSearchIndex(db: Writer): void {
   db.run(INSERT_VISIBLE);
 }
 
-/** Beim Start: baut neu auf, wenn die Zeilenzahl nicht zur Zahl sichtbarer Medien passt. */
+/** Beim Start: baut neu auf, wenn Zeilenzahl oder Inhalt (in beide Richtungen) von der Sollmenge abweichen. */
 export function ensureSearchIndex(db: Writer): boolean {
-  const n = (q: ReturnType<typeof sql>) => db.get<{ n: number }>(q).n;
-  const visible = n(
-    sql`select count(*) n from media where visibility = 'public' and status = 'ready'`,
-  );
-  if (n(sql`select count(*) n from search_idx`) === visible) return false;
+  const same = db.get<{ same: number }>(sql`select
+    (select count(*) from (${SELECT_INDEXED})) = (select count(*) from (${SELECT_VISIBLE}))
+    and not exists (select 1 from (${SELECT_VISIBLE} except ${SELECT_INDEXED}))
+    and not exists (select 1 from (${SELECT_INDEXED} except ${SELECT_VISIBLE})) as same`).same;
+  if (same) return false;
   rebuildSearchIndex(db);
   return true;
 }
