@@ -1,0 +1,157 @@
+import { and, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { embedPolicies, instanceProfile, media, owner, type Db } from "@hysocial/db";
+import { bad, parse } from "../http.ts";
+import type { MediaRoutesEnv } from "../media/routes.ts";
+import { mediaViews, UUID, type Vars } from "../media/shared.ts";
+import { parseEmbedOrigins } from "./domain.ts";
+
+// Apple-Podcasts-Oberkategorien; fest, damit kein Freitext in Feeds und Verwaltung landet.
+export const CATEGORIES = [
+  "Arts",
+  "Business",
+  "Comedy",
+  "Education",
+  "Fiction",
+  "Government",
+  "Health & Fitness",
+  "History",
+  "Kids & Family",
+  "Leisure",
+  "Music",
+  "News",
+  "Religion & Spirituality",
+  "Science",
+  "Society & Culture",
+  "Sports",
+  "Technology",
+  "True Crime",
+  "TV & Film",
+] as const;
+
+export type Site = {
+  title: string;
+  description: string;
+  language: "de" | "en";
+  author: string | null;
+  category: (typeof CATEGORIES)[number] | null;
+  explicit: boolean;
+  coverMediaId: string | null;
+  embedPolicy: (typeof embedPolicies)[number];
+  embedOrigins: string[];
+};
+
+/** Gespeicherte Einstellungen oder Standardwerte (Titel = Besitzername, Einbetten überall erlaubt). */
+export function loadSite(db: Db): Site {
+  const row = db.select().from(instanceProfile).where(eq(instanceProfile.id, 1)).get();
+  if (!row)
+    return {
+      title: db.select({ name: owner.name }).from(owner).get()?.name ?? "HySocial",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverMediaId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+    };
+  let origins: unknown = [];
+  try {
+    origins = JSON.parse(row.embedOrigins);
+  } catch {
+    // beschädigter Eintrag: wie leer behandeln (Richtlinie "list" blockiert dann alles)
+  }
+  return {
+    title: row.title,
+    description: row.description,
+    language: row.language,
+    author: row.author,
+    category: CATEGORIES.find((c) => c === row.category) ?? null,
+    explicit: row.explicit,
+    coverMediaId: row.coverMediaId,
+    embedPolicy: row.embedPolicy,
+    embedOrigins: parseEmbedOrigins(origins) ?? [],
+  };
+}
+
+const putBody = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(5000).default(""),
+  language: z.enum(["de", "en"]).default("de"),
+  author: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((a) => a || null)
+    .nullable()
+    .default(null),
+  category: z.enum(CATEGORIES).nullable().default(null),
+  explicit: z.boolean().default(false),
+  coverMediaId: z.string().regex(UUID).nullable().default(null),
+  embedPolicy: z.enum(embedPolicies).default("any"),
+  embedOrigins: z.array(z.string().max(255)).max(20).default([]),
+});
+
+export function profileRoutes(env: MediaRoutesEnv, db: Db) {
+  const r = new Hono<Vars>();
+  const { authed, fileUrl } = mediaViews(env, db);
+
+  r.get("/settings/site", authed, (c) => c.json(loadSite(db)));
+
+  r.put("/settings/site", authed, async (c) => {
+    const body = await parse(c, putBody);
+    const origins = body && parseEmbedOrigins(body.embedOrigins);
+    if (!body || !origins) return bad(c);
+    const ownerId = c.get("ownerId");
+    // Cover nur aus einem eigenen Bild-Medium.
+    if (
+      body.coverMediaId &&
+      !db
+        .select({ id: media.id })
+        .from(media)
+        .where(
+          and(eq(media.id, body.coverMediaId), eq(media.ownerId, ownerId), eq(media.type, "image")),
+        )
+        .get()
+    )
+      return bad(c);
+    const values = { ...body, embedOrigins: JSON.stringify(origins), updatedAt: new Date() };
+    db.insert(instanceProfile)
+      .values({ id: 1, ownerId, ...values })
+      .onConflictDoUpdate({ target: instanceProfile.id, set: values })
+      .run();
+    return c.json(loadSite(db));
+  });
+
+  r.get("/public/site", (c) => {
+    const s = loadSite(db);
+    const cover = s.coverMediaId
+      ? db
+          .select()
+          .from(media)
+          .where(
+            and(
+              eq(media.id, s.coverMediaId),
+              eq(media.visibility, "public"),
+              eq(media.status, "ready"),
+            ),
+          )
+          .get()
+      : undefined;
+    return c.json({
+      title: s.title,
+      description: s.description,
+      language: s.language,
+      author: s.author,
+      category: s.category,
+      explicit: s.explicit,
+      coverUrl: cover ? fileUrl(cover.publicId, "display", false) : null,
+      embedPolicy: s.embedPolicy,
+      embedOrigins: s.embedOrigins,
+    });
+  });
+
+  return r;
+}

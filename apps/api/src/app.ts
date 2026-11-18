@@ -6,8 +6,10 @@ import { session, type Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
 import pkg from "../package.json" with { type: "json" };
 import { authRoutes, type AuthEnv } from "./auth.ts";
+import { collectionRoutes } from "./collections.ts";
 import { fileRoutes } from "./media/files.ts";
 import { mediaRoutes } from "./media/routes.ts";
+import { profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { safeEqual } from "./safe-equal.ts";
@@ -84,6 +86,8 @@ export function createApp(
   app.route("/api/auth", authRoutes(env, db, challenges, opts.sendMail));
   app.route("/api/setup", setupRoutes(env, db, challenges));
   app.route(UPLOAD_PATH, uploadRoutes(env, db));
+  app.route("/api", collectionRoutes(env, db));
+  app.route("/api", profileRoutes(env, db));
   if (opts.storage) {
     app.route("/api/files", fileRoutes(env, db, opts.storage));
     app.route("/api", mediaRoutes(env, db, opts.storage));

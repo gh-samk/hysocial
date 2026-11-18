@@ -63,6 +63,23 @@ describe("runOne", () => {
     expect(await runOne(f.d, ac())).toBe(false);
   });
 
+  it("ready trägt ein öffentliches Medium in den Suchindex ein, ein privates nicht", async () => {
+    for (const [visibility, hits] of [
+      ["public", 1],
+      ["private", 0],
+    ] as const) {
+      const f = fixture(dummy);
+      f.d.db.update(media).set({ visibility, title: "Suchbar" }).where(eq(media.id, f.m.id)).run();
+      await f.upload();
+      await runOne(f.d, ac());
+      expect(
+        f.d.db.$client
+          .prepare("select count(*) c from search_idx where search_idx match '\"suchbar\"'")
+          .get(),
+      ).toEqual({ c: hits });
+    }
+  });
+
   it("Dummy-Prozessor gegen Datei-DB: ready, Dateien im Storage, tmp-Upload samt .json weg", async () => {
     const f = fixture(dummy);
     await f.upload();

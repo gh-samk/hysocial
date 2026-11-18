@@ -15,6 +15,20 @@
       "when": 1795039954156,
       "tag": "0001_lazy_shaman",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795042852892,
+      "tag": "0002_m2_teilen",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795042853970,
+      "tag": "0003_m2_search_idx",
+      "breakpoints": true
     }
   ]
 }

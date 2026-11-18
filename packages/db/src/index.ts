@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema.ts";
 
 export * from "./schema.ts";
+export * from "./search.ts";
 export type Db = ReturnType<typeof openDb>;
 
 const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));

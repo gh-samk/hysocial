@@ -36,8 +36,9 @@ export function recordFailure(
   now = Date.now(),
   windowMs = WINDOW_MS,
 ) {
+  // Aufräumen nie nach dem kürzeren Fenster: sonst verschwinden die längeren Sperren anderer Schlüssel.
   db.delete(rateLimit)
-    .where(lte(rateLimit.windowStart, new Date(now - windowMs)))
+    .where(lte(rateLimit.windowStart, new Date(now - Math.max(windowMs, WINDOW_MS))))
     .run();
   for (const key of keys) {
     db.insert(rateLimit)
@@ -61,14 +62,20 @@ export function clearFailures(db: Db, key: string) {
  * Prüft die Grenzen und zählt den Versuch im selben synchronen Schritt (Transaktion, kein await dazwischen):
  * parallele Anfragen können die Grenze so nicht überrennen. Liefert Wartesekunden, 0 = Versuch gezählt.
  */
-export function reserveAttempt(db: Db, keys: [key: string, max: number][], now = Date.now()) {
+export function reserveAttempt(
+  db: Db,
+  keys: [key: string, max: number][],
+  now = Date.now(),
+  windowMs = WINDOW_MS,
+) {
   return db.transaction((tx) => {
-    const wait = blockedFor(tx, keys, now);
+    const wait = blockedFor(tx, keys, now, windowMs);
     if (!wait)
       recordFailure(
         tx,
         keys.map(([k]) => k),
         now,
+        windowMs,
       );
     return wait;
   });

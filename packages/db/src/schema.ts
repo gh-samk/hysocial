@@ -1,4 +1,11 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 const ts = (name: string) => integer(name, { mode: "timestamp_ms" });
 
@@ -96,6 +103,10 @@ export const media = sqliteTable(
     height: integer("height"),
     durationMs: integer("duration_ms"),
     sizeBytes: integer("size_bytes"),
+    // Nur für Podcast sinnvoll (Folge/Staffel/explicit); sonst null bzw. false.
+    season: integer("season"),
+    episode: integer("episode"),
+    explicit: integer("explicit", { mode: "boolean" }).notNull().default(false),
     createdAt: ts("created_at").notNull(),
     publishedAt: ts("published_at"),
     updatedAt: ts("updated_at").notNull(),
@@ -147,4 +158,76 @@ export const job = sqliteTable(
     createdAt: ts("created_at").notNull(),
   },
   (t) => [index("job_queue_idx").on(t.status, t.runAfter)],
+);
+
+export const embedPolicies = ["any", "list", "off"] as const;
+
+// Genau eine Zeile (id = 1), erst nach dem ersten Speichern vorhanden; ohne Zeile gelten Standardwerte.
+// embedOrigins = JSON-Liste, nur validierte Ursprünge (landet in einem Header).
+export const instanceProfile = sqliteTable("instance_profile", {
+  id: integer("id").primaryKey(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => owner.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  language: text("language", { enum: ["de", "en"] })
+    .notNull()
+    .default("de"),
+  author: text("author"),
+  category: text("category"),
+  explicit: integer("explicit", { mode: "boolean" }).notNull().default(false),
+  coverMediaId: text("cover_media_id").references(() => media.id, { onDelete: "set null" }),
+  embedPolicy: text("embed_policy", { enum: embedPolicies }).notNull().default("any"),
+  embedOrigins: text("embed_origins").notNull().default("[]"),
+  updatedAt: ts("updated_at").notNull(),
+});
+
+export const collectionVisibilities = ["public", "unlisted", "private"] as const;
+
+export const collection = sqliteTable("collection", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => owner.id, { onDelete: "cascade" }),
+  publicId: text("public_id").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  visibility: text("visibility", { enum: collectionVisibilities }).notNull().default("private"),
+  createdAt: ts("created_at").notNull(),
+  updatedAt: ts("updated_at").notNull(),
+});
+
+export const collectionItem = sqliteTable(
+  "collection_item",
+  {
+    collectionId: text("collection_id")
+      .notNull()
+      .references(() => collection.id, { onDelete: "cascade" }),
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.collectionId, t.mediaId] }),
+    index("collection_item_pos_idx").on(t.collectionId, t.position),
+  ],
+);
+
+export const mediaTag = sqliteTable(
+  "media_tag",
+  {
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    tag: text("tag").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mediaId, t.tag] }), index("media_tag_tag_idx").on(t.tag)],
 );
