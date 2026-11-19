@@ -21,10 +21,10 @@ Dieses Dokument beschreibt, was die Software speichert, damit du deine Pflichten
 | Konto             | SQLite                       | Anzeigename, E-Mail-Adresse, Passwort-Hash (Argon2id), Passkey-Daten, Hashes der Wiederherstellungscodes. Bis zum Löschen der Instanz.                                                                 |
 | Sitzungen         | SQLite                       | Hash der Sitzungs-ID, Anlage- und Ablaufzeit. Keine IP, kein User-Agent. 14 Tage.                                                                                                                      |
 | Inhalte           | SQLite und Speicher          | Beiträge, Tags, Sammlungen, Einstellungen, Dateien. Bis zum Löschen.                                                                                                                                   |
-| Rate-Limit-Zähler | SQLite, Tabelle `rate_limit` | Schlüssel mit **IP-Adresse** (Anmeldung, Wiederherstellung, Passkey-Anfragen, Passwortfreigabe, Suche, Einrichtung) und bei Anmeldung und Reset mit **E-Mail-Adresse**, dazu Zähler und Fensterbeginn. |
+| Rate-Limit-Zähler | SQLite, Tabelle `rate_limit` | Nur **gehashte Schlüssel** (HMAC-SHA256 mit einem aus `SESSION_SECRET` abgeleiteten Schlüssel, 32 Hex-Zeichen), dazu Zähler und Fensterbeginn. IP- und E-Mail-Adressen stehen nicht im Klartext darin. |
 | Reset-Anfragen    | SQLite                       | Hash des Reset-Tokens, Ablauf nach 30 Minuten (nur mit SMTP).                                                                                                                                          |
 
-Zu den Rate-Limit-Zählern: Sie sind eine Datenbank-Tabelle, kein reiner Arbeitsspeicher. Fenster dauern 15 Minuten, bei der Suche 1 Minute. Abgelaufene Zeilen werden beim nächsten Zählvorgang gelöscht, also nicht garantiert sofort. Solange eine Zeile existiert, steht die IP-Adresse in der Datenbank und damit auch in Backups. Plane das in deinem Verzeichnis der Verarbeitungstätigkeiten und der Datenschutzerklärung ein, wenn du die Datenbank sicherst.
+Zu den Rate-Limit-Zählern: Sie sind eine Datenbank-Tabelle, kein reiner Arbeitsspeicher. Gezählt wird je Schlüssel aus IP-Adresse (Anmeldung, Wiederherstellung, Passkey-Anfragen, Passwortfreigabe, Suche, Einrichtung) oder E-Mail-Adresse (Anmeldung, Reset), gespeichert wird aber nur der HMAC-Wert; eine Rückrechnung auf die Adresse ist ohne `SESSION_SECRET` nicht möglich. Fenster dauern 15 Minuten, bei der Suche 1 Minute. Abgelaufene Zeilen löscht der Worker alle 10 Minuten und die API beim Start; spätestens eine Stunde nach Fensterbeginn sind sie weg. Backups können Zeilen aus dieser Zeit enthalten, aber ohne Klartextadressen.
 
 Im Arbeitsspeicher bleiben nur: Passkey-Challenges, Export-Tickets (60 Sekunden), die Obergrenze gleichzeitiger Anmeldeprüfungen und die Zählgrenze je Minute.
 
@@ -47,7 +47,7 @@ Im Arbeitsspeicher bleiben nur: Passkey-Challenges, Export-Tickets (60 Sekunden)
 
 Du bist der Betreiber der Instanz und in der Regel die verantwortliche Stelle. Prüfe selbst, was für dich gilt, insbesondere:
 
-- **Impressum und Datenschutzerklärung:** HySocial erzeugt keine. Beschreibe darin, was oben steht (Zähler, Sitzungs- und Freigabe-Cookies, Rate-Limit mit IP, Logs, Hoster, Mail-Versand).
+- **Impressum und Datenschutzerklärung:** HySocial erzeugt keine. Beschreibe darin, was oben steht (Zähler, Sitzungs- und Freigabe-Cookies, Rate-Limit mit gehashten Schlüsseln, Logs, Hoster, Mail-Versand).
 - **Rechtsgrundlage und Einwilligung:** ob für die anonymen Zähler oder die technisch notwendigen Cookies eine Einwilligung nötig ist, hängt von Land und Auslegung ab. Du kannst die Statistik abschalten.
 - **Auftragsverarbeitung:** Hoster, S3-Anbieter, Storagebox-Anbieter und SMTP-Dienst verarbeiten Daten für dich; prüfe Verträge und Serverstandorte.
 - **Inhalte Dritter:** Personen auf Bildern und Videos, Urheber- und Nutzungsrechte, Altersangaben (`explizit`).

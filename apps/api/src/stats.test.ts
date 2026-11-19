@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { instanceProfile, media, mediaFile, owner, statDaily } from "@hysocial/db";
-import { localStorage, storageKey } from "@hysocial/storage";
+import { localStorage, storageKey, type Storage } from "@hysocial/storage";
 import { createApp } from "./app.ts";
 import { publicId } from "./media/domain.ts";
 import { signUnlock } from "./media/signing.ts";
@@ -17,12 +17,12 @@ const TEST_IP = "198.51.100.77";
 const BODY = "0123456789";
 const HEADERS = { "x-internal": internalToken(env) };
 
-async function fixture() {
+async function fixture(wrap: (s: Storage) => Storage = (s) => s) {
   const t = setup();
   const o = await createOwner(t);
   const ownerId = t.db.select().from(owner).get()!.id;
   const storage = localStorage(mkdtempSync(join(tmpdir(), "hy-stats-")));
-  const app = createApp(env, t.db, { storage });
+  const app = createApp(env, t.db, { storage: wrap(storage) });
   const add = async (over: Partial<typeof media.$inferInsert> = {}) => {
     const id = crypto.randomUUID();
     const pid = publicId();
@@ -203,6 +203,18 @@ describe("Wiedergaben (Datei-Route)", () => {
     expect((await f.file(pid, "", { headers: { range: "bytes=1000-" } })).status).toBe(416);
     expect(f.total("plays", id)).toBe(2);
     expect(f.total("views", id)).toBe(0);
+  });
+
+  it("S3-Weiterleitung (302) zählt wie die lokale Auslieferung; Embed, HEAD und Besitzer nicht", async () => {
+    const f = await fixture((s) => ({ ...s, presignGet: async (k) => `https://s3.test/${k}` }));
+    const { id, pid } = await f.add();
+    expect((await f.file(pid)).status).toBe(302);
+    expect(f.total("plays", id)).toBe(1);
+    expect((await f.file(pid, "", { headers: { range: "bytes=5-" } })).status).toBe(302);
+    expect((await f.file(pid, "?e=1")).status).toBe(302);
+    expect((await f.file(pid, "", { method: "HEAD" })).status).toBe(302);
+    expect((await f.file(pid, "", {}, f.cookie)).status).toBe(302);
+    expect(f.total("plays", id)).toBe(1);
   });
 
   it("Embed-URL (?e=1), HEAD, andere Varianten und der Besitzer zählen nicht", async () => {

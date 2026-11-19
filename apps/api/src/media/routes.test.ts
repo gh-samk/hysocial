@@ -308,7 +308,7 @@ describe("Entsperren", () => {
         .select()
         .from(rateLimit)
         .all()
-        .some((r) => r.key.startsWith("unlock:")),
+        .some((r) => /^[0-9a-f]{32}$/.test(r.key)),
     ).toBe(true);
     const res = await f.unlock(PW);
     expect(res.status).toBe(429);

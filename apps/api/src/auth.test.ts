@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { credential, openDb, passwordReset, rateLimit, recoveryCode, session } from "@hysocial/db";
 import { createApp } from "./app.ts";
+import { rateKey } from "./rate-limit.ts";
 import { cookieOf, createOwner, env, ORIGIN, OWNER, setup } from "./test-helpers.ts";
 
 const login = (
@@ -183,7 +184,7 @@ describe("Rate-Limit", () => {
       .select()
       .from(rateLimit)
       .all()
-      .find((r) => r.key.startsWith("auth:acct:"));
+      .find((r) => r.key === rateKey(`auth:acct:${OWNER.email}`));
     expect(row?.count).toBeGreaterThanOrEqual(10);
     expect(row?.count).toBeLessThanOrEqual(14);
   });

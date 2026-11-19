@@ -153,7 +153,10 @@ export async function loop(d: Deps, signal: AbortSignal): Promise<void> {
       }
       ran = await runOne(d, signal);
     } catch (e) {
-      console.error("[worker] Schleifenfehler", e);
+      console.error(
+        "[worker] Schleifenfehler",
+        e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : "unbekannt",
+      );
     }
     if (!ran) await sleep(POLL_MS, undefined, { signal }).catch(() => undefined);
   }

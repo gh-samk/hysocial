@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { openDb } from "@hysocial/db";
-import { blockedFor, recordFailure, WINDOW_MS } from "./rate-limit.ts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { openDb, purgeRateLimit, rateLimit } from "@hysocial/db";
+import { blockedFor, initRateLimit, rateKey, recordFailure, WINDOW_MS } from "./rate-limit.ts";
+import { env, OWNER, setup } from "./test-helpers.ts";
 
 describe("Rate-Limit (SQLite)", () => {
+  beforeAll(() => initRateLimit(env.SESSION_SECRET));
+
   it("sperrt ab Grenze bis Fensterende, danach frei", () => {
     const db = openDb(":memory:");
     const t0 = 1_000_000;
@@ -19,5 +22,42 @@ describe("Rate-Limit (SQLite)", () => {
     recordFailure(db, ["a"], WINDOW_MS + 1);
     expect(blockedFor(db, [["a", 2]], WINDOW_MS + 1)).toBe(0);
     expect(blockedFor(db, [["b", 1]], 0)).toBe(0);
+  });
+
+  it("speichert nur gehashte Schlüssel: nach Fehlversuchen steht keine IP/E-Mail im Dump", async () => {
+    const t = setup();
+    await t.call(
+      "POST",
+      "/api/auth/login",
+      { email: OWNER.email, password: "falsch-falsch-falsch" },
+      { ip: "203.0.113.77" },
+    );
+    const rows = t.db.select().from(rateLimit).all();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) expect(r.key).toMatch(/^[0-9a-f]{32}$/);
+    const dump = JSON.stringify(t.db.$client.prepare("select * from rate_limit").all());
+    expect(dump).not.toContain("203.0.113.77");
+    expect(dump).not.toContain(OWNER.email);
+    expect(rateKey("a")).toBe(rateKey("a"));
+    expect(rateKey("a")).not.toBe(rateKey("b"));
+  });
+
+  it("Bereinigung löscht nur Abgelaufenes", () => {
+    const db = openDb(":memory:");
+    const now = 10 * 3600_000;
+    db.insert(rateLimit)
+      .values([
+        { key: rateKey("alt"), count: 1, windowStart: new Date(now - 3600_000 - 1) },
+        { key: rateKey("neu"), count: 1, windowStart: new Date(now - 1000) },
+      ])
+      .run();
+    expect(purgeRateLimit(db, now)).toBe(1);
+    expect(
+      db
+        .select()
+        .from(rateLimit)
+        .all()
+        .map((r) => r.key),
+    ).toEqual([rateKey("neu")]);
   });
 });

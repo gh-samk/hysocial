@@ -15,10 +15,12 @@ Voraussetzung: Linux-Server mit Docker und Compose, Ports 80/443, eine Domain.
 Empfohlen mit Installer und Prüfsumme (`<release>` ist erst nach der Freigabe öffentlich):
 
 ```sh
-curl -fsSLO <release>/install.sh
-curl -fsSLO <release>/install.sh.sha256
-sha256sum -c install.sh.sha256      # muss "install.sh: OK" melden
+for f in install.sh compose.yaml Caddyfile compose.image.yaml env.example SHA256SUMS; do
+  curl -fsSLO <release>/$f
+done
+sha256sum -c SHA256SUMS             # muss für alle fünf Dateien "OK" melden
 less install.sh                     # lesen
+mkdir docker && mv Caddyfile compose.image.yaml docker/ && mv env.example .env.example
 sh install.sh --domain hy.example.org
 ```
 
@@ -81,10 +83,12 @@ Requires a Linux server with Docker and Compose, ports 80/443 and a domain.
 Recommended with the installer and checksum (`<release>` is public only after release):
 
 ```sh
-curl -fsSLO <release>/install.sh
-curl -fsSLO <release>/install.sh.sha256
-sha256sum -c install.sh.sha256      # must print "install.sh: OK"
+for f in install.sh compose.yaml Caddyfile compose.image.yaml env.example SHA256SUMS; do
+  curl -fsSLO <release>/$f
+done
+sha256sum -c SHA256SUMS             # must print "OK" for all five files
 less install.sh                     # read it
+mkdir docker && mv Caddyfile compose.image.yaml docker/ && mv env.example .env.example
 sh install.sh --domain hy.example.org
 ```
 

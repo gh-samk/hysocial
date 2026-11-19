@@ -21,8 +21,11 @@ const at = (s: string) => new Date(`2026-01-0${s}:00:00Z`);
 describe("Namen und Rotation", () => {
   it("Dateiname mit UTC-Zeit, rückwärts lesbar", () => {
     const d = new Date("2026-03-04T05:06:07.890Z");
-    expect(backupName(d)).toBe("hysocial-20260304T050607Z.db");
-    expect(backupTime(backupName(d))?.toISOString()).toBe("2026-03-04T05:06:07.000Z");
+    expect(backupName(d)).toBe("hysocial-20260304T050607890Z.db");
+    expect(backupTime(backupName(d))?.toISOString()).toBe("2026-03-04T05:06:07.890Z");
+    expect(backupTime("hysocial-20260304T050607Z.db")?.toISOString()).toBe(
+      "2026-03-04T05:06:07.000Z",
+    ); // altes Muster
     expect(backupTime("fremd.db")).toBeNull();
   });
   it("expired: behält die neuesten N, ignoriert fremde Namen, keep 0 = nichts", () => {
@@ -33,6 +36,13 @@ describe("Namen und Rotation", () => {
     ];
     expect(expired([...n, "notizen.txt", "status.json"], 2)).toEqual([n[0]]);
     expect(expired(n, 0)).toEqual([]);
+    // altes und neues Muster mischen sich nach Zeit, nicht nach Text
+    const mixed = [
+      "hysocial-20260101T000000Z.db",
+      "hysocial-20260101T000000500Z.db",
+      "hysocial-20260101T000001Z.db",
+    ];
+    expect(expired(mixed, 1)).toEqual([mixed[1], mixed[0]]);
     expect(expired(n, 1)).toHaveLength(2);
   });
 });
@@ -47,7 +57,7 @@ describe("runBackup", () => {
       .run();
     const dir = tmp();
     const b = runBackup(db, dir, 7, at("1T01"));
-    expect(b.name).toBe("hysocial-20260101T010000Z.db");
+    expect(b.name).toBe("hysocial-20260101T010000000Z.db");
     expect(statSync(join(dir, b.name)).mode & 0o777).toBe(0o600);
     expect(readdirSync(dir).some((n) => n.endsWith(".partial"))).toBe(false);
     expect(existsSync(join(dir, "backup.lock"))).toBe(false);
@@ -59,14 +69,23 @@ describe("runBackup", () => {
     ]);
   });
 
+  it("zwei Läufe in derselben Sekunde überschreiben sich nicht", () => {
+    const db = file();
+    const dir = tmp();
+    const t = at("1T01").getTime();
+    runBackup(db, dir, 7, new Date(t));
+    runBackup(db, dir, 7, new Date(t + 5));
+    expect(listBackups(dir)).toHaveLength(2);
+  });
+
   it("Rotation löscht nur eigene Dateien und nie die neueste", () => {
     const db = file();
     const dir = tmp();
     writeFileSync(join(dir, "meine-notiz.db"), "x");
     for (const h of ["1T01", "1T02", "1T03"]) runBackup(db, dir, 2, at(h));
     expect(readdirSync(dir).sort()).toEqual([
-      "hysocial-20260101T020000Z.db",
-      "hysocial-20260101T030000Z.db",
+      "hysocial-20260101T020000000Z.db",
+      "hysocial-20260101T030000000Z.db",
       "meine-notiz.db",
       "status.json",
     ]);

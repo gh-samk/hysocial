@@ -72,7 +72,18 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
     });
     if (m.visibility !== "public") headers.set("x-robots-tag", "noindex");
 
+    // Wiedergabe zählen: Embed-Seiten hängen ?e=1 an ihre Datei-URLs und zählen nie.
+    const countPlay = () =>
+      stats?.count("plays", {
+        media: m,
+        viewer: s ? { ownerId: s.ownerId } : null,
+        unlocked: signed,
+        embed: c.req.query("e") === "1",
+        file: { variant, method: c.req.method, range: c.req.header("range") },
+      });
+
     if (storage.presignGet) {
+      countPlay(); // gleiche Regeln wie unten; weitere Range-Anfragen gehen direkt an S3 und bleiben ungezählt
       headers.set("cache-control", "private, no-store"); // Weiterleitungen nie zwischenspeichern
       headers.set("location", await storage.presignGet(file.storageKey, PRESIGN_SEC));
       return new Response(null, { status: 302, headers });
@@ -94,14 +105,7 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
 
     const got = await storage.get(file.storageKey, range ?? undefined);
     if (!got) return notFound();
-    // Wiedergabe zählen: Embed-Seiten hängen ?e=1 an ihre Datei-URLs und zählen nie.
-    stats?.count("plays", {
-      media: m,
-      viewer: s ? { ownerId: s.ownerId } : null,
-      unlocked: signed,
-      embed: c.req.query("e") === "1",
-      file: { variant, method: c.req.method, range: c.req.header("range") },
-    });
+    countPlay();
     return new Response(Readable.toWeb(got.stream) as ReadableStream, { status, headers });
   });
 

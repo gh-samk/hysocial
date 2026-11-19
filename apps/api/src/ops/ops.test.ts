@@ -23,6 +23,7 @@ import { publicId } from "../media/domain.ts";
 import { hashSecret } from "../password.ts";
 import { createOwner, env, ORIGIN, OWNER, setup } from "../test-helpers.ts";
 import { exportArchive } from "./export.ts";
+import { LOCK_MAX_MS } from "./routes.ts";
 
 const socket = { incoming: { socket: { remoteAddress: "10.0.0.2" } } };
 const MB = 1024 * 1024;
@@ -41,7 +42,13 @@ async function instance(over: { MAX_IMPORT_MB?: number; MAX_UPLOAD_MB?: number }
   const storage = localStorage(mkdtempSync(join(tmpdir(), "hy-ops-media-")));
   const app = createApp({ ...env, DATA_DIR: dataDir, ...over }, t.db, { storage });
   const ownerId = t.db.select().from(owner).get()!.id;
-  type Init = { body?: BodyInit; reauth?: string | false; cookie?: string; csrf?: string };
+  type Init = {
+    body?: BodyInit;
+    signal?: AbortSignal;
+    reauth?: string | false;
+    cookie?: string;
+    csrf?: string;
+  };
   const send = (method: string, path: string, i: Init = {}) =>
     app.request(
       path,
@@ -55,6 +62,7 @@ async function instance(over: { MAX_IMPORT_MB?: number; MAX_UPLOAD_MB?: number }
           ...(i.reauth === false ? {} : { "x-reauth-password": i.reauth ?? OWNER.password }),
         },
         body: i.body,
+        signal: i.signal,
         // @ts-expect-error Node verlangt duplex bei Stream-Bodys
         duplex: "half",
       },
@@ -189,10 +197,10 @@ function renameFirstMedia(tar: Buffer, name: string) {
 
 afterEach(() => vi.useRealTimers());
 
-describe("Export", () => {
-  const ticket = async (i: Inst, o = {}) =>
-    ((await (await i.send("POST", "/api/export/ticket", o)).json()) as { ticket: string }).ticket;
+const ticket = async (i: Inst, o = {}) =>
+  ((await (await i.send("POST", "/api/export/ticket", o)).json()) as { ticket: string }).ticket;
 
+describe("Export", () => {
   it("ohne Session 401, ohne Re-Auth oder mit falschem Passwort 403 reauth", async () => {
     const i = await instance();
     expect((await i.send("POST", "/api/export/ticket", { cookie: "session=x" })).status).toBe(401);
@@ -343,6 +351,80 @@ describe("Export", () => {
   });
 });
 
+describe("Sperren bei Abbruch", () => {
+  const post = async (i: Inst, body: BodyInit, signal?: AbortSignal) =>
+    i.send("POST", "/api/import", { body, signal });
+  /** Body, der nach dem ersten Stück ewig hängt (wie ein Client, der nichts mehr sendet). */
+  const hanging = (first: Uint8Array) => {
+    let reading!: () => void;
+    const started = new Promise<void>((r) => (reading = r));
+    const body = new ReadableStream<Uint8Array>({
+      start: (ctrl) => ctrl.enqueue(first),
+      pull: () => {
+        reading();
+        return new Promise<void>(() => undefined);
+      },
+    });
+    return { body, started };
+  };
+
+  it("Export: Abbruch des Requests gibt die Sperre frei", async () => {
+    const i = await instance();
+    await i.add();
+    const ctl = new AbortController();
+    const first = await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`, {
+      signal: ctl.signal,
+    });
+    expect(first.status).toBe(200);
+    expect((await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`)).status).toBe(
+      429,
+    );
+    ctl.abort();
+    await vi.waitFor(async () =>
+      expect((await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`)).status).toBe(
+        200,
+      ),
+    );
+  });
+
+  it("Import: Abbruch bei hängendem Body räumt auf, Folgeimport 201", async () => {
+    const s = await instance();
+    await s.add({ title: "Alpha" });
+    const tar = await s.archive();
+    const t = await instance();
+    const ctl = new AbortController();
+    const { body, started } = hanging(tar.subarray(0, 2000));
+    const running = post(t, body, ctl.signal);
+    await started;
+    expect((await post(t, tar)).status).toBe(429);
+    ctl.abort();
+    await running.catch(() => undefined);
+    expect(t.db.select().from(media).all()).toHaveLength(0);
+    expect(t.importTmp()).toEqual([]);
+    expect(t.uploads()).toEqual([]);
+    expect((await post(t, tar)).status).toBe(201);
+  });
+
+  it("Import: die Sperre läuft nach LOCK_MAX_MS von selbst ab", async () => {
+    const s = await instance();
+    await s.add({ title: "Alpha" });
+    const tar = await s.archive();
+    const t = await instance();
+    const { body, started } = hanging(tar.subarray(0, 2000));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const running = post(t, body);
+      await started;
+      expect((await post(t, tar)).status).toBe(429);
+      vi.setSystemTime(Date.now() + LOCK_MAX_MS + 1000);
+      expect((await post(t, tar)).status).toBe(201);
+      void running.catch(() => undefined);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("Import", () => {
   const post = (
     i: Inst,
@@ -406,6 +488,7 @@ describe("Import", () => {
         embedPolicy: "list",
         embedOrigins: '["https://a.example"]',
         theme: "warm",
+        statsEnabled: false,
         updatedAt: at,
       })
       .run();
@@ -482,8 +565,57 @@ describe("Import", () => {
       title: "Meine Show",
       language: "en",
       embedPolicy: "list",
-      theme: "standard",
+      theme: "warm",
+      statsEnabled: false,
     });
+  });
+
+  it("Einstellungen: Archiv ohne theme/statsEnabled bleibt importierbar (Standard), ungültiges Theme ist 400", async () => {
+    const settings = {
+      title: "Alt",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverPublicId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+    };
+    const old = await instance();
+    old.db
+      .insert(instanceProfile)
+      .values({
+        id: 1,
+        ownerId: old.ownerId,
+        title: "x",
+        theme: "kontrast",
+        statsEnabled: false,
+        updatedAt: new Date(),
+      })
+      .run();
+    const res = await post(
+      old,
+      await rawArchive(baseManifest({ settings } as never)),
+      {},
+      "?settings=1",
+    );
+    expect(res.status).toBe(201);
+    expect(old.db.select().from(instanceProfile).get()).toMatchObject({
+      title: "Alt",
+      theme: "standard",
+      statsEnabled: true,
+    });
+    const bad = await instance();
+    const res2 = await post(
+      bad,
+      await rawArchive(baseManifest({ settings: { ...settings, theme: "neon" } } as never)),
+      {},
+      "?settings=1",
+    );
+    expect(res2.status).toBe(400);
+    expect(await res2.json()).toMatchObject({ error: "invalid", code: "manifest" });
+    expect(bad.db.select().from(instanceProfile).all()).toHaveLength(0);
   });
 
   it("zweiter Import derselben Datei: Duplikate mit neuen publicIds, Sammlung zeigt auf die neuen Medien", async () => {

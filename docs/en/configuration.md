@@ -36,7 +36,7 @@ Without SMTP there is no password reset by mail (recovery codes still work). The
 
 | Variable                                                     | Default             | Effect                                                                                                              |
 | ------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `MAX_UPLOAD_MB`                                              | `4096`              | Largest file in MB (1 to 102400). Applies in the API, as the Caddy limit for `/api/uploads` and per file on import. |
+| `MAX_UPLOAD_MB`                                              | `4096`              | Largest file in MiB (1 to 102400). Applies in the API, as the Caddy limit for `/api/uploads` and per file on import. |
 | `STORAGE_DRIVER`                                             | `local`             | `local` or `s3`.                                                                                                    |
 | `MEDIA_DIR`                                                  | `${DATA_DIR}/media` | Target folder for `local`. May be a Storage Box mount, see [Storage](storage.md).                                   |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | empty               | Required with `s3` (otherwise the start aborts). `S3_ENDPOINT` is an `http(s)` URL, path-style access.              |
@@ -46,7 +46,7 @@ Without SMTP there is no password reset by mail (recovery codes still work). The
 
 | Variable        | Default | Effect                                                                                              |
 | --------------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `MAX_IMPORT_MB` | `20480` | Largest import archive in MB (1 to 1048576). Also the Caddy limit for `/api/import` (there in MiB). |
+| `MAX_IMPORT_MB` | `20480` | Largest import archive in MiB (1 to 1048576). Also the Caddy limit for `/api/import`. |
 | `BACKUP_KEEP`   | `7`     | Number of database backups kept (0 to 365). `0` turns off automatic backups and "Back up now".      |
 
 ## Not in `env.ts`

@@ -1,7 +1,14 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnv } from "@hysocial/config";
-import { backupDue, BackupBusyError, openDb, purgeStats, runBackup } from "@hysocial/db";
+import {
+  backupDue,
+  BackupBusyError,
+  openDb,
+  purgeRateLimit,
+  purgeStats,
+  runBackup,
+} from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
 import { processMedia } from "./process/index.ts";
 import { loop } from "./run.ts";
@@ -36,6 +43,17 @@ const purge = () => {
 purge();
 const purger = setInterval(purge, 24 * 3600_000);
 
+// Rate-Limit-Zähler: abgelaufene Zeilen alle 10 min löschen.
+const purgeLimits = () => {
+  try {
+    purgeRateLimit(db);
+  } catch (e) {
+    console.error("[worker] Rate-Limit aufräumen", e instanceof Error ? e.name : "unbekannt");
+  }
+};
+purgeLimits();
+const limitPurger = setInterval(purgeLimits, 10 * 60_000);
+
 // Backup: beim Start und danach stündlich prüfen, ob die neueste Sicherung älter als 23 h ist (BACKUP_KEEP=0 = aus).
 const backupDir = join(env.DATA_DIR, "backups");
 const backup = () => {
@@ -64,6 +82,7 @@ await loop(
 );
 clearInterval(beater);
 clearInterval(purger);
+clearInterval(limitPurger);
 clearInterval(backuper);
 db.$client.close();
 console.log("[worker] beendet");

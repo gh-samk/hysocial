@@ -13,7 +13,7 @@
 	# Dateien liefert ausschließlich die API (Rechteprüfung); kein file_server.
 	handle /api/uploads* {
 		request_body {
-			max_size {$MAX_UPLOAD_MB:4096}MB
+			max_size {$MAX_UPLOAD_MB:4096}MiB
 		}
 		reverse_proxy app:3001 {
 			flush_interval -1

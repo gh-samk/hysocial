@@ -1,15 +1,28 @@
+import { createHmac } from "node:crypto";
 import { eq, inArray, lte, sql } from "drizzle-orm";
 import { rateLimit, type Db } from "@hysocial/db";
 
 export const WINDOW_MS = 15 * 60_000;
 
+// shortcut: Prozess-global (ein Secret je Prozess; createApp setzt es), bei mehreren Secrets im Prozess je Instanz kapseln.
+let hmacKey: Buffer | undefined;
+export const initRateLimit = (secret: string) => {
+  hmacKey = createHmac("sha256", secret).update("hysocial:rate-limit:v1").digest();
+};
+/** Gespeicherter Schlüssel: IP und E-Mail stehen nie im Klartext in der DB (HMAC-SHA256, 32 Hex-Zeichen). */
+export function rateKey(key: string) {
+  if (!hmacKey) throw new Error("initRateLimit fehlt");
+  return createHmac("sha256", hmacKey).update(key).digest("hex").slice(0, 32);
+}
+
 /** Sekunden bis zum Ablauf der längsten gesperrten Sperre, 0 wenn keine Grenze erreicht ist. */
 export function blockedFor(
   db: Pick<Db, "select">,
-  keys: [key: string, max: number][],
+  rawKeys: [key: string, max: number][],
   now = Date.now(),
   windowMs = WINDOW_MS,
 ): number {
+  const keys = rawKeys.map(([k, max]): [string, number] => [rateKey(k), max]);
   const rows = db
     .select()
     .from(rateLimit)
@@ -32,10 +45,11 @@ export function blockedFor(
 /** Zählt einen Fehlversuch je Schlüssel; ein abgelaufenes Fenster beginnt neu. */
 export function recordFailure(
   db: Pick<Db, "delete" | "insert">,
-  keys: string[],
+  rawKeys: string[],
   now = Date.now(),
   windowMs = WINDOW_MS,
 ) {
+  const keys = rawKeys.map(rateKey);
   // Aufräumen nie nach dem kürzeren Fenster: sonst verschwinden die längeren Sperren anderer Schlüssel.
   db.delete(rateLimit)
     .where(lte(rateLimit.windowStart, new Date(now - Math.max(windowMs, WINDOW_MS))))
@@ -55,7 +69,9 @@ export function recordFailure(
 }
 
 export function clearFailures(db: Db, key: string) {
-  db.delete(rateLimit).where(eq(rateLimit.key, key)).run();
+  db.delete(rateLimit)
+    .where(eq(rateLimit.key, rateKey(key)))
+    .run();
 }
 
 /**

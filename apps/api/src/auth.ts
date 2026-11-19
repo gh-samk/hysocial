@@ -284,11 +284,11 @@ export function authRoutes(
     const ownerId = c.get("ownerId");
     const id = c.req.param("id");
     const mine = and(eq(credential.id, id), eq(credential.ownerId, ownerId));
-    if (!db.select({ id: credential.id }).from(credential).where(mine).get())
-      return c.json({ error: "not_found" }, 404);
     const given = await parse(c, reauthBody);
     const refused = await reauth(c, given?.currentPassword);
     if (refused) return refused;
+    if (!db.select({ id: credential.id }).from(credential).where(mine).get())
+      return c.json({ error: "not_found" }, 404);
     const removed = db.transaction((tx) => {
       const n = tx
         .select({ id: credential.id })

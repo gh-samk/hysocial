@@ -8,7 +8,7 @@
 | -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `app`    | built from `Dockerfile` | One container, two processes (`docker/start.sh`): API (Hono, port 3001) and web (Astro, port 4321). If one dies, the container ends. |
 | `worker` | same image              | Processes media with ffmpeg and sharp, writes the daily database backup, cleans up statistics, writes the heartbeat.                 |
-| `caddy`  | `caddy:2`               | Reverse proxy with automatic HTTPS. Serves no files itself; only the API serves files, after a permission check.                     |
+| `caddy`  | `caddy:2.11.8`          | Reverse proxy with automatic HTTPS. Serves no files itself; only the API serves files, after a permission check.                     |
 
 All three use `restart: unless-stopped`. `caddy` waits until `app` is healthy. `app` and `worker` load the same `.env`.
 

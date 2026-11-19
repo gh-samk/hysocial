@@ -21,7 +21,7 @@ release-please öffnet daraufhin den Release-PR für 1.0.0.
 5. `pnpm lint && pnpm typecheck && pnpm test && pnpm build` grün, CI grün.
 6. Repo öffentlich stellen (nur Samuel).
 7. Release-Job `release-image` in `.github/workflows/release-please.yml` einkommentieren (ghcr.io, Tags `x.y.z`, `x.y`, `latest`); Image bauen und signieren (z. B. `cosign sign`).
-8. `Release-As: 1.0.0`-Commit setzen, Release-PR prüfen und mergen. Das erzeugt Tag `v1.0.0`, das GitHub-Release und die Anhänge `install.sh` und `install.sh.sha256`.
+8. `Release-As: 1.0.0`-Commit setzen, Release-PR prüfen und mergen. Das erzeugt Tag `v1.0.0`, das GitHub-Release und die Anhänge `install.sh`, `compose.yaml`, `Caddyfile`, `compose.image.yaml`, `env.example` und `SHA256SUMS`.
 9. Installation aus dem Release auf frischem Server prüfen (`docs/install.md`).
 
 ## English
@@ -32,4 +32,4 @@ One version for the whole repo: root, `apps/api`, `apps/web`, `apps/worker` and 
 
 To switch to 1.0.0, push an empty commit to `main` with the footer `Release-As: 1.0.0` (see above). Do not put `release-as` in the config permanently.
 
-Checklist: owner approval; secret scan of the full git history (gitleaks); dependency licenses/NOTICE; `pnpm audit`; all checks green; make the repo public (owner only); enable `release-image` job, build and sign the image; push the `Release-As` commit, review and merge the release PR (creates tag `v1.0.0`, GitHub release, `install.sh` and `install.sh.sha256`); verify an install from the release.
+Checklist: owner approval; secret scan of the full git history (gitleaks); dependency licenses/NOTICE; `pnpm audit`; all checks green; make the repo public (owner only); enable `release-image` job, build and sign the image; push the `Release-As` commit, review and merge the release PR (creates tag `v1.0.0`, GitHub release, `install.sh`, `compose.yaml`, `Caddyfile`, `compose.image.yaml`, `env.example` and `SHA256SUMS`); verify an install from the release.

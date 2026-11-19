@@ -25,6 +25,41 @@ const MB = 1024 * 1024;
 // Tar-Köpfe, Padding, Manifest und README kommen zur Nutzlast hinzu; das genaue Limit erzwingt der Reader.
 const BODY_OVERHEAD = 256 * MB;
 const NO_STORE = { "cache-control": "no-store" };
+/** Längste Haltedauer der Export- und Import-Sperre; danach ist sie auch ohne sauberes Ende wieder frei. */
+export const LOCK_MAX_MS = 6 * 3600_000;
+
+/** Sperre mit Ablaufzeit; take() liefert die Freigabe, die nur die eigene (noch nicht abgelaufene) Sperre löst. */
+function createLock() {
+  let until = 0;
+  return {
+    held: () => Date.now() < until,
+    take: () => {
+      const mine = Date.now() + LOCK_MAX_MS;
+      until = mine;
+      return () => {
+        if (until === mine) until = 0;
+      };
+    },
+  };
+}
+
+/** Body als Bytestrom, der bei Abbruch des Clients den Reader abbricht (statt ewig auf Daten zu warten). */
+async function* readBody(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
+  const reader = body.getReader();
+  const abort = () => void reader.cancel().catch(() => undefined);
+  if (signal.aborted) abort();
+  signal.addEventListener("abort", abort, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}
 
 const detail = (e: Error) => e.message.slice(0, 300);
 
@@ -38,8 +73,8 @@ export function opsRoutes(
 ) {
   const r = new Hono<AuthVars>();
   const tickets = new Map<string, { sessionId: string; exp: number }>(); // shortcut: Prozessspeicher, ein Prozess
-  let exporting = false;
-  let importing = false;
+  const exporting = createLock();
+  const importing = createLock();
 
   const authed = createMiddleware<AuthVars>(async (c, next) => {
     const s = currentSession(c, db, env);
@@ -80,11 +115,15 @@ export function opsRoutes(
       tickets.delete(ticket);
       return c.json({ error: "not_found" }, 404, NO_STORE);
     }
-    if (exporting) return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
+    if (exporting.held())
+      return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
     tickets.delete(ticket);
-    exporting = true;
+    const release = exporting.take();
     const stream = Readable.from(exportArchive(db, storage, appVersion));
-    stream.once("close", () => (exporting = false)); // auch bei Abbruch des Clients
+    stream.once("close", release); // auch bei Abbruch des Clients
+    const signal = c.req.raw.signal;
+    if (signal.aborted) stream.destroy();
+    else signal.addEventListener("abort", () => stream.destroy(), { once: true });
     return new Response(Readable.toWeb(stream) as WebStream as ReadableStream, {
       headers: {
         "content-type": "application/x-tar",
@@ -98,7 +137,8 @@ export function opsRoutes(
     // Re-Auth vor dem Lesen des Bodys: ein großer Upload beginnt gar nicht erst.
     const refused = await gate(c);
     if (refused) return refused;
-    if (importing) return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
+    if (importing.held())
+      return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
     const maxTotalBytes = (env.MAX_IMPORT_MB ?? 20_480) * MB;
     const length = Number(c.req.header("content-length") ?? 0);
     if (length > maxTotalBytes + BODY_OVERHEAD)
@@ -106,9 +146,9 @@ export function opsRoutes(
     const body = c.req.raw.body;
     if (!body)
       return c.json({ error: "invalid", code: "format", detail: "Leerer Body" }, 400, NO_STORE);
-    importing = true;
+    const release = importing.take();
     try {
-      const report = await importArchive(body as unknown as AsyncIterable<Uint8Array>, {
+      const report = await importArchive(readBody(body, c.req.raw.signal), {
         db,
         ownerId: c.get("ownerId"),
         dataDir: env.DATA_DIR,
@@ -125,7 +165,7 @@ export function opsRoutes(
         return c.json({ error: "too_large", detail: detail(e) }, 413, NO_STORE);
       return c.json({ error: "invalid", code: e.code, detail: detail(e) }, 400, NO_STORE);
     } finally {
-      importing = false;
+      release();
     }
   });
 

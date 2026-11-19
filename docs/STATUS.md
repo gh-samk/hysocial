@@ -1,57 +1,41 @@
 # Projektstand HySocial
 
-Stand: 2026-11-19 · Version im Repo: 0.1.0 (noch nicht getaggt), M2 entspricht 0.3.0 (ungetaggt) · Branch `main`
+Stand: 2026-11-19 · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
 
 ## Wo wir sind
 
-**M0 Fundament** ist fertig und abgenommen (Tester PASS-Stand nach Runde 5, Design-Stichprobe ohne
-offene Befunde bis auf die Überschrift bei 768 px, die per Rechnung behoben ist und in der
-End-E2E-Runde im Browser gegengeprüft wird). Version im Repo 0.1.0, noch kein Tag.
+**M0 bis M3 sind gebaut.** Die Rauchtests M1 bis M3 sind durchlaufen, die Befunde daraus sind behoben.
+Es steht die **Endprüfung** an, danach die Freigabe und der Tag `v1.0.0`:
 
-Entscheidung vom 2026-11-18: **M1 bis M3 am Stück bauen**, pro Meilenstein Selbsttests des
-Programmierers plus ein kurzer Rauchtest (Haiku), am Ende **eine gebündelte E2E-Runde**
-(Haiku führt aus, Sonnet bewertet Fehlschläge), dann **eine Sicherheits- und Fehlerrunde mit Fable**,
-danach v1.0.0. Orchestrator Opus, Programmierer/Designer und Reparatur Sonnet, Prüfer Haiku
-(bei zu vielen Fehlern Sonnet). Samuel wird benachrichtigt, wenn die Endprüfung erreicht ist.
+1. E2E-Runde mit Browser (`pnpm e2e`, `pnpm a11y`; Gerüst liegt in `e2e/`).
+2. Passkey-Durchlauf mit echtem Gerät.
+3. Docker und Caddy auf einer echten Maschine (`docker compose up`, `caddy validate`, Installer aus den Release-Dateien, Wiederherstellung mit Docker).
+4. Podcast-Validatoren gegen den Feed.
+5. Sicherheits- und Fehlerrunde mit Fable, Befunde per FIX, Nachprüfung.
+6. Freigabe durch Samuel, Repo öffentlich, Release-PR, Tag `v1.0.0`.
 
-Prüfstand M0: 131 Tests grün, Typecheck, Lint und Build sauber.
+Inhalt je Meilenstein: M0 Fundament (Setup, Anmeldung mit Passwort/Passkey/Wiederherstellungscode,
+Sitzungen, Re-Auth), M1 Kern (Storage, Upload, Worker, Verwaltung, öffentliche Seiten, Docker/Compose),
+M2 Teilen/Abonnieren (Suche, Tags, Sammlungen, Feeds, oEmbed, Embed), M3 Betrieb (Export/Import,
+Backups, anonyme Statistik, Kennzahlen, Einstellungsseite mit Themes, 404/500, Installer, Doku DE/EN,
+Release-Vorbereitung).
 
-**M1 Kern**: Schritte 1 bis 12 sind gebaut (Storage, Datenmodell, Datei-Auslieferung, tus-Upload,
-Worker, Prozessoren, Verwaltungs-API, Oberfläche, öffentliche Seiten, SEO, Docker/Compose mit
-Worker-Dienst). Es stehen aus: Rauchtest (Haiku, `docker compose up` auf sauberer Maschine) und
-die gebündelte Endprüfung nach M3. Version bleibt 0.1.0 bis zur Freigabe.
+## Offene Lücken
 
-**M2 Teilen/Abonnieren**: Schritte 1 bis 11 sind gebaut (Suchindex, Tags, Sammlungen, Instanzprofil,
-Feeds und Podcast-Feed, oEmbed, Embed-Seite mit Frame-Schutz, Verwaltung für Sammlungen/Teilen/Tags,
-öffentliche Seiten für Sammlungen, Tags und Suche, Teilen-Dialog, Caddy und README). Version 0.3.0,
-nicht getaggt. Es stehen aus: Rauchtest aus `docs/plans/M2-teilen.md` (Browser/`curl`, Haiku) und
-die gebündelte Endprüfung nach M3. Nicht im Browser geprüft: Teilen-Dialog, Fokus über
-`data-focus-first`, Kopf-Navigation bei 1024 px, Sammlungs-Raster mit Nummern.
-
-## Nächste Schritte
-
-1. M1-Rauchtest aus `docs/plans/M1-kern.md` und M2-Rauchtest aus `docs/plans/M2-teilen.md` durchlaufen, Befunde beheben.
-2. M3 Betrieb.
-3. Endprüfung: E2E-Runde, Fable-Runde, FIX, v1.0.0 (Tag nur mit Freigabe).
-
-## Bekannte Lücken in M0 (bewusst offen)
-
-- Echter Passkey-Durchlauf im Browser mit Gerät fehlt (nur Mocks getestet). Vor v0.1.0 nötig.
-- Einstellungsseite fehlt (Passkey hinzufügen, Passwort ändern, Codes neu erzeugen).
-- Eigene 404-Seite fehlt.
-- Keine Playwright-E2E-Tests im Repo.
-- Rate-Limit und Parallelitätsdeckel gelten pro API-Prozess (im Speicher).
-- `/reset` prüft vor dem Zählen (Token hat 256 Bit, akzeptiert).
-- `docs/design/design-spec.md` nennt noch `app.loading` und `setNewMethod` (im Code entfernt)
-  und 147 statt 152 Schlüssel.
-- H4 `reauth`-Meldung fehlt, bis die Passwort-ändern-Seite gebaut wird.
-- amd64/arm64-Image mit ffmpeg und sharp nur in CI gebaut, nie auf einer echten Zielmaschine gestartet.
+- Nie im Browser oder mit Gerät geprüft: echter Passkey-Durchlauf, Teilen-Dialog, Kopf-Navigation bei 1024 px, Sammlungs-Raster, Überschrift bei 768 px.
+- Docker, Caddy und das Image (amd64/arm64 mit ffmpeg und sharp) wurden nie auf einer echten Zielmaschine gestartet; die Wiederherstellung ist nur lokal ohne Docker durchgespielt.
+- Podcast-Feed noch nicht mit externen Validatoren geprüft.
+- Rate-Limit-Zähler liegen in der Datenbank (nur gehashte Schlüssel, Bereinigung durch Worker und API-Start); nur der Parallelitätsdeckel für Anmeldeprüfungen, Export-Tickets, Passkey-Challenges und die Zählgrenze je Minute liegen im Prozessspeicher (ein API-Prozess).
+- Die 404-Seite eines Beitrags (`/p/<id>`) ist bewusst nicht dieselbe Vorlage wie `/gibt-es-nicht`: sie zeigt dieselbe neutrale Seite mit Passwortfeld für unbekannte, private und passwortgeschützte Beiträge (kein Existenzorakel).
+- `CONFIG_KEY` ist Pflicht, wird aber im Code nicht verwendet (nur Längenprüfung).
+- Das Image wird erst nach der Freigabe veröffentlicht (Job `release-image` ist auskommentiert); der Installer im Image-Modus ist ohne veröffentlichtes Image nicht prüfbar.
 
 ## Aufgaben für Samuel (nicht Code)
 
 - Zugangsdaten aus der alten `.env` des PHP-Projekts rotieren (DB, `SMTP_ENCRYPTION_KEY`).
-- Namen/Branding der Plattform festlegen (offen).
+- Namen und Branding der Plattform festlegen (offen).
 - Passkey-Test mit Gerät.
+- Nach der Endprüfung freigeben und das Repo öffentlich stellen.
 
 ## Festgelegte Entscheidungen
 
