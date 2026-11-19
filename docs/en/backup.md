@@ -1,12 +1,12 @@
 # Backup and restore
 
-**Important:** The restore procedure has not yet been played through in a real instance. The commands are derived from the code and the Compose file. Run it on a test instance at the first practical test and check every step before you rely on it in an emergency.
+**Important:** The procedure was played through locally without Docker (create a backup, restore the database from it). The commands with Docker and Compose are still unchecked and derived from the code and the Compose file. Run it on a test instance and check every step before you rely on it in an emergency.
 
 ## What needs to be backed up
 
 | What               | Where                                        | How                                                                 |
 | ------------------ | -------------------------------------------- | ------------------------------------------------------------------- |
-| Database           | `${DATA_DIR}/backups/hysocial-<UTC-time>.db` | automatic by the worker, see below                                  |
+| Database           | `${DATA_DIR}/backups/hysocial-<UTC-time with milliseconds>.db` | automatic by the worker, see below                                  |
 | Media              | `MEDIA_DIR` (local) or S3 bucket             | **not** part of the database backup: rsync, snapshot, S3 versioning |
 | `.env`             | in the folder with `compose.yaml`            | store apart from the server (contains the secrets)                  |
 | Caddy certificates | volume `caddy_data`                          | optional, Caddy obtains them again otherwise                        |
@@ -16,7 +16,7 @@ For a move, or as an extra readable copy of the content, there is the [export](e
 ## Automatic database backup
 
 - The worker checks at start and then hourly whether the newest backup is older than 23 hours, and creates a new one if so. In practice daily.
-- Method: `VACUUM INTO` a `.partial` file, check with `PRAGMA integrity_check`, rename to `hysocial-<UTC-time>.db`, mode `0600`. On failure no half file is left behind.
+- Method: `VACUUM INTO` a `.partial` file, check with `PRAGMA integrity_check`, rename to `hysocial-<UTC-time with milliseconds>.db`, mode `0600`. On failure no half file is left behind.
 - Rotation: the newest `BACKUP_KEEP` files stay (default 7). `0` turns automatic backups off. Rotation never touches foreign files in the folder.
 - `backups/status.json` records the last run. The admin area shows time, size and count under "Data".
 - Manually: the "Back up now" button in the admin area, or `docker compose exec worker ./node_modules/.bin/tsx src/backup-cli.ts`.

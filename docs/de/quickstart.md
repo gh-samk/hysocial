@@ -16,10 +16,12 @@ Weiter: [Betrieb](operations.md) · [Konfiguration](configuration.md) · [Speich
 Der Installer braucht kein `sudo` und schreibt nur in den aktuellen Ordner. Empfohlener Weg: herunterladen, Prüfsumme vergleichen, lesen, ausführen. `<release>` ist die Adresse der Release-Dateien; sie ist erst nach der Freigabe des Repos öffentlich.
 
 ```sh
-curl -fsSLO <release>/install.sh
-curl -fsSLO <release>/install.sh.sha256
-sha256sum -c install.sh.sha256      # muss "install.sh: OK" melden
+for f in install.sh compose.yaml Caddyfile compose.image.yaml env.example SHA256SUMS; do
+  curl -fsSLO <release>/$f
+done
+sha256sum -c SHA256SUMS             # muss für alle fünf Dateien "OK" melden
 less install.sh                     # lesen
+mkdir docker && mv Caddyfile compose.image.yaml docker/ && mv env.example .env.example
 ```
 
 Ausführen im Ordner, der `compose.yaml` und `docker/` enthält (Checkout des Repos oder die Release-Dateien):

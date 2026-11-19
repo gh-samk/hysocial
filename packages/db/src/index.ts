@@ -8,6 +8,7 @@ import * as schema from "./schema.ts";
 
 export * from "./schema.ts";
 export * from "./search.ts";
+export * from "./rate-limit.ts";
 export * from "./stats.ts";
 export * from "./backup.ts";
 export type Db = ReturnType<typeof openDb>;

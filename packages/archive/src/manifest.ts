@@ -54,6 +54,9 @@ const settingsSchema = z.object({
   coverPublicId: publicId.nullable(),
   embedPolicy: z.enum(["any", "list", "off"]),
   embedOrigins: z.array(z.string().max(255)).max(20),
+  // Optional: Archive vor M3 haben beide Felder nicht. Der Import prüft theme gegen die Themenliste der API.
+  theme: z.string().max(40).optional(),
+  statsEnabled: z.boolean().optional(),
 });
 
 // Unbekannte Felder (z. B. ein fremdes password_hash) werden verworfen, nicht übernommen.

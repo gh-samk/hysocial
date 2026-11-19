@@ -21,10 +21,10 @@ This document describes what the software stores so you can check your obligatio
 | Account             | SQLite                     | Display name, email address, password hash (Argon2id), passkey data, hashes of the recovery codes. Until the instance is deleted.                                                 |
 | Sessions            | SQLite                     | Hash of the session ID, creation and expiry time. No IP, no user agent. 14 days.                                                                                                  |
 | Content             | SQLite and storage         | Posts, tags, collections, settings, files. Until deleted.                                                                                                                         |
-| Rate-limit counters | SQLite, table `rate_limit` | Keys with **IP address** (sign-in, recovery, passkey requests, password unlock, search, setup) and, for sign-in and reset, with **email address**, plus counter and window start. |
+| Rate-limit counters | SQLite, table `rate_limit` | Only **hashed keys** (HMAC-SHA256 with a key derived from `SESSION_SECRET`, 32 hex characters), plus counter and window start. IP and email addresses are not stored in plain text. |
 | Reset requests      | SQLite                     | Hash of the reset token, expires after 30 minutes (only with SMTP).                                                                                                               |
 
-About the rate-limit counters: they are a database table, not just memory. Windows last 15 minutes, for search 1 minute. Expired rows are deleted at the next counting operation, so not necessarily immediately. While a row exists the IP address is in the database and therefore also in backups. Account for this in your record of processing activities and your privacy notice if you back up the database.
+About the rate-limit counters: they are a database table, not just memory. Counting is per key from IP address (sign-in, recovery, passkey requests, password unlock, search, setup) or email address (sign-in, reset), but only the HMAC value is stored; without `SESSION_SECRET` it cannot be reversed to the address. Windows last 15 minutes, for search 1 minute. The worker deletes expired rows every 10 minutes and the API at startup; at the latest one hour after the window start they are gone. Backups may contain rows from that period, but no plain-text addresses.
 
 Only these stay in memory: passkey challenges, export tickets (60 seconds), the cap on concurrent sign-in checks and the per-minute counting limit.
 
@@ -47,7 +47,7 @@ Only these stay in memory: passkey challenges, export tickets (60 seconds), the 
 
 You operate the instance and are usually the controller. Check for yourself what applies to you, in particular:
 
-- **Legal notice and privacy notice:** HySocial generates none. Describe in them what is listed above (counters, session and unlock cookies, rate limit with IP, logs, host, mail delivery).
+- **Legal notice and privacy notice:** HySocial generates none. Describe in them what is listed above (counters, session and unlock cookies, rate limit with hashed keys, logs, host, mail delivery).
 - **Legal basis and consent:** whether the anonymous counters or the technically necessary cookies need consent depends on country and interpretation. You can turn statistics off.
 - **Data processing agreements:** host, S3 provider, Storage Box provider and SMTP service process data for you; check contracts and server locations.
 - **Third-party content:** people in images and videos, copyright and usage rights, age information (`explicit`).

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { credential, owner, rateLimit, recoveryCode, session } from "@hysocial/db";
+import { rateKey } from "./rate-limit.ts";
 import { createOwner, OWNER, setup } from "./test-helpers.ts";
 
 const WRONG = "falsch-falsch-falsch";
@@ -41,7 +42,7 @@ describe("Re-Auth (Codes neu erzeugen als Probe)", () => {
       .select()
       .from(rateLimit)
       .all()
-      .find((r) => r.key === `auth:acct:${OWNER.email}`);
+      .find((r) => r.key === rateKey(`auth:acct:${OWNER.email}`));
     expect(counter?.count).toBe(1); // nur das falsche Passwort zählt, "kein Passwort" nicht
     expect(t.db.select().from(recoveryCode).all()).toEqual(before);
     expect(recoveryCodes).toHaveLength(10);
@@ -174,6 +175,12 @@ describe("Zugänge auflisten und entfernen", () => {
         404,
       );
     expect(t.db.select().from(credential).all()).toHaveLength(2);
+  });
+
+  it("unbekannte ID ohne Re-Auth: 403 statt 404 (Re-Auth zuerst)", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    expect((await del(t, "gibt-es-nicht", { cookie, csrf }, {})).status).toBe(403);
   });
 
   it("der letzte Zugang bleibt: 409", async () => {

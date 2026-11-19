@@ -2,17 +2,21 @@
 # HySocial-Installer. Läuft im Ordner mit compose.yaml (Repo oder Release-Dateien), ohne sudo.
 # Erst herunterladen, Prüfsumme vergleichen, lesen, dann ausführen (siehe docs/install.md).
 # Optionen: --domain <host|url>  --yes (keine Rückfragen)  --dry-run (nichts schreiben oder starten)
+#           --show-setup-link (Setup-Link auch bei vorhandener .env ausgeben)
 set -eu
 
 domain=${HYSOCIAL_DOMAIN:-}
 yes=0
 dry=0
+created=0
+show=0
 while [ $# -gt 0 ]; do
   case $1 in
     --domain) [ $# -ge 2 ] || { echo "--domain braucht einen Wert" >&2; exit 2; }; domain=$2; shift ;;
     --yes) yes=1 ;;
     --dry-run) dry=1 ;;
-    -h | --help) sed -n '2,4p' "$0"; exit 0 ;;
+    --show-setup-link) show=1 ;;
+    -h | --help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -86,7 +90,8 @@ else
       echo "CONFIG_KEY=$(rand)"
     } >.env
     chmod 600 .env
-    say ".env angelegt (Rechte 0600). Bitte getrennt sichern: ohne CONFIG_KEY sind Einstellungen nicht lesbar."
+    created=1
+    say ".env angelegt (Rechte 0600). Bitte getrennt vom Server sichern: Ohne SESSION_SECRET ist eine Wiederherstellung unvollständig (CONFIG_KEY ist in dieser Version Pflicht, wird aber nicht verwendet)."
   fi
 fi
 
@@ -106,11 +111,16 @@ until dc exec -T app node -e "fetch('http://127.0.0.1:3001/api/health').then(r=>
 done
 say "App läuft."
 
-# Setup-Link nur, solange die Einrichtung noch aussteht; erneute Läufe geben ihn nicht wieder aus.
+# Setup-Link nur, solange die Einrichtung aussteht UND diese .env neu angelegt wurde oder --show-setup-link gesetzt ist:
+# so landet das Token bei Folgeläufen (CI, Logs, Terminalverlauf) nicht erneut in der Ausgabe.
 need=$(dc exec -T app node -e "fetch('http://127.0.0.1:3001/api/setup-status').then(r=>r.json()).then(j=>console.log(j.benoetigtSetup))" 2>/dev/null || true)
 if [ "$need" = "true" ]; then
-  say "Einrichtung: $(getenv APP_URL)/setup?token=$(getenv SETUP_TOKEN)"
-  say "Diesen Link jetzt öffnen; er wird nicht erneut ausgegeben."
+  if [ "$created" -eq 1 ] || [ "$show" -eq 1 ]; then
+    say "Einrichtung: $(getenv APP_URL)/setup?token=$(getenv SETUP_TOKEN)"
+    say "Diesen Link jetzt öffnen. Bei späteren Läufen gibt es ihn nur mit --show-setup-link."
+  else
+    say "Einrichtung steht noch aus. Link mit 'sh install.sh --show-setup-link' ausgeben."
+  fi
 else
   say "Einrichtung ist bereits abgeschlossen."
 fi

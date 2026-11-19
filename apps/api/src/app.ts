@@ -18,6 +18,7 @@ import { oembedRoutes } from "./share/oembed.ts";
 import { profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
+import { initRateLimit } from "./rate-limit.ts";
 import { safeEqual } from "./safe-equal.ts";
 import { createStats, statsRoutes } from "./stats.ts";
 import { uploadRoutes, UPLOAD_PATH, type UploadsEnv } from "./uploads.ts";
@@ -35,6 +36,7 @@ export function createApp(
   db: Db,
   opts: { sendMail?: SendMail; storage?: Storage } = {},
 ) {
+  initRateLimit(env.SESSION_SECRET);
   const app = new Hono();
   const origin = new URL(env.APP_URL).origin;
   const challenges = createChallengeStore();

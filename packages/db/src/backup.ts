@@ -1,6 +1,7 @@
 import {
-  chmodSync,
+  closeSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -13,7 +14,8 @@ import Database from "better-sqlite3";
 import type { Db } from "./index.ts";
 
 // Nur Dateien in genau diesem Format gehören uns: Rotation und Liste fassen nichts anderes an.
-const NAME = /^hysocial-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.db$/;
+// Millisekunden sind optional: ältere Sicherungen (ohne) bleiben les- und rotierbar.
+const NAME = /^hysocial-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})?Z\.db$/;
 const LOCK = "backup.lock";
 const STALE_LOCK_MS = 3600_000;
 export const BACKUP_DUE_MS = 23 * 3600_000;
@@ -32,24 +34,25 @@ export class BackupBusyError extends Error {
   }
 }
 
-export const backupName = (now: Date) =>
-  `hysocial-${now
-    .toISOString()
-    .replace(/\.\d+Z$/, "Z")
-    .replace(/[-:]/g, "")}.db`;
+export const backupName = (now: Date) => `hysocial-${now.toISOString().replace(/[-:.]/g, "")}.db`;
 
 /** Zeitpunkt aus dem Dateinamen; null bei fremden Namen. */
 export function backupTime(name: string): Date | null {
   const m = NAME.exec(name);
-  return m ? new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!)) : null;
+  return m
+    ? new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!, +(m[7] ?? 0)))
+    : null;
 }
+
+/** Älteste zuerst nach Zeitpunkt; Namen beider Formate lassen sich als Text nicht ordnen. */
+const byTime = (a: string, b: string) => backupTime(a)!.getTime() - backupTime(b)!.getTime();
 
 /** Namen, die bei `keep` aufbewahrten Sicherungen zu löschen sind (neueste bleiben; keep 0 = Rotation aus). */
 export function expired(names: string[], keep: number): string[] {
   if (keep < 1) return [];
   return names
     .filter((n) => NAME.test(n))
-    .sort()
+    .sort(byTime)
     .reverse()
     .slice(keep);
 }
@@ -65,7 +68,7 @@ const names = (dir: string) => {
 /** Vorhandene Sicherungen, neueste zuerst; ohne Dateinamen, damit nichts davon nach außen gelangt. */
 export function listBackups(dir: string): BackupItem[] {
   return names(dir)
-    .sort()
+    .sort(byTime)
     .reverse()
     .flatMap((n) => {
       try {
@@ -88,7 +91,7 @@ export function readStatus(dir: string): BackupStatus | null {
 
 /** Fällig, wenn es keine Sicherung gibt oder die neueste älter als 23 h ist. */
 export function backupDue(dir: string, now = new Date()) {
-  const newest = names(dir).sort().at(-1);
+  const newest = names(dir).sort(byTime).at(-1);
   return !newest || now.getTime() - backupTime(newest)!.getTime() >= BACKUP_DUE_MS;
 }
 
@@ -129,6 +132,7 @@ export function runBackup(db: Pick<Db, "$client">, dir: string, keep: number, no
   const name = backupName(now);
   const partial = join(dir, `${name}.${process.pid}.partial`);
   try {
+    closeSync(openSync(partial, "wx", 0o600)); // von Anfang an 0600; VACUUM INTO füllt die leere Datei
     db.$client.prepare("VACUUM INTO ?").run(partial);
     const copy = new Database(partial, { readonly: true });
     try {
@@ -137,7 +141,6 @@ export function runBackup(db: Pick<Db, "$client">, dir: string, keep: number, no
     } finally {
       copy.close();
     }
-    chmodSync(partial, 0o600);
     renameSync(partial, join(dir, name));
     for (const old of expired(names(dir), keep)) unlinkSync(join(dir, old));
     writeStatus(dir, { lastRunAt: now.toISOString(), ok: true });

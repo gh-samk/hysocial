@@ -33,7 +33,7 @@ jobs:
       - name: Caddyfile prüfen
         run: >
           docker run --rm -e APP_URL=https://hy.example.org -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro"
-          caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          caddy:2.11.8 caddy validate --config /etc/caddy/Caddyfile
       - name: Compose prüfen
         run: |
           printf 'APP_URL=https://hy.example.org\nSETUP_TOKEN=x\nMETRICS_TOKEN=x\nSESSION_SECRET=x\nCONFIG_KEY=x\n' > .env

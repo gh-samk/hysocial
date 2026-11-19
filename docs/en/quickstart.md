@@ -16,10 +16,12 @@ Next: [Operations](operations.md) · [Configuration](configuration.md) · [Stora
 The installer needs no `sudo` and only writes to the current folder. Recommended: download, compare the checksum, read, run. `<release>` is the URL of the release files; it is public only after the repo is released.
 
 ```sh
-curl -fsSLO <release>/install.sh
-curl -fsSLO <release>/install.sh.sha256
-sha256sum -c install.sh.sha256      # must print "install.sh: OK"
+for f in install.sh compose.yaml Caddyfile compose.image.yaml env.example SHA256SUMS; do
+  curl -fsSLO <release>/$f
+done
+sha256sum -c SHA256SUMS             # must print "OK" for all five files
 less install.sh                     # read it
+mkdir docker && mv Caddyfile compose.image.yaml docker/ && mv env.example .env.example
 ```
 
 Run it in the folder that contains `compose.yaml` and `docker/` (a repo checkout or the release files):

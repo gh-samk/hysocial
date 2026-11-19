@@ -29,8 +29,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - run: sha256sum install.sh > install.sh.sha256
-      - run: gh release upload "$TAG" install.sh install.sh.sha256 --clobber
+      # Flache Namen (GitHub benennt Dateien mit führendem Punkt um); der Installer im Image-Modus braucht genau diese Dateien.
+      - name: Asset-Satz und Prüfsummen
+        run: |
+          mkdir dist
+          cp install.sh compose.yaml docker/Caddyfile docker/compose.image.yaml dist/
+          cp .env.example dist/env.example
+          (cd dist && sha256sum install.sh compose.yaml Caddyfile compose.image.yaml env.example > SHA256SUMS)
+      - run: gh release upload "$TAG" dist/* --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}

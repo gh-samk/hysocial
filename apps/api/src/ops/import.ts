@@ -16,6 +16,7 @@ import {
   type Db,
 } from "@hysocial/db";
 import { publicId as newPublicId } from "../media/domain.ts";
+import { parseTheme } from "./domain.ts";
 import { CATEGORIES } from "../share/profile.ts";
 import { normalizeTags, parseEmbedOrigins } from "../share/domain.ts";
 import { uploadDir } from "../uploads.ts";
@@ -48,6 +49,8 @@ function prepare(m: Manifest) {
   if (tags.includes(null)) throw new ArchiveError("manifest", "Ungültiges Tag");
   const origins = m.settings && parseEmbedOrigins(m.settings.embedOrigins);
   if (m.settings && !origins) throw new ArchiveError("manifest", "Ungültige Einbettungs-Ursprünge");
+  if (m.settings?.theme !== undefined && !parseTheme(m.settings.theme))
+    throw new ArchiveError("manifest", "Ungültiges Theme");
   return { tags: tags as string[][], origins: origins ?? [] };
 }
 
@@ -203,6 +206,8 @@ export async function importArchive(
           explicit: s.explicit,
           coverMediaId: cover ? newMedia.get(s.coverPublicId!)! : null,
           embedPolicy: s.embedPolicy,
+          theme: parseTheme(s.theme) ?? "standard",
+          statsEnabled: s.statsEnabled ?? true,
           embedOrigins: JSON.stringify(prepared.origins),
           updatedAt: now,
         };

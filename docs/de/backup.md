@@ -1,12 +1,12 @@
 # Backup und Wiederherstellung
 
-**Wichtig:** Der Ablauf der Wiederherstellung wurde noch nicht in einer echten Instanz durchgespielt. Die Befehle sind aus dem Code und der Compose-Datei abgeleitet. Spiele ihn beim ersten Praxistest auf einer Testinstanz durch und prüfe jeden Schritt, bevor du dich im Ernstfall darauf verlässt.
+**Wichtig:** Der Ablauf wurde lokal ohne Docker durchgespielt (Sicherung anlegen, Datenbank daraus wiederherstellen). Die Befehle mit Docker und Compose sind noch ungeprüft und aus dem Code und der Compose-Datei abgeleitet. Spiele den Ablauf auf einer Testinstanz durch und prüfe jeden Schritt, bevor du dich im Ernstfall darauf verlässt.
 
 ## Was gesichert werden muss
 
 | Was               | Wo                                           | Wie                                                                     |
 | ----------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
-| Datenbank         | `${DATA_DIR}/backups/hysocial-<UTC-Zeit>.db` | automatisch durch den Worker, siehe unten                               |
+| Datenbank         | `${DATA_DIR}/backups/hysocial-<UTC-Zeit mit Millisekunden>.db` | automatisch durch den Worker, siehe unten                               |
 | Medien            | `MEDIA_DIR` (lokal) oder S3-Bucket           | **nicht** Teil des Datenbank-Backups: rsync, Snapshot, S3-Versionierung |
 | `.env`            | im Ordner mit `compose.yaml`                 | getrennt vom Server ablegen (enthält die Geheimnisse)                   |
 | Caddy-Zertifikate | Volume `caddy_data`                          | optional, Caddy holt sie sonst neu                                      |
@@ -16,7 +16,7 @@ Für einen Umzug oder als zusätzliche, lesbare Sicherung der Inhalte gibt es de
 ## Automatisches Datenbank-Backup
 
 - Der Worker prüft beim Start und danach stündlich, ob die neueste Sicherung älter als 23 Stunden ist, und legt dann eine neue an. Praktisch also täglich.
-- Verfahren: `VACUUM INTO` in eine `.partial`-Datei, Prüfung mit `PRAGMA integrity_check`, Umbenennen in `hysocial-<UTC-Zeit>.db`, Rechte `0600`. Bei einem Fehler bleibt keine halbe Datei zurück.
+- Verfahren: `VACUUM INTO` in eine `.partial`-Datei, Prüfung mit `PRAGMA integrity_check`, Umbenennen in `hysocial-<UTC-Zeit mit Millisekunden>.db`, Rechte `0600`. Bei einem Fehler bleibt keine halbe Datei zurück.
 - Rotation: die neuesten `BACKUP_KEEP` Dateien bleiben (Standard 7). `0` schaltet die automatischen Backups aus. Fremde Dateien im Ordner fasst die Rotation nicht an.
 - `backups/status.json` hält den letzten Lauf fest. Die Verwaltung zeigt unter "Daten" Zeitpunkt, Größe und Anzahl.
 - Manuell: Schaltfläche "Jetzt sichern" in der Verwaltung oder `docker compose exec worker ./node_modules/.bin/tsx src/backup-cli.ts`.

@@ -120,6 +120,8 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
           coverPublicId: (site.coverMediaId && publicOf.get(site.coverMediaId)) || null,
           embedPolicy: site.embedPolicy,
           embedOrigins: site.embedOrigins,
+          theme: site.theme,
+          statsEnabled: site.statsEnabled,
         }
       : null,
   });

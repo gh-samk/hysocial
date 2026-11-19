@@ -11,7 +11,7 @@ The file is streamed. Because the manifest at the front holds each file's SHA-25
 
 Contents of the archive:
 
-- `manifest.json` (always the first entry): `format: "hysocial-archive"`, `version: 1`, time, app version, all posts (public ID, type, title, description, visibility, publish date, season/episode, explicit, tags, file with path, size, SHA-256 and a MIME hint), collections (with order), settings (title, description, language, author, category, explicit, cover, embed policy) and a list of skipped posts.
+- `manifest.json` (always the first entry): `format: "hysocial-archive"`, `version: 1`, time, app version, all posts (public ID, type, title, description, visibility, publish date, season/episode, explicit, tags, file with path, size, SHA-256 and a MIME hint), collections (with order), settings (title, description, language, author, category, explicit, cover, embed policy, theme, statistics on/off) and a list of skipped posts.
 - `README.txt` (bilingual).
 - `media/<public-id>/original.<extension>` per post.
 
