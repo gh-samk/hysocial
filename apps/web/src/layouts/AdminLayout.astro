@@ -7,7 +7,7 @@ import type { Me } from "../lib/server.ts";
 interface Props {
   locale: Locale;
   me: Me | null;
-  current: "overview" | "media" | "collections" | "share" | "settings";
+  current: "overview" | "media" | "collections" | "share" | "data" | "settings";
   title: Key;
 }
 const { locale, me, current, title } = Astro.props;
@@ -17,6 +17,7 @@ const nav = [
   ["media", "/admin/media", "admin.navMedia"],
   ["collections", "/admin/collections", "admin.navCollections"],
   ["share", "/admin/share", "admin.navShare"],
+  ["data", "/admin/data", "data.nav"],
   ["settings", "/admin/settings", "admin.navSettings"],
 ] as const;
 ---

@@ -1,15 +1,28 @@
 ---
 import { createT } from "@hysocial/i18n";
+import StatsPanel from "../../components/StatsPanel.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { adminGuard } from "../../lib/server.ts";
+import type { MediaPage } from "../../lib/media.ts";
+import { adminGet, adminGuard } from "../../lib/server.ts";
 
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);
+const media = g.me ? await adminGet<MediaPage>(Astro.request, "/api/media") : null;
+if (media?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const hasMedia = (media?.data?.items.length ?? 0) > 0;
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="overview" title="admin.overviewTitle">
   <h1>{t("admin.overviewTitle")}</h1>
-  <h2>{t("admin.overviewEmptyTitle")}</h2>
-  <p>{t("admin.overviewEmptyBody")}</p>
+  {
+    hasMedia ? (
+      <StatsPanel client:load locale={g.locale} scope="instance" />
+    ) : (
+      <>
+        <h2>{t("admin.overviewEmptyTitle")}</h2>
+        <p>{t("admin.overviewEmptyBody")}</p>
+      </>
+    )
+  }
 </AdminLayout>

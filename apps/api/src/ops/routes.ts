@@ -49,13 +49,20 @@ export function opsRoutes(
     c.set("sessionId", s.id);
     await next();
   });
-  const password = (c: Context) => {
-    const p = c.req.header("x-reauth-password");
-    return p && p.length <= 256 ? p : undefined;
+  // Header tragen nur Latin-1: der Client sendet das Passwort UTF-8-percent-kodiert. Ungültige Kodierung = 403, nie 500.
+  const gate = (c: Context<AuthVars>) => {
+    const raw = c.req.header("x-reauth-password");
+    let p: string | undefined;
+    try {
+      p = raw ? decodeURIComponent(raw) : undefined;
+    } catch {
+      return c.json({ error: "reauth" }, 403);
+    }
+    return reauth(c, p && p.length <= 256 ? p : undefined);
   };
 
   r.post("/export/ticket", authed, async (c) => {
-    const refused = await reauth(c, password(c));
+    const refused = await gate(c);
     if (refused) return refused;
     const limited = claim(c, db, [["export:ticket", TICKETS_PER_HOUR]], 3600_000);
     if (limited) return limited;
@@ -89,7 +96,7 @@ export function opsRoutes(
 
   r.post("/import", authed, async (c) => {
     // Re-Auth vor dem Lesen des Bodys: ein großer Upload beginnt gar nicht erst.
-    const refused = await reauth(c, password(c));
+    const refused = await gate(c);
     if (refused) return refused;
     if (importing) return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
     const maxTotalBytes = (env.MAX_IMPORT_MB ?? 20_480) * MB;

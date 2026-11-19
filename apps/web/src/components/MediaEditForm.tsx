@@ -29,6 +29,7 @@ import {
 import { usePoll } from "../lib/usePoll.ts";
 import CopyField from "./CopyField.tsx";
 import { Chip, DeleteDialog } from "./MediaParts.tsx";
+import StatsPanel from "./StatsPanel.tsx";
 import TagInput from "./TagInput.tsx";
 import { Button, Field, FieldError, Notice, type T } from "./ui.tsx";
 
@@ -430,6 +431,8 @@ export default function MediaEditForm({
             )}
           </div>
         </form>
+
+        <StatsPanel locale={locale} scope="media" mediaId={item.id} type={item.type} />
 
         <div className="danger-zone">
           <button

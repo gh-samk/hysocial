@@ -80,6 +80,9 @@ export async function adminGuard(
 /** Größtes erlaubtes Upload-Maß; die API erzwingt dasselbe aus MAX_UPLOAD_MB (Standard wie packages/config). */
 export const maxUploadBytes = () => (Number(process.env.MAX_UPLOAD_MB) || 4096) * 1024 * 1024;
 
+/** Größtes erlaubtes Importarchiv; die API erzwingt dasselbe aus MAX_IMPORT_MB (Standard wie packages/config). */
+export const maxImportBytes = () => (Number(process.env.MAX_IMPORT_MB) || 20_480) * 1024 * 1024;
+
 /** Öffentliche Adresse für Beitragslinks: APP_URL, nie der Host-Header (Plan E11); ohne APP_URL der eigene Ursprung. */
 export const appOrigin = (url: URL) => {
   try {
