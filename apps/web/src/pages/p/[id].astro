@@ -9,7 +9,7 @@ import { formatDate, formatDuration } from "../../lib/format.ts";
 import { relUrl } from "../../lib/media.ts";
 import { SECTION_KEY, SECTION_PATH, playerSources, tagPath } from "../../lib/public.ts";
 import { canonicalUrl, jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
-import { appOrigin, localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
+import { appOrigin, countView, localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
 import { embedSite } from "../../lib/site.ts";
 
 const locale = localeOf(Astro);
@@ -22,7 +22,10 @@ if (!m) {
   // Jeder 404 (unbekannt, Passwort, privat, nicht fertig) sieht gleich aus und nennt nichts vom Beitrag.
   Astro.response.status = unavailable ? 503 : 404;
   Astro.response.headers.set("X-Robots-Tag", "noindex");
-} else if (m.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+} else {
+  if (m.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+  countView(Astro.request, m.publicId); // die API entscheidet (Besitzer, Bot, Schalter); kein Warten
+}
 
 const back = m ? `${SECTION_PATH[m.type]}?lang=${locale}` : `/?lang=${locale}`;
 const title = m?.title?.trim() || t("media.untitled");

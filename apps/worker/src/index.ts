@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnv } from "@hysocial/config";
-import { openDb } from "@hysocial/db";
+import { openDb, purgeStats } from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
 import { processMedia } from "./process/index.ts";
 import { loop } from "./run.ts";
@@ -25,6 +25,17 @@ const beat = () =>
 await beat();
 const beater = setInterval(beat, 10_000);
 
+// Statistik-Aufbewahrung (730 Tage): beim Start und danach täglich.
+const purge = () => {
+  try {
+    purgeStats(db);
+  } catch (e) {
+    console.error("[worker] Statistik aufräumen", e instanceof Error ? e.name : "unbekannt");
+  }
+};
+purge();
+const purger = setInterval(purge, 24 * 3600_000);
+
 console.log("[worker] gestartet");
 await loop(
   {
@@ -37,5 +48,6 @@ await loop(
   ac.signal,
 );
 clearInterval(beater);
+clearInterval(purger);
 db.$client.close();
 console.log("[worker] beendet");

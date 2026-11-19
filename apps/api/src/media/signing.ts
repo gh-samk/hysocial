@@ -39,6 +39,10 @@ export function verifyFile(
 
 export const UNLOCK_TTL_SEC = 12 * 3600;
 
+/** __Host- nur mit Secure (siehe Session-Cookie). */
+export const unlockCookieName = (env: { COOKIE_SECURE: boolean }, publicId: string) =>
+  `${env.COOKIE_SECURE ? "__Host-" : ""}unlock-${publicId}`;
+
 // Der Passwort-Hash fließt in die Signatur: ein neues Passwort macht alle alten Cookies ungültig.
 const unlockMac = (env: Key, publicId: string, passwordHash: string, exp: number) =>
   createHmac("sha256", env.SESSION_SECRET)

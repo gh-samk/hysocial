@@ -8,6 +8,7 @@ import {
   isRestrictive,
   mergeFirstPage,
   passwordProblem,
+  embedUrl,
   relUrl,
   shouldPoll,
   statusKey,
@@ -209,5 +210,13 @@ describe("charsLeftAnnounce", () => {
     expect(charsLeftAnnounce(10)).toBe(10);
     expect(charsLeftAnnounce(3)).toBe(3);
     expect(charsLeftAnnounce(-4)).toBe(0);
+  });
+});
+
+describe("embedUrl", () => {
+  it("hängt e=1 an, mit und ohne Signatur-Query", () => {
+    expect(embedUrl("https://hy.example.org/api/files/abc/web")).toBe("/api/files/abc/web?e=1");
+    expect(embedUrl("/api/files/abc/web?exp=1&sig=x")).toBe("/api/files/abc/web?exp=1&sig=x&e=1");
+    expect(embedUrl("/api/files/abc/web?e=0")).toBe("/api/files/abc/web?e=1");
   });
 });

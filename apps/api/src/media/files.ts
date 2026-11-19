@@ -5,6 +5,7 @@ import type { Env } from "@hysocial/config";
 import { media, mediaFile, type Db } from "@hysocial/db";
 import { isVariant, type ByteRange, type Storage } from "@hysocial/storage";
 import { currentSession, type SessionEnv } from "../session.ts";
+import type { Stats } from "../stats.ts";
 import { canView, PUBLIC_ID } from "./domain.ts";
 import { verifyFile } from "./signing.ts";
 
@@ -40,7 +41,7 @@ export function parseRange(
 }
 
 /** Einzige Stelle, die Dateien herausgibt. Alles Unzulässige antwortet gleich mit 404 (Existenz wird nicht verraten). */
-export function fileRoutes(env: FilesEnv, db: Db, storage: Storage) {
+export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stats) {
   const r = new Hono();
 
   r.on(["GET", "HEAD"], "/:mediaId/:variant", async (c) => {
@@ -93,6 +94,14 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage) {
 
     const got = await storage.get(file.storageKey, range ?? undefined);
     if (!got) return notFound();
+    // Wiedergabe zählen: Embed-Seiten hängen ?e=1 an ihre Datei-URLs und zählen nie.
+    stats?.count("plays", {
+      media: m,
+      viewer: s ? { ownerId: s.ownerId } : null,
+      unlocked: signed,
+      embed: c.req.query("e") === "1",
+      file: { variant, method: c.req.method, range: c.req.header("range") },
+    });
     return new Response(Readable.toWeb(got.stream) as ReadableStream, { status, headers });
   });
 

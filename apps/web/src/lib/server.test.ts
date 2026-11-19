@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   adminGet,
   appOrigin,
+  countView,
   getMe,
   publicDetail,
   publicSearch,
@@ -111,5 +112,55 @@ describe("Suche", () => {
     expect(res).toEqual({ status: 429, data: null });
     expect(seen).toEqual({ url: "/api/public/search?q=%22%3E%3Cb%3E", ip: "9.9.9.9" });
     expect(visitorIp(new Request("http://x/"))).toEqual({});
+  });
+});
+
+describe("countView", () => {
+  const spy = () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(null, { status: 204 });
+    });
+    return calls;
+  };
+  const visit = (headers: Record<string, string>, method = "GET") =>
+    new Request("http://localhost/p/x", { method, headers });
+
+  it("meldet POST mit internem Token, Ursprung, User-Agent und Cookie", () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubEnv("SESSION_SECRET", "geheim-geheim-geheim");
+    const calls = spy();
+    countView(visit({ "user-agent": "Mozilla/5.0", cookie: "session=abc" }), "abcdefghijklmnop");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toMatch(/\/api\/internal\/hit\/abcdefghijklmnop$/);
+    const h = calls[0]!.init.headers as Record<string, string>;
+    expect(calls[0]!.init.method).toBe("POST");
+    expect(h.origin).toBe("https://hy.example.org");
+    expect(h["x-internal"]).toMatch(/^[0-9a-f]{64}$/);
+    expect(h["user-agent"]).toBe("Mozilla/5.0");
+    expect(h.cookie).toBe("session=abc");
+  });
+
+  it("ohne User-Agent, ohne APP_URL/SESSION_SECRET oder bei HEAD: kein Aufruf", () => {
+    const calls = spy();
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubEnv("SESSION_SECRET", "geheim-geheim-geheim");
+    countView(visit({}), "x");
+    countView(visit({ "user-agent": "Mozilla" }, "HEAD"), "x");
+    vi.stubEnv("SESSION_SECRET", "");
+    countView(visit({ "user-agent": "Mozilla" }), "x");
+    vi.stubEnv("SESSION_SECRET", "geheim-geheim-geheim");
+    vi.stubEnv("APP_URL", "");
+    countView(visit({ "user-agent": "Mozilla" }), "x");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("schluckt Netzfehler", async () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubEnv("SESSION_SECRET", "geheim-geheim-geheim");
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("down")));
+    expect(() => countView(visit({ "user-agent": "Mozilla" }), "x")).not.toThrow();
+    await new Promise((r) => setTimeout(r));
   });
 });

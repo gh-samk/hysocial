@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import {
@@ -14,27 +14,21 @@ import {
 import type { Env } from "@hysocial/config";
 import { credential, owner, passwordReset, session, type Db } from "@hysocial/db";
 import { clientIp } from "./client-ip.ts";
-import { bad, challengeResponse, busy, claim, email, guard, newPassword, parse } from "./http.ts";
+import { bad, challengeResponse, claim, email, guard, newPassword, parse } from "./http.ts";
 import type { SendMail } from "./mail.ts";
 import { hashSecret, verifySecret } from "./password.ts";
 import { rpConfig, type ChallengeStore } from "./passkey.ts";
-import { clearFailures, recordFailure } from "./rate-limit.ts";
-import { consumeRecoveryCode } from "./recovery-codes.ts";
+import { createAuthGate, createReauth, type AuthVars } from "./reauth.ts";
+import { recordFailure } from "./rate-limit.ts";
+import { consumeRecoveryCode, regenerateCodes } from "./recovery-codes.ts";
 import { csrfFor, csrfValid, currentSession, endSession, startSession } from "./session.ts";
 
 export type AuthEnv = Pick<Env, "APP_URL" | "SESSION_SECRET" | "COOKIE_SECURE">;
 
-const IP_MAX = 20;
-const ACCOUNT_MAX = 10;
 const OPTIONS_MAX = 30;
-const INFLIGHT_MAX = 5;
-const REAUTH_MS = 10 * 60_000;
 const RESET_TTL_MS = 30 * 60_000;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64url");
-
-type AuthVars = { Variables: { ownerId: string; sessionId: string } };
-type AuthCtx = Context<AuthVars>;
 
 export function authRoutes(env: AuthEnv, db: Db, challenges: ChallengeStore, sendMail?: SendMail) {
   const rp = rpConfig(env);
@@ -66,82 +60,11 @@ export function authRoutes(env: AuthEnv, db: Db, challenges: ChallengeStore, sen
     return c.body(null, 204);
   });
 
-  // Semantik: Nur Fehlversuche zählen, und zwar synchron NACH der Prüfung (kein await zwischen Zählen und Ergebnis),
-  // damit parallele korrekte Anmeldungen das Limit nicht verbrauchen. Gegen Floods mit argon2-Last begrenzt ein
-  // Deckel die gleichzeitig laufenden Prüfungen je Schlüssel (IP, Konto); darüber gibt es 429, auch für korrekte
-  // Anmeldungen. Folge: Ein Zähler kann bis ACCOUNT_MAX - 1 + INFLIGHT_MAX (14 statt 10) steigen,
-  // das Limit also um höchstens INFLIGHT_MAX - 1 Versuche überschritten werden.
-  // Erfolg setzt den Konto-Zähler zurück. shortcut: Deckel nur im Prozessspeicher, bei mehreren API-Instanzen
-  // je Instanz.
-  const inflight = new Map<string, number>();
-  const keysFor = (c: Parameters<typeof clientIp>[0], mail?: string) => {
-    const ip = `auth:ip:${clientIp(c)}`;
-    return mail ? [ip, `auth:acct:${mail}`] : [ip];
-  };
-  const limitsFor = (keys: string[]): [string, number][] =>
-    keys.map((k) => [k, k.startsWith("auth:ip:") ? IP_MAX : ACCOUNT_MAX]);
-  /** 429-Antwort bei erreichtem Limit oder Deckel, sonst eine Freigabefunktion (im finally aufrufen). */
-  const enter = (c: Parameters<typeof clientIp>[0], keys: string[]) => {
-    const blocked = guard(c, db, limitsFor(keys));
-    if (blocked) return blocked;
-    if (keys.some((k) => (inflight.get(k) ?? 0) >= INFLIGHT_MAX)) return busy(c);
-    for (const k of keys) inflight.set(k, (inflight.get(k) ?? 0) + 1);
-    return () => {
-      for (const k of keys) {
-        const n = inflight.get(k)! - 1;
-        if (n) inflight.set(k, n);
-        else inflight.delete(k);
-      }
-    };
-  };
-  const succeed = ([, acct]: string[]) => {
-    if (acct) clearFailures(db, acct);
-  };
+  const gate = createAuthGate(db);
+  const { keysFor, limitsFor, enter, succeed } = gate;
+  const reauth = createReauth(db, gate);
   const credentialsError = (c: Parameters<typeof clientIp>[0]) =>
     c.json({ error: "credentials" }, 401);
-
-  /**
-   * Re-Auth für sensible Aktionen (Passwort ändern, Passkey hinzufügen), damit eine gestohlene Session allein nicht
-   * reicht: Wer ein Passwort hat, muss es erneut angeben (gleiche Zähler wie beim Login). Wer keins hat (nur
-   * Passkey/Wiederherstellungscode), braucht eine Session, die höchstens 10 Minuten alt ist, also frisch angemeldet.
-   * Liefert eine Fehlerantwort oder undefined.
-   */
-  const reauth = async (c: AuthCtx, currentPassword: string | undefined) => {
-    const o = db
-      .select()
-      .from(owner)
-      .where(eq(owner.id, c.get("ownerId")))
-      .get()!;
-    const cred = db
-      .select()
-      .from(credential)
-      .where(and(eq(credential.ownerId, o.id), eq(credential.type, "password")))
-      .get();
-    if (!cred) {
-      const s = db
-        .select()
-        .from(session)
-        .where(eq(session.id, c.get("sessionId")))
-        .get();
-      return s && Date.now() - s.createdAt.getTime() <= REAUTH_MS
-        ? undefined
-        : c.json({ error: "reauth" }, 403);
-    }
-    if (!currentPassword) return c.json({ error: "reauth" }, 403);
-    const keys = keysFor(c, o.email);
-    const exit = enter(c, keys);
-    if (typeof exit !== "function") return exit;
-    try {
-      if (!(await verifySecret(cred.secret, currentPassword))) {
-        recordFailure(db, keys);
-        return c.json({ error: "reauth" }, 403);
-      }
-      succeed(keys);
-      return undefined;
-    } finally {
-      exit();
-    }
-  };
 
   r.post("/login", async (c) => {
     const body = await parse(c, z.object({ email, password: z.string().max(256) }));
@@ -317,6 +240,56 @@ export function authRoutes(env: AuthEnv, db: Db, challenges: ChallengeStore, sen
       return bad(c);
     }
     return c.body(null, 204);
+  });
+
+  const reauthBody = z.object({ currentPassword: z.string().max(256).optional() });
+
+  // Klartext-Codes gibt es nur in dieser Antwort; sie werden nie geloggt oder gespeichert (nur Hashes).
+  r.post("/recovery-codes", authed, async (c) => {
+    const given = await parse(c, reauthBody);
+    const refused = await reauth(c, given?.currentPassword);
+    if (refused) return refused;
+    const recoveryCodes = await regenerateCodes(db, c.get("ownerId"));
+    return c.json({ recoveryCodes }, 200, { "Cache-Control": "no-store" });
+  });
+
+  // Nur Metadaten: nie secret oder externalId (Schlüsselmaterial).
+  r.get("/credentials", authed, (c) =>
+    c.json({
+      items: db
+        .select({
+          id: credential.id,
+          type: credential.type,
+          label: credential.label,
+          createdAt: credential.createdAt,
+        })
+        .from(credential)
+        .where(eq(credential.ownerId, c.get("ownerId")))
+        .orderBy(credential.createdAt)
+        .all(),
+    }),
+  );
+
+  // Entfernt einen eigenen Zugang (z. B. ein verlorenes Gerät), nie den letzten.
+  r.delete("/credentials/:id", authed, async (c) => {
+    const ownerId = c.get("ownerId");
+    const id = c.req.param("id");
+    const mine = and(eq(credential.id, id), eq(credential.ownerId, ownerId));
+    if (!db.select({ id: credential.id }).from(credential).where(mine).get())
+      return c.json({ error: "not_found" }, 404);
+    const given = await parse(c, reauthBody);
+    const refused = await reauth(c, given?.currentPassword);
+    if (refused) return refused;
+    const removed = db.transaction((tx) => {
+      const n = tx
+        .select({ id: credential.id })
+        .from(credential)
+        .where(eq(credential.ownerId, ownerId))
+        .all().length;
+      if (n < 2) return false;
+      return tx.delete(credential).where(mine).run().changes === 1;
+    });
+    return removed ? c.body(null, 204) : c.json({ error: "last_credential" }, 409);
   });
 
   // Passwort ersetzen (angemeldet + CSRF + Re-Auth); beendet alle Sitzungen und startet eine neue.

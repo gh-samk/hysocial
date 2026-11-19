@@ -5,7 +5,7 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { describe, expect, it } from "vitest";
-import { openDb, owner } from "./index.ts";
+import { dayKey, openDb, owner, purgeStats, retentionCutoff, statDaily } from "./index.ts";
 
 const drizzleDir = new URL("../drizzle", import.meta.url).pathname;
 
@@ -90,6 +90,86 @@ describe("Migration 0002/0003 auf einer M1-DB", () => {
       explicit: 0,
     });
     expect(db.$client.prepare("select count(*) c from search_idx").get()).toEqual({ c: 0 });
+  });
+});
+
+describe("Migration 0004 auf einer M2-DB", () => {
+  it("erhält Medien, Profil und Suchindex; neue Spalten haben Standardwerte; idempotent", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hy-db-"));
+    const m2 = join(dir, "m2");
+    cpSync(drizzleDir, m2, { recursive: true });
+    const journalFile = join(m2, "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+    journal.entries = journal.entries.slice(0, 4); // 0000 bis 0003 = Stand M2
+    writeFileSync(journalFile, JSON.stringify(journal));
+    const file = join(dir, "m2.db");
+    const sqlite = new Database(file);
+    migrate(drizzle(sqlite), { migrationsFolder: m2 });
+    for (const sql of [
+      "insert into owner (id, name, email, created_at) values ('o1','Sam','s@x.de',1)",
+      "insert into media (id, owner_id, public_id, type, title, visibility, status, created_at, updated_at) values ('m1','o1','p1','image','Hallo','public','ready',1,1)",
+      "insert into instance_profile (id, owner_id, title, updated_at) values (1,'o1','Meine Show',1)",
+      "insert into search_idx (media_id, title, description, tags) values ('m1','Hallo','','')",
+    ])
+      sqlite.prepare(sql).run();
+    sqlite.close();
+
+    for (let i = 0; i < 2; i++) {
+      const db = openDb(file); // zweiter Lauf: nichts mehr zu migrieren
+      expect(
+        db.$client.prepare("select title, theme, stats_enabled from instance_profile").get(),
+      ).toEqual({ title: "Meine Show", theme: "standard", stats_enabled: 1 });
+      expect(db.$client.prepare("select media_id from search_idx").all()).toEqual([
+        { media_id: "m1" },
+      ]);
+      expect(db.$client.prepare("select count(*) c from stat_daily").get()).toEqual({ c: 0 });
+      db.$client.close();
+    }
+  });
+
+  it("stat_daily hat genau die Spalten media_id, day, views, plays (keine Personenbezüge)", () => {
+    const db = openDb(":memory:");
+    const cols = db.$client.prepare("pragma table_info(stat_daily)").all() as { name: string }[];
+    expect(cols.map((c) => c.name)).toEqual(["media_id", "day", "views", "plays"]);
+  });
+});
+
+describe("Zähler: Aufbewahrung", () => {
+  it("dayKey ist UTC, auch an der Tagesgrenze", () => {
+    expect(dayKey(new Date("2026-03-01T23:59:59.999Z"))).toBe("2026-03-01");
+    expect(dayKey(new Date("2026-03-02T00:00:00.000Z"))).toBe("2026-03-02");
+    expect(dayKey(new Date("2026-03-01T23:30:00-05:00"))).toBe("2026-03-02");
+  });
+
+  it("retentionCutoff liegt 730 Tage zurück; purgeStats löscht nur davor", () => {
+    const now = new Date("2026-11-19T12:00:00Z");
+    expect(retentionCutoff(now)).toBe("2024-11-19");
+    const db = openDb(":memory:");
+    db.$client
+      .prepare("insert into owner (id, name, email, created_at) values ('o1','Sam','s@x.de',1)")
+      .run();
+    db.$client
+      .prepare(
+        "insert into media (id, owner_id, public_id, type, created_at, updated_at) values ('m1','o1','p1','image',1,1)",
+      )
+      .run();
+    db.insert(statDaily)
+      .values([
+        { mediaId: "m1", day: "2024-11-18", views: 1 },
+        { mediaId: "m1", day: "2024-11-19", views: 2 },
+        { mediaId: "m1", day: "2026-11-19", views: 3 },
+      ])
+      .run();
+    expect(purgeStats(db, now)).toBe(1);
+    expect(
+      db
+        .select()
+        .from(statDaily)
+        .all()
+        .map((r) => r.day),
+    ).toEqual(["2024-11-19", "2026-11-19"]);
+    db.$client.prepare("delete from media").run(); // Cascade
+    expect(db.select().from(statDaily).all()).toEqual([]);
   });
 });
 

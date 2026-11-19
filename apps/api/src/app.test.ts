@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { owner, session } from "@hysocial/db";
+import { media, owner, session } from "@hysocial/db";
+import pkg from "../package.json" with { type: "json" };
 import { env, OWNER, setup } from "./test-helpers.ts";
 import { needsSetup } from "./setup-token.ts";
 
@@ -82,19 +84,86 @@ describe("GET /api/metrics", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       datenbank: "erreichbar",
-      aktivePersonen: null,
+      aktivePersonen: 0,
       kreise: null,
       letzterEintragAm: null,
       letzteAnmeldungAm: null,
-      appVersion: "0.1.0",
+      appVersion: pkg.version,
       organisationsnameStimmt: null,
     });
 
     const now = new Date("2026-01-02T03:04:05.000Z");
-    db.insert(owner).values({ id: "o1", name: "A", email: "a@example.com", createdAt: now }).run();
+    db.insert(owner)
+      .values({ id: "o1", name: "Anna Muster", email: "a@example.com", createdAt: now })
+      .run();
     db.insert(session).values({ id: "s1", ownerId: "o1", createdAt: now, expiresAt: now }).run();
     const body = (await (await get(app, `Bearer ${TOKEN}`)).json()) as Record<string, unknown>;
     expect(body.letzteAnmeldungAm).toBe("2026-01-02T03:04:05.000Z");
+    expect(body.aktivePersonen).toBe(0); // Anmeldung liegt über 30 Tage zurück
+    db.update(session).set({ createdAt: new Date() }).run();
+    expect(
+      ((await (await get(app, `Bearer ${TOKEN}`)).json()) as { aktivePersonen: number })
+        .aktivePersonen,
+    ).toBe(1);
+  });
+
+  it("letzterEintragAm: jüngstes publishedAt fertiger Medien als ISO; keine Titel oder Namen im JSON", async () => {
+    const { app, db } = setup();
+    const at = (iso: string) => new Date(iso);
+    db.insert(owner)
+      .values({
+        id: "o1",
+        name: "Anna Muster",
+        email: "a@example.com",
+        createdAt: at("2026-01-01"),
+      })
+      .run();
+    const m = (id: string, status: "ready" | "processing", publishedAt: Date | null) =>
+      db
+        .insert(media)
+        .values({
+          id,
+          ownerId: "o1",
+          publicId: id.padEnd(16, "a"),
+          type: "image",
+          title: "Geheimer Titel",
+          status,
+          publishedAt,
+          createdAt: at("2026-01-01"),
+          updatedAt: at("2026-01-01"),
+        })
+        .run();
+    m("m1", "ready", at("2026-02-03T04:05:06.000Z"));
+    m("m2", "ready", at("2026-02-01T00:00:00.000Z"));
+    m("m3", "processing", at("2026-03-01T00:00:00.000Z")); // unfertig zählt nicht
+    const text = await (await get(app, `Bearer ${TOKEN}`)).text();
+    expect((JSON.parse(text) as Record<string, unknown>).letzterEintragAm).toBe(
+      "2026-02-03T04:05:06.000Z",
+    );
+    expect(text).not.toMatch(/Geheimer Titel|Anna|Muster|example\.com/);
+  });
+
+  it("Schlüsselmenge ist der Vertrag mit saas-instant (unverändert)", async () => {
+    const { app } = setup();
+    const body = (await (await get(app, `Bearer ${TOKEN}`)).json()) as object;
+    expect(Object.keys(body).sort()).toEqual(
+      [
+        "aktivePersonen",
+        "appVersion",
+        "datenbank",
+        "kreise",
+        "letzteAnmeldungAm",
+        "letzterEintragAm",
+        "organisationsnameStimmt",
+      ].sort(),
+    );
+  });
+
+  it("appVersion ist die Version aus package.json und aus .release-please-manifest.json", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../../../.release-please-manifest.json", import.meta.url), "utf8"),
+    ) as Record<string, string>;
+    expect(manifest["."]).toBe(pkg.version);
   });
 
   it("Schema ohne Rücksicht auf Groß-/Kleinschreibung (RFC 7235)", async () => {

@@ -29,6 +29,8 @@ const schema = z
     S3_ACCESS_KEY: z.string().min(1).optional(),
     S3_SECRET_KEY: z.string().min(1).optional(),
     MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(102_400).default(4096),
+    MAX_IMPORT_MB: z.coerce.number().int().min(1).max(1_048_576).default(20_480),
+    BACKUP_KEEP: z.coerce.number().int().min(0).max(365).default(7),
   })
   // SMTP ganz oder gar nicht: ein halbes Setup würde den Mail-Reset still abschalten.
   .superRefine((v, ctx) => {
