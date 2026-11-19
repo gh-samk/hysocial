@@ -56,7 +56,7 @@ Der Worker schreibt alle 10 Sekunden `/data/worker.heartbeat`; der Check schläg
 
 ## Passwort oder Zugang vergessen
 
-- **Wiederherstellungscode:** `/login/recovery` mit E-Mail und einem der zehn Codes. Jeder Code gilt einmal. Danach unter "Einstellungen" neues Passwort oder Passkey einrichten und die Codes neu erzeugen. Das geht ohne das alte Passwort, solange die Anmeldung per Code höchstens 10 Minuten zurückliegt; danach verlangen diese Aktionen wieder das Passwort. Export, Import und das Entfernen von Zugängen verlangen weiter das Passwort.
+- **Wiederherstellungscode:** `/login/recovery` mit E-Mail und einem der zehn Codes. Jeder Code gilt einmal. Danach unter "Einstellungen" neues Passwort oder Passkey einrichten und die Codes neu erzeugen. Das geht ohne das alte Passwort, solange die Anmeldung per Code höchstens 10 Minuten zurückliegt; danach verlangen diese Aktionen wieder das Passwort. Nach dem Setzen eines neuen Passworts beginnt eine neue Sitzung; weitere sensible Aktionen (zum Beispiel einen Passkey hinzufügen) verlangen dann das neue Passwort. Export, Import und das Entfernen von Zugängen verlangen weiter das Passwort.
 - **Reset per Mail:** nur wenn `SMTP_*` gesetzt ist. Der Link gilt 30 Minuten und einmal. Ohne SMTP gibt es keine Reset-Funktion.
 - **Alles verloren:** Es gibt kein Werkzeug, das Zugangsdaten über die Oberfläche oder per Befehl zurücksetzt. Halte Wiederherstellungscodes und Backups bereit. Ein Eingriff in die Datenbank ist nicht vorgesehen und nicht dokumentiert.
 - Ein Passwortwechsel (Einstellungen oder Reset) beendet alle Sitzungen.

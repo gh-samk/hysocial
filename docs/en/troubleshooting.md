@@ -56,7 +56,7 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 
 ## Forgotten password or access
 
-- **Recovery code:** `/login/recovery` with email and one of the ten codes. Each code works once. Afterwards set a new password or passkey under "Settings" and generate new codes. This works without the old password as long as the code sign-in is at most 10 minutes old; after that these actions ask for the password again. Export, import and removing credentials still require the password.
+- **Recovery code:** `/login/recovery` with email and one of the ten codes. Each code works once. Afterwards set a new password or passkey under "Settings" and generate new codes. This works without the old password as long as the code sign-in is at most 10 minutes old; after that these actions ask for the password again. Setting a new password starts a new session; further sensitive actions (for example adding a passkey) then ask for the new password. Export, import and removing credentials still require the password.
 - **Reset by mail:** only if `SMTP_*` is set. The link is valid 30 minutes and once. Without SMTP there is no reset feature.
 - **Everything lost:** there is no tool that resets credentials via the interface or a command. Keep recovery codes and backups at hand. Editing the database is not intended and not documented.
 - A password change (Settings or reset) ends all sessions.

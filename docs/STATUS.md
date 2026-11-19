@@ -1,18 +1,23 @@
 # Projektstand HySocial
 
-Stand: 2026-11-19 · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
+Stand: 2026-11-19 (Endprüfung durch) · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
 
 ## Wo wir sind
 
-**M0 bis M3 sind gebaut.** Die Rauchtests M1 bis M3 sind durchlaufen, die Befunde daraus sind behoben.
-Es steht die **Endprüfung** an, danach die Freigabe und der Tag `v1.0.0`:
+**M0 bis M3 sind gebaut, die Endprüfung ist gelaufen.** Rauchtests M1 bis M3 (HTTP), Browser-Runde
+(`pnpm a11y`: 504 axe-Läufe ohne Verstoß, Tastaturlauf ohne Verstoß, `pnpm e2e`: 31 Szenarien grün,
+Bericht `docs/plans/e2e-ergebnis.md`) und die Fable-Sicherheitsrunde (`docs/plans/sicherheitsrunde-ergebnis.md`,
+kein KRITISCH, drei Warnungen behoben und live nachgeprüft) sind durch. 843 Tests, Typecheck, Lint und
+Build grün.
 
-1. E2E-Runde mit Browser (`pnpm e2e`, `pnpm a11y`; Gerüst liegt in `e2e/`).
-2. Passkey-Durchlauf mit echtem Gerät.
-3. Docker und Caddy auf einer echten Maschine (`docker compose up`, `caddy validate`, Installer aus den Release-Dateien, Wiederherstellung mit Docker).
-4. Podcast-Validatoren gegen den Feed.
-5. Sicherheits- und Fehlerrunde mit Fable, Befunde per FIX, Nachprüfung.
-6. Freigabe durch Samuel, Repo öffentlich, Release-PR, Tag `v1.0.0`.
+Was noch fehlt, bis `v1.0.0` getaggt werden kann (nur auf echter Hardware/mit Samuel möglich):
+
+1. Passkey-Durchlauf mit echtem Gerät (Server verlangt jetzt `userVerification: required`).
+2. Docker und Caddy auf einer echten Maschine (`docker compose up`, `caddy validate`, Installer aus den
+   Release-Dateien, Wiederherstellung mit Docker, Image amd64/arm64 mit ffmpeg und sharp, better-sqlite3-Prebuild).
+3. Podcast-Feed mit externen Validatoren und einer echten Podcast-App.
+4. S3-Betrieb und SMTP-Reset, falls genutzt.
+5. Freigabe durch Samuel, Repo öffentlich, Release-PR (`Release-As: 1.0.0`, siehe `docs/release.md`), Tag `v1.0.0`.
 
 Inhalt je Meilenstein: M0 Fundament (Setup, Anmeldung mit Passwort/Passkey/Wiederherstellungscode,
 Sitzungen, Re-Auth), M1 Kern (Storage, Upload, Worker, Verwaltung, öffentliche Seiten, Docker/Compose),
@@ -22,7 +27,8 @@ Release-Vorbereitung).
 
 ## Offene Lücken
 
-- Nie im Browser oder mit Gerät geprüft: echter Passkey-Durchlauf, Teilen-Dialog, Kopf-Navigation bei 1024 px, Sammlungs-Raster, Überschrift bei 768 px.
+- Nur mit Gerät prüfbar: echter Passkey-Durchlauf. Im Browser (headless Chrome, virtueller Authenticator) geprüft: alle Ansichten.
+- Keine Untertitel-Funktion für Videos (WCAG 1.2.2), Hinweis in README. Weiches Konto-Limit (50 Fehlversuche von mehreren IPs) kann den Passwort-Login 15 Minuten sperren; Passkey und Wiederherstellungscode bleiben nutzbar.
 - Docker, Caddy und das Image (amd64/arm64 mit ffmpeg und sharp) wurden nie auf einer echten Zielmaschine gestartet; die Wiederherstellung ist nur lokal ohne Docker durchgespielt.
 - Podcast-Feed noch nicht mit externen Validatoren geprüft.
 - Rate-Limit-Zähler liegen in der Datenbank (nur gehashte Schlüssel, Bereinigung durch Worker und API-Start); nur der Parallelitätsdeckel für Anmeldeprüfungen, Export-Tickets, Passkey-Challenges und die Zählgrenze je Minute liegen im Prozessspeicher (ein API-Prozess).
