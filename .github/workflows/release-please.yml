@@ -20,8 +20,23 @@ jobs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
 
+  # Anhänge am GitHub-Release (nur wenn release-please einen Release erzeugt hat).
+  release-assets:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: sha256sum install.sh > install.sh.sha256
+      - run: gh release upload "$TAG" install.sh install.sh.sha256 --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+
   # Image-Veröffentlichung ist AUSDRÜCKLICH AUS (Repo bleibt privat). Zum Aktivieren: Samuel gibt das Repo frei,
-  # dann diesen Block einkommentieren und den Schritt `id: rp` oben setzen.
+  # dann diesen Block einkommentieren (siehe docs/release.md).
   # release-image:
   #   needs: release-please
   #   if: needs.release-please.outputs.release_created == 'true'
@@ -53,4 +68,3 @@ jobs:
   #         push: true
   #         tags: ${{ steps.meta.outputs.tags }}
   #         labels: ${{ steps.meta.outputs.labels }}
-  #     # Release-Assets: install.sh, install.sh.sha256, compose.yaml, docker/Caddyfile, docker/compose.image.yaml
