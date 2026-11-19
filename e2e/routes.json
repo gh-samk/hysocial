@@ -18,6 +18,7 @@
     }
   ],
   "schemes": ["light", "dark"],
+  "themes": ["standard", "warm", "kontrast"],
   "routes": [
     {
       "name": "start",
@@ -50,6 +51,21 @@
       "auth": false
     },
     {
+      "name": "beitrag-reel",
+      "path": "/p/{postReel}",
+      "auth": false
+    },
+    {
+      "name": "beitrag-video",
+      "path": "/p/{postVideo}",
+      "auth": false
+    },
+    {
+      "name": "beitrag-podcast",
+      "path": "/p/{postPodcast}",
+      "auth": false
+    },
+    {
       "name": "sammlungen",
       "path": "/c",
       "auth": false
@@ -57,6 +73,11 @@
     {
       "name": "sammlung",
       "path": "/c/{collection}",
+      "auth": false
+    },
+    {
+      "name": "tag",
+      "path": "/tag/seed",
       "auth": false
     },
     {

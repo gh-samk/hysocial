@@ -23,7 +23,8 @@ const BOT_UA =
 /** Wertet den User-Agent nur aus; er wird nirgends gespeichert oder geloggt. Leer = Bot, unbekannt = Mensch. */
 export const isBot = (ua: string | null | undefined) => !ua?.trim() || BOT_UA.test(ua);
 
-const PLAY_VARIANTS = ["web", "display"];
+// Nur Video, Reel und Podcast werden abgespielt (Variante web); Bilder zählen nur Aufrufe.
+const PLAY_VARIANTS = ["web"];
 
 export type CountInput = {
   media: Pick<Media, "id" | "ownerId" | "visibility" | "status">;
@@ -38,7 +39,7 @@ export type CountInput = {
 
 /**
  * Zählt dieser Zugriff? Nur fertige public/unlisted-Medien (password nur freigegeben), nie für den Besitzer, nie im
- * Embed, nie bei ausgeschalteter Statistik. Datei: nur GET der Varianten web/display und nur vom Anfang (kein Range
+ * Embed, nie bei ausgeschalteter Statistik. Datei: nur GET der Variante web und nur vom Anfang (kein Range
  * oder `bytes=0-…`), sonst zählte jede Vorspul-Anfrage eines Players mit.
  */
 export function shouldCount(i: CountInput): boolean {

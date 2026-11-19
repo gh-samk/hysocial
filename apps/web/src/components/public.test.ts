@@ -113,6 +113,22 @@ describe("gerenderte Komponenten", () => {
     expect(bad(html)).toBe(false);
   });
 
+  it("MediaGrid Typ-Bereich: Dauer ohne aria-label am Span, sichtbar plus versteckter Text", () => {
+    const html = renderToStaticMarkup(
+      createElement(MediaGrid, {
+        locale: "de",
+        type: "video",
+        items: [grid("video")],
+        nextCursor: null,
+        section: "Videos",
+      }),
+    );
+    expect(html).not.toMatch(/<span[^>]*aria-label/);
+    expect(html).toContain(
+      '<span aria-hidden="true">1:05</span><span class="visually-hidden">Dauer 1:05</span>',
+    );
+  });
+
   it("MediaGrid für Suche: Link behält q, keine Nummern", () => {
     const html = renderToStaticMarkup(
       createElement(MediaGrid, {

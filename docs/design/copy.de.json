@@ -756,7 +756,7 @@
   "import": {
     "title": "Importieren",
     "intro": "Spiele ein HySocial-Archiv ein, zum Beispiel bei einem Umzug. Der Import fügt hinzu und überschreibt nichts.",
-    "noteAdditive": "Vorhandene Beiträge bleiben unverändert. Steht ein Beitrag schon hier, entsteht ein zweiter.",
+    "noteAdditive": "Beiträge und Sammlungen werden hinzugefügt, vorhandene bleiben unverändert. Wird dasselbe Archiv zweimal importiert, entstehen Duplikate.",
     "noteProcessing": "Danach erzeugt der Hintergrunddienst die Bildgrößen und Videoformate neu. Das kann dauern. Den Stand siehst du unter „Medien“.",
     "noteNever": "Anmeldedaten und Statistik werden nie importiert.",
     "choose": "Archiv wählen",
