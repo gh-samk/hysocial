@@ -1,7 +1,7 @@
 ---
 import "../../styles/tokens.css";
 import { createT } from "@hysocial/i18n";
-import { relUrl } from "../../lib/media.ts";
+import { embedUrl } from "../../lib/media.ts";
 import { playerSources } from "../../lib/public.ts";
 import { publicDetail, siteOrigin } from "../../lib/server.ts";
 import { embedSite } from "../../lib/site.ts";
@@ -23,7 +23,8 @@ const title = m?.title?.trim() || t("media.untitled");
 const home = `${siteOrigin() ?? ""}/`;
 const postUrl = m ? `${siteOrigin() ?? ""}/p/${m.publicId}` : home;
 const display = m?.files.find((f) => f.variant === "display");
-const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
+// Alle Datei-URLs tragen e=1: die Datei-Route zählt Embeds nicht, und diese Seite ruft keinen Zähler auf.
+const media = m && m.type !== "image" ? playerSources(m.type, m.files, embedUrl) : null;
 ---
 
 <html lang={locale}>
@@ -44,7 +45,7 @@ const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
               {m.type === "image" &&
                 (display ? (
                   <img
-                    src={relUrl(display.url)}
+                    src={embedUrl(display.url)}
                     alt={title}
                     width={m.width ?? display.width ?? undefined}
                     height={m.height ?? display.height ?? undefined}

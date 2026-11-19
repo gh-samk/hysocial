@@ -29,6 +29,13 @@
       "when": 1795042853970,
       "tag": "0003_m2_search_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795046643519,
+      "tag": "0004_m3_betrieb",
+      "breakpoints": true
     }
   ]
 }

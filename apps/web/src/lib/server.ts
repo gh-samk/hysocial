@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
 import type { MediaType } from "./media.ts";
@@ -120,6 +121,29 @@ export function unlockCookieOf(cookieHeader: string | null, publicId: string): s
     .map((c) => c.trim())
     .filter((c) => names.has(c.split("=")[0]!));
   return own.length ? own.join("; ") : undefined;
+}
+
+/**
+ * Meldet einen Seitenaufruf an die API (nur Zählung, ohne Warten und ohne Folgen bei Fehlern). Der User-Agent geht
+ * nur zur Bot-Prüfung mit und wird nicht gespeichert; das Cookie dient der API zur Besitzer- und Freigabe-Prüfung.
+ * Ohne User-Agent wird nicht gezählt. Die API entscheidet über Sichtbarkeit, Besitzer, Bot und den Statistik-Schalter.
+ */
+export function countView(request: Request, publicId: string): void {
+  const origin = siteOrigin();
+  const secret = process.env.SESSION_SECRET;
+  const ua = request.headers.get("user-agent");
+  if (request.method !== "GET" || !origin || !secret || !ua) return;
+  const cookie = request.headers.get("cookie");
+  fetch(new URL(`/api/internal/hit/${encodeURIComponent(publicId)}`, API_URL), {
+    method: "POST",
+    headers: {
+      origin, // die API verlangt bei POST den eigenen Ursprung (CSRF)
+      "x-internal": createHmac("sha256", secret).update("stats").digest("hex"),
+      "user-agent": ua,
+      ...(cookie ? { cookie } : {}),
+    },
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => {});
 }
 
 export const publicList = (type: MediaType, cursor?: string | null) =>

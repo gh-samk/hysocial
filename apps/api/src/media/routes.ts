@@ -29,7 +29,7 @@ import { clearFailures, recordFailure } from "../rate-limit.ts";
 import type { SessionEnv } from "../session.ts";
 import { assertTransition, canView, PUBLIC_ID } from "./domain.ts";
 import { mediaViews, UUID, type Vars } from "./shared.ts";
-import { signUnlock, UNLOCK_TTL_SEC, verifyUnlock } from "./signing.ts";
+import { signUnlock, UNLOCK_TTL_SEC, unlockCookieName, verifyUnlock } from "./signing.ts";
 import { uploadDir } from "../uploads.ts";
 
 export type MediaRoutesEnv = SessionEnv & Pick<Env, "APP_URL" | "DATA_DIR">;
@@ -63,7 +63,7 @@ const patchBody = z.strictObject({
 
 export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   const r = new Hono<Vars>();
-  const unlockCookie = (pid: string) => `${env.COOKIE_SECURE ? "__Host-" : ""}unlock-${pid}`;
+  const unlockCookie = (pid: string) => unlockCookieName(env, pid);
   const notFound = (c: Context) =>
     c.json({ error: "not_found" }, 404, { "cache-control": "no-store" });
 

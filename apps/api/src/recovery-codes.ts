@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { recoveryCode, type Db } from "@hysocial/db";
 import { hashSecret, verifySecret } from "./password.ts";
@@ -17,6 +17,19 @@ export async function generateCodes(count = CODE_COUNT) {
   });
   const hashes = await Promise.all(plain.map((c) => hashSecret(normalizeCode(c))));
   return { plain, hashes };
+}
+
+/** Ersetzt alle Codes des Besitzers in einer Transaktion (alte sofort ungültig); liefert die neuen Klartext-Codes. */
+export async function regenerateCodes(db: Db, ownerId: string) {
+  const { plain, hashes } = await generateCodes(); // argon2 vor der Transaktion, sie bleibt kurz und synchron
+  const now = new Date();
+  db.transaction((tx) => {
+    tx.delete(recoveryCode).where(eq(recoveryCode.ownerId, ownerId)).run();
+    tx.insert(recoveryCode)
+      .values(hashes.map((codeHash) => ({ id: randomUUID(), ownerId, codeHash, createdAt: now })))
+      .run();
+  });
+  return plain;
 }
 
 /** Verbraucht einen passenden Code genau einmal (bedingtes UPDATE, race-sicher); liefert die Restanzahl oder null. */

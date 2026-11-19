@@ -169,6 +169,7 @@ export const job = sqliteTable(
 );
 
 export const embedPolicies = ["any", "list", "off"] as const;
+export const themes = ["standard", "warm", "kontrast"] as const;
 
 // Genau eine Zeile (id = 1), erst nach dem ersten Speichern vorhanden; ohne Zeile gelten Standardwerte.
 // embedOrigins = JSON-Liste, nur validierte Ursprünge (landet in einem Header).
@@ -188,6 +189,8 @@ export const instanceProfile = sqliteTable("instance_profile", {
   coverMediaId: text("cover_media_id").references(() => media.id, { onDelete: "set null" }),
   embedPolicy: text("embed_policy", { enum: embedPolicies }).notNull().default("any"),
   embedOrigins: text("embed_origins").notNull().default("[]"),
+  theme: text("theme", { enum: themes }).notNull().default("standard"),
+  statsEnabled: integer("stats_enabled", { mode: "boolean" }).notNull().default(true),
   updatedAt: ts("updated_at").notNull(),
 });
 
@@ -238,4 +241,19 @@ export const mediaTag = sqliteTable(
     tag: text("tag").notNull(),
   },
   (t) => [primaryKey({ columns: [t.mediaId, t.tag] }), index("media_tag_tag_idx").on(t.tag)],
+);
+
+// Anonyme Zähler je Medium und UTC-Tag (day = YYYY-MM-DD). Bewusst nur diese Spalten: keine IP, kein User-Agent,
+// kein Hash, keine Besucherkennung. Gehört über media dem Besitzer, daher ohne owner_id.
+export const statDaily = sqliteTable(
+  "stat_daily",
+  {
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    views: integer("views").notNull().default(0),
+    plays: integer("plays").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.mediaId, t.day] }), index("stat_daily_day_idx").on(t.day)],
 );

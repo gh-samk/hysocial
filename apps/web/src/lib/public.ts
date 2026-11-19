@@ -101,13 +101,14 @@ export function reelStep(
 export function playerSources(
   type: MediaType,
   files: Pick<MediaFile, "variant" | "url">[],
+  rel: (url: string) => string = relUrl,
 ): { src: string; poster: string | null } | null {
   if (type === "image") return null;
   const url = (v: string) => files.find((f) => f.variant === v)?.url;
   const src = url("web");
   if (!src) return null;
   const art = url(type === "podcast" ? "cover" : "poster");
-  return { src: relUrl(src), poster: art ? relUrl(art) : null };
+  return { src: rel(src), poster: art ? rel(art) : null };
 }
 
 export const listUrl = (type: MediaType, cursor?: string | null) =>

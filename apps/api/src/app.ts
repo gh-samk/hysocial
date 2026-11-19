@@ -1,20 +1,22 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { sql, max } from "drizzle-orm";
+import { eq, sql, max } from "drizzle-orm";
 import type { Env } from "@hysocial/config";
-import { session, type Db } from "@hysocial/db";
+import { media, session, type Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
 import pkg from "../package.json" with { type: "json" };
 import { authRoutes, type AuthEnv } from "./auth.ts";
 import { collectionRoutes } from "./collections.ts";
 import { fileRoutes } from "./media/files.ts";
 import { mediaRoutes } from "./media/routes.ts";
+import { activePersons } from "./ops/domain.ts";
 import { feedRoutes } from "./share/feed.ts";
 import { oembedRoutes } from "./share/oembed.ts";
 import { profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { safeEqual } from "./safe-equal.ts";
+import { createStats, statsRoutes } from "./stats.ts";
 import { uploadRoutes, UPLOAD_PATH, type UploadsEnv } from "./uploads.ts";
 import { setupRoutes, type SetupEnv } from "./setup.ts";
 import { needsSetup } from "./setup-token.ts";
@@ -29,6 +31,7 @@ export function createApp(
   const app = new Hono();
   const origin = new URL(env.APP_URL).origin;
   const challenges = createChallengeStore();
+  const stats = createStats(db);
 
   app.onError((err, c) => {
     console.error("Unbehandelter Fehler:", err.name); // nie err.message/Body: könnte Geheimnisse enthalten
@@ -72,6 +75,8 @@ export function createApp(
     }
     let datenbank = "erreichbar";
     let letzteAnmeldungAm: string | null = null;
+    let letzterEintragAm: string | null = null;
+    let aktivePersonen: number | null = null;
     try {
       db.run(sql`select 1`);
       const last = db
@@ -79,14 +84,21 @@ export function createApp(
         .from(session)
         .get()?.at;
       letzteAnmeldungAm = last ? new Date(last).toISOString() : null;
+      aktivePersonen = activePersons(last ? new Date(last) : null, new Date());
+      const entry = db
+        .select({ at: max(media.publishedAt) })
+        .from(media)
+        .where(eq(media.status, "ready"))
+        .get()?.at;
+      letzterEintragAm = entry ? new Date(entry).toISOString() : null;
     } catch {
       datenbank = "gestoert";
     }
     return c.json({
       datenbank,
-      aktivePersonen: null,
+      aktivePersonen,
       kreise: null,
-      letzterEintragAm: null,
+      letzterEintragAm,
       letzteAnmeldungAm,
       appVersion: pkg.version,
       organisationsnameStimmt: null,
@@ -100,8 +112,9 @@ export function createApp(
   app.route("/api", profileRoutes(env, db));
   app.route("/api", oembedRoutes(env, db));
   app.route("/api", feedRoutes(db));
+  app.route("/api", statsRoutes(env, db, stats));
   if (opts.storage) {
-    app.route("/api/files", fileRoutes(env, db, opts.storage));
+    app.route("/api/files", fileRoutes(env, db, opts.storage, stats));
     app.route("/api", mediaRoutes(env, db, opts.storage));
   }
 

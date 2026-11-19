@@ -103,6 +103,13 @@ export function relUrl(url: string): string {
   return u.pathname + u.search;
 }
 
+/** Datei-URL für die Embed-Seite: `e=1` sagt der Datei-Route, dass hier nicht gezählt wird. */
+export function embedUrl(url: string): string {
+  const u = new URL(url, "http://x");
+  u.searchParams.set("e", "1");
+  return u.pathname + u.search;
+}
+
 /**
  * Erste Seite frisch laden, ohne weiter geladene Seiten zu verlieren: Einträge der frischen Seite ersetzen
  * gleiche IDs; ältere, schon geladene Einträge bleiben, gelöschte der ersten Seite verschwinden.

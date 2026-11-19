@@ -74,6 +74,20 @@ describe("loadEnv", () => {
       expect(() => loadEnv({ ...valid, MAX_UPLOAD_MB: bad })).toThrow(/MAX_UPLOAD_MB/);
   });
 
+  it("prüft MAX_IMPORT_MB und BACKUP_KEEP (Standards und Grenzen)", () => {
+    const env = loadEnv(valid);
+    expect([env.MAX_IMPORT_MB, env.BACKUP_KEEP]).toEqual([20_480, 7]);
+    expect(loadEnv({ ...valid, MAX_IMPORT_MB: "1048576", BACKUP_KEEP: "0" })).toMatchObject({
+      MAX_IMPORT_MB: 1_048_576,
+      BACKUP_KEEP: 0,
+    });
+    expect(loadEnv({ ...valid, BACKUP_KEEP: "365" }).BACKUP_KEEP).toBe(365);
+    for (const bad of ["0", "-1", "1.5", "abc", "1048577"])
+      expect(() => loadEnv({ ...valid, MAX_IMPORT_MB: bad })).toThrow(/MAX_IMPORT_MB/);
+    for (const bad of ["-1", "1.5", "abc", "366"])
+      expect(() => loadEnv({ ...valid, BACKUP_KEEP: bad })).toThrow(/BACKUP_KEEP/);
+  });
+
   it("verlangt bei STORAGE_DRIVER=s3 alle S3-Felder", () => {
     expect(() => loadEnv({ ...valid, STORAGE_DRIVER: "s3" })).toThrow(
       /S3_ENDPOINT[\s\S]*S3_BUCKET[\s\S]*S3_ACCESS_KEY[\s\S]*S3_SECRET_KEY/,
