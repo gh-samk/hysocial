@@ -18,7 +18,13 @@ export const csrfFor = (env: SessionEnv, sessionId: string) =>
   createHmac("sha256", env.SESSION_SECRET).update(`csrf:${sessionId}`).digest("base64url");
 
 /** Rotation: eine mitgeschickte alte Session wird gelöscht, immer entsteht ein neues Token. */
-export function startSession(c: Context, db: Db, env: SessionEnv, ownerId: string): string {
+export function startSession(
+  c: Context,
+  db: Db,
+  env: SessionEnv,
+  ownerId: string,
+  method: (typeof session.$inferInsert)["method"] = "password",
+): string {
   const old = getCookie(c, cookieName(env));
   if (old)
     db.delete(session)
@@ -35,6 +41,7 @@ export function startSession(c: Context, db: Db, env: SessionEnv, ownerId: strin
       ownerId,
       createdAt: new Date(now),
       expiresAt: new Date(now + SESSION_MS),
+      method,
     })
     .run();
   setCookie(c, cookieName(env), token, {

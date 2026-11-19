@@ -83,7 +83,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
         sizeBytes: f.sizeBytes,
         width: f.width,
         height: f.height,
-        url: fileUrl(m.publicId, f.variant, true),
+        url: fileUrl(m.publicId, f.variant, true, m.passwordHash),
       }));
 
   // passwordHash bleibt draußen; hasPassword reicht der Oberfläche.
@@ -227,12 +227,23 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     const m = ownMedia(c);
     if (!m) return notFound(c);
     // Erst Dateien, dann Zeilen: schlägt das Löschen fehl, bleiben die Zeilen und der Aufruf lässt sich wiederholen.
-    for (const f of db.select().from(mediaFile).where(eq(mediaFile.mediaId, m.id)).all())
+    const removed = new Set<string>();
+    for (const f of db.select().from(mediaFile).where(eq(mediaFile.mediaId, m.id)).all()) {
       await storage.delete(f.storageKey);
+      removed.add(f.storageKey);
+    }
     const tmp = join(uploadDir(env), m.id); // m.id ist eine geprüfte UUID, kein Nutzerpfad
     await rm(tmp, { force: true });
     await rm(`${tmp}.json`, { force: true });
-    db.transaction((tx) => {
+    const late = db.transaction((tx) => {
+      // Der Worker kann zwischen Lesen und Löschen eine Variante ergänzt haben: nochmals lesen, sonst blieben Waisen im Storage.
+      const added = tx
+        .select({ key: mediaFile.storageKey })
+        .from(mediaFile)
+        .where(eq(mediaFile.mediaId, m.id))
+        .all()
+        .map((f) => f.key)
+        .filter((k) => !removed.has(k));
       const cols = tx
         .select({ id: collectionItem.collectionId })
         .from(collectionItem)
@@ -241,7 +252,9 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
       tx.delete(media).where(eq(media.id, m.id)).run(); // media_file, job, media_tag, collection_item per Cascade
       for (const { id } of cols) compactPositions(tx, id);
       reindexMedia(tx, m.id);
+      return added;
     });
+    for (const key of late) await storage.delete(key);
     return c.body(null, 204);
   });
 

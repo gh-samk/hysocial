@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   ArchiveError,
   manifestEntry,
@@ -36,6 +36,19 @@ const hashStream = async (stream: AsyncIterable<Uint8Array>) => {
   for await (const c of stream) h.update(c);
   return h.digest("hex");
 };
+
+/** publicId des ersten fertigen Mediums, dessen Original fehlt (Zeile oder Datei), sonst null: erkennt Lücken vor dem Stream. */
+export async function missingOriginal(db: Db, storage: Storage): Promise<string | null> {
+  for (const m of db.select().from(media).where(eq(media.status, "ready")).all()) {
+    const f = db
+      .select()
+      .from(mediaFile)
+      .where(and(eq(mediaFile.mediaId, m.id), eq(mediaFile.variant, "original")))
+      .get();
+    if (!f || !(await storage.stat(f.storageKey))) return m.publicId;
+  }
+  return null;
+}
 
 /**
  * Die Originale werden zweimal gelesen: erst hashen (das Manifest steht vorn im Archiv und braucht die SHA-256),

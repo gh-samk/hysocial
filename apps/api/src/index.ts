@@ -1,7 +1,13 @@
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { loadEnv } from "@hysocial/config";
-import { ensureSearchIndex, openDb, purgeRateLimit, purgeStats } from "@hysocial/db";
+import {
+  ensureSearchIndex,
+  openDb,
+  purgePasswordResets,
+  purgeRateLimit,
+  purgeStats,
+} from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
 import { createApp } from "./app.ts";
 import { smtpSender } from "./mail.ts";
@@ -18,6 +24,7 @@ const db = openDb(join(env.DATA_DIR, "hysocial.db"));
 if (ensureSearchIndex(db)) console.log("Suchindex neu aufgebaut");
 purgeStats(db);
 purgeRateLimit(db);
+purgePasswordResets(db);
 serve(
   {
     fetch: createApp(env, db, { sendMail: smtpSender(env), storage: createStorage(env) }).fetch,

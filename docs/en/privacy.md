@@ -8,7 +8,7 @@ This document describes what the software stores so you can check your obligatio
 - **No** IP address, **no** user agent, **no** visitor ID, **no** hash and no cookie is stored. There are no per-visitor counters: the numbers are "views", not "visitors".
 - The user agent is evaluated only at the moment of the request, to roughly filter out known bots, link previews and command-line clients. It is not stored or logged.
 - Not counted: the owner (signed in), embeds (`/embed/*`), `HEAD` requests, posts that are not public or "link only" (password posts only after unlock), posts that are not ready, and partial file requests (seeking). The numbers are therefore approximations; bot detection is a rough heuristic.
-- At most 600 count operations per minute are accepted per post, so scripts cannot inflate the numbers arbitrarily.
+- At most 60 count operations per minute are accepted per post, so scripts cannot inflate the numbers arbitrarily.
 - Retention: 730 days (24 months, fixed in the code). The API deletes older data at start and the worker daily. Deleting a post removes its counters.
 - Turn off: Settings, "Statistics". Counting then stops; existing numbers stay visible.
 - Statistics are not part of the export, but they are in database backups.

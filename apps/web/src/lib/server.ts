@@ -160,8 +160,25 @@ export const publicDetail = (request: Request, publicId: string) =>
     unlockCookieOf(request.headers.get("cookie"), publicId),
   );
 
-/** Alle öffentlichen Beiträge für die Sitemap, seitenweise; null bei Fehler. */
+const ALL_TTL_MS = 60_000;
+let allCache: { at: number; items: PublicItem[] } | null = null;
+/** Für Tests: der Sitemap-Cache gilt je Prozess. */
+export const clearPublicAllCache = () => {
+  allCache = null;
+};
+
+/**
+ * Alle öffentlichen Beiträge für die Sitemap, seitenweise; null bei Fehler. 60 s im Prozess gemerkt, damit jeder
+ * Abruf der Sitemap nicht alle Seiten der API durchläuft. shortcut: je Prozess, ohne Invalidierung beim Veröffentlichen.
+ */
 export async function publicAll(): Promise<PublicItem[] | null> {
+  if (allCache && Date.now() - allCache.at < ALL_TTL_MS) return allCache.items;
+  const items = await fetchAll();
+  if (items) allCache = { at: Date.now(), items };
+  return items;
+}
+
+async function fetchAll(): Promise<PublicItem[] | null> {
   const items: PublicItem[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < MAX_LIST_PAGES; i++) {

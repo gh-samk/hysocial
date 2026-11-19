@@ -157,13 +157,13 @@ describe("POST /api/internal/hit/:publicId", () => {
     expect(f.total("views", id)).toBe(1);
   });
 
-  it("Deckel: höchstens 600 Zähler je Medium und Minute", async () => {
+  it("Deckel: höchstens 60 Zähler je Medium und Minute", async () => {
     const f = await fixture();
     const { id, pid } = await f.add();
     const other = await f.add();
-    for (let i = 0; i < 605; i++) await f.hit(pid);
+    for (let i = 0; i < 65; i++) await f.hit(pid);
     await f.hit(other.pid);
-    expect(f.total("views", id)).toBe(600);
+    expect(f.total("views", id)).toBe(60);
     expect(f.total("views", other.id)).toBe(1);
   });
 

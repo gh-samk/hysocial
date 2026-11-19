@@ -6,9 +6,10 @@ type Key = { SESSION_SECRET: string };
 export const FILE_URL_TTL_SEC = 2 * 3600;
 
 // Präfix "file:" trennt den Zweck von CSRF-Token und späteren Passwort-Cookies, die denselben Schlüssel nutzen.
-const mac = (env: Key, publicId: string, variant: string, exp: number) =>
+// Der Passwort-Hash eines password-Mediums fließt ein: nach einem Passwortwechsel sind alte Links ungültig.
+const mac = (env: Key, publicId: string, variant: string, exp: number, passwordHash: string) =>
   createHmac("sha256", env.SESSION_SECRET)
-    .update(`file:${publicId}:${variant}:${exp}`)
+    .update(`file:${publicId}:${variant}:${exp}:${passwordHash}`)
     .digest("base64url");
 
 /** Query-Parameter für eine Datei-URL, gebunden an Medium und Variante, gültig bis exp (Unix-Sekunden). */
@@ -18,9 +19,10 @@ export function signFile(
   variant: string,
   nowMs: number,
   ttlSec = FILE_URL_TTL_SEC,
+  passwordHash = "",
 ) {
   const exp = Math.floor(nowMs / 1000) + ttlSec;
-  return { exp: String(exp), sig: mac(env, publicId, variant, exp) };
+  return { exp: String(exp), sig: mac(env, publicId, variant, exp, passwordHash) };
 }
 
 export function verifyFile(
@@ -29,11 +31,12 @@ export function verifyFile(
   variant: string,
   q: { exp?: string; sig?: string },
   nowMs: number,
+  passwordHash = "",
 ): boolean {
   if (!q.exp || !q.sig || !/^\d{1,12}$/.test(q.exp)) return false;
   const exp = Number(q.exp);
   // Signatur immer prüfen, Ablauf danach: gleiche Laufzeit für abgelaufen/manipuliert.
-  const ok = safeEqual(mac(env, publicId, variant, exp), q.sig);
+  const ok = safeEqual(mac(env, publicId, variant, exp, passwordHash), q.sig);
   return ok && exp * 1000 > nowMs;
 }
 

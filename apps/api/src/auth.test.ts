@@ -140,17 +140,61 @@ describe("Rate-Limit", () => {
     expect((await login(t, { ip: "192.0.2.6" })).status).toBe(200);
   });
 
-  it("pro Konto: 10 Fehlversuche von wechselnden IPs sperren auch das richtige Passwort", async () => {
+  it("Brute-Force je IP und Konto: nach 10 Fehlversuchen von derselben IP 429, auch mit richtigem Passwort", async () => {
     const t = setup();
     await createOwner(t);
-    for (let i = 0; i < 10; i++) {
-      expect((await login(t, { ip: `192.0.2.${10 + i}` }, "falsch-falsch-falsch")).status).toBe(
-        401,
-      );
-    }
-    const res = await login(t, { ip: "192.0.2.99" });
+    for (let i = 0; i < 10; i++)
+      expect((await login(t, { ip: "192.0.2.10" }, "falsch-falsch-falsch")).status).toBe(401);
+    const res = await login(t, { ip: "192.0.2.10" });
     expect(res.status).toBe(429);
     expect(((await res.json()) as { minutes: number }).minutes).toBeGreaterThan(0);
+  });
+
+  it("10 Fehlversuche einer fremden IP sperren den Besitzer von anderer IP nicht (Login, Recovery, Re-Auth, Export-Ticket)", async () => {
+    const t = setup();
+    await createOwner(t);
+    for (let i = 0; i < 10; i++)
+      expect((await login(t, { ip: "192.0.2.10" }, "falsch-falsch-falsch")).status).toBe(401);
+    const owner = { ip: "192.0.2.77" };
+    const res = await login(t, owner);
+    expect(res.status).toBe(200);
+    const { csrf } = (await res.json()) as { csrf: string };
+    const cookie = cookieOf(res);
+    const reauth = await t.call(
+      "POST",
+      "/api/auth/recovery-codes",
+      { currentPassword: OWNER.password },
+      { ...owner, cookie, csrf },
+    );
+    expect(reauth.status).toBe(200);
+    const { recoveryCodes } = (await reauth.json()) as { recoveryCodes: string[] }; // die alten sind jetzt ungültig
+    expect(
+      (
+        await t.call(
+          "POST",
+          "/api/auth/recovery",
+          { email: OWNER.email, code: recoveryCodes[0] },
+          owner,
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it("weiches Konto-Limit: 50 Fehlversuche aus mehreren IPs verzögern nur den Passwort-Login, nicht Recovery", async () => {
+    const t = setup();
+    const { recoveryCodes } = await createOwner(t);
+    for (let i = 0; i < 50; i++)
+      expect(
+        (await login(t, { ip: `192.0.2.${10 + (i % 5)}` }, "falsch-falsch-falsch")).status,
+      ).toBe(401);
+    expect((await login(t, { ip: "192.0.2.77" })).status).toBe(429);
+    const rec = await t.call(
+      "POST",
+      "/api/auth/recovery",
+      { email: OWNER.email, code: recoveryCodes[0] },
+      { ip: "192.0.2.77" },
+    );
+    expect(rec.status).toBe(200);
   });
 
   it("40 parallele Fehlversuche: argon2-Last bleibt begrenzt (Deckel 5 gleichzeitig, höchstens 10 mal 401), auch für Recovery", async () => {
@@ -184,7 +228,7 @@ describe("Rate-Limit", () => {
       .select()
       .from(rateLimit)
       .all()
-      .find((r) => r.key === rateKey(`auth:acct:${OWNER.email}`));
+      .find((r) => r.key === rateKey(`auth:ipacct:203.0.113.1:${OWNER.email}`));
     expect(row?.count).toBeGreaterThanOrEqual(10);
     expect(row?.count).toBeLessThanOrEqual(14);
   });
@@ -301,12 +345,13 @@ describe("Wiederherstellungscodes", () => {
     expect(res.map((r) => r.status).sort()).toEqual([200, 401]);
   });
 
-  it("Fehlversuche werden begrenzt (429 pro Konto)", async () => {
+  it("Fehlversuche werden je IP begrenzt (429), nie je Konto", async () => {
     const t = setup();
     const { recoveryCodes } = await createOwner(t);
-    for (let i = 0; i < 10; i++)
-      expect((await recover(t, "AAAA-AAAA-AAAA", { ip: `192.0.2.${i + 1}` })).status).toBe(401);
-    expect((await recover(t, recoveryCodes[0]!, { ip: "192.0.2.200" })).status).toBe(429);
+    for (let i = 0; i < 20; i++)
+      expect((await recover(t, "AAAA-AAAA-AAAA", { ip: "192.0.2.5" })).status).toBe(401);
+    expect((await recover(t, recoveryCodes[0]!, { ip: "192.0.2.5" })).status).toBe(429);
+    expect((await recover(t, recoveryCodes[0]!, { ip: "192.0.2.200" })).status).toBe(200);
   });
 });
 
@@ -342,7 +387,7 @@ describe("Passwort ändern (angemeldet)", () => {
     expect((await login(t, {}, pw)).status).toBe(401);
   });
 
-  it("falsche aktuelle Passwörter zählen gegen das Konto-Limit (parallel: Deckel und Limit greifen)", async () => {
+  it("falsche aktuelle Passwörter zählen gegen das Sitzungs-Limit (parallel: Deckel und Limit greifen)", async () => {
     const t = setup();
     const { cookie, csrf } = await createOwner(t);
     const res = await Promise.all(
@@ -368,6 +413,48 @@ describe("Passwort ändern (angemeldet)", () => {
     t.db.run(sql`drop trigger no_password`);
     expect((await login(t)).status).toBe(200);
     expect((await login(t, {}, pw)).status).toBe(401);
+  });
+
+  it("nach Recovery-Login: Passwort setzen ohne currentPassword bis 10 Minuten, danach 403; Export bleibt passwortpflichtig", async () => {
+    const t = setup();
+    const { recoveryCodes } = await createOwner(t);
+    const rec = await t.call("POST", "/api/auth/recovery", {
+      email: OWNER.email,
+      code: recoveryCodes[0],
+    });
+    const { csrf } = (await rec.json()) as { csrf: string };
+    const cookie = cookieOf(rec);
+    expect(
+      t.db
+        .select()
+        .from(session)
+        .all()
+        .map((s) => s.method),
+    ).toContain("recovery");
+    const age = (min: number) =>
+      t.db
+        .update(session)
+        .set({ createdAt: new Date(Date.now() - min * 60_000) })
+        .run();
+    age(11);
+    expect((await put(t, { cookie, csrf })).status).toBe(403);
+    age(9);
+    // Export/Import/Zugänge entfernen bleiben passwortpflichtig
+    const cred = t.db.select().from(credential).all()[0]!;
+    expect(
+      (await t.call("DELETE", `/api/auth/credentials/${cred.id}`, undefined, { cookie, csrf }))
+        .status,
+    ).toBe(403);
+    expect((await put(t, { cookie, csrf })).status).toBe(200);
+    expect((await login(t, {}, pw)).status).toBe(200);
+  });
+
+  it("Login per Passwort: Sitzung gilt nicht als Recovery, ohne currentPassword 403", async () => {
+    const t = setup();
+    await createOwner(t);
+    const res = await login(t);
+    const { csrf } = (await res.json()) as { csrf: string };
+    expect((await put(t, { cookie: cookieOf(res), csrf })).status).toBe(403);
   });
 
   it("ohne Passwort (nur Passkey/Recovery): nur mit frischer Session (10 Minuten)", async () => {
@@ -459,6 +546,27 @@ describe("Passwort-Reset per Mail", () => {
       ),
     );
     expect(res.map((r) => r.status).sort()).toEqual([204, 400, 400, 400]);
+  });
+
+  it("neuer Reset und Passwortwechsel machen offene Reset-Links ungültig", async () => {
+    const { t, sent } = withMail();
+    const { cookie, csrf } = await createOwner(t);
+    const reset = (token: string) =>
+      t.call("POST", "/api/auth/reset", { token, password: "ein ganz neues passwort" });
+    await t.call("POST", "/api/auth/reset-request", { email: OWNER.email });
+    await t.call("POST", "/api/auth/reset-request", { email: OWNER.email });
+    const [first, second] = sent.map((s) => tokenOf(s.text));
+    expect(t.db.select().from(passwordReset).all()).toHaveLength(1); // der ältere ist weg
+    expect((await reset(first!)).status).toBe(400);
+    // Passwortwechsel in den Einstellungen: der offene zweite Link stirbt
+    const put = await t.call(
+      "PUT",
+      "/api/auth/password",
+      { password: "noch ein neues passwort", currentPassword: OWNER.password },
+      { cookie, csrf },
+    );
+    expect(put.status).toBe(200);
+    expect((await reset(second!)).status).toBe(400);
   });
 
   it("abgelaufener oder erfundener Token: 400", async () => {

@@ -50,6 +50,10 @@ export const session = sqliteTable(
       .references(() => owner.id, { onDelete: "cascade" }),
     createdAt: ts("created_at").notNull(),
     expiresAt: ts("expires_at").notNull(),
+    // Anmeldeart: eine frische recovery-Sitzung gilt für wenige Aktionen als Re-Auth (siehe reauth.ts).
+    method: text("method", { enum: ["password", "passkey", "recovery"] })
+      .notNull()
+      .default("password"),
   },
   (t) => [index("session_owner_idx").on(t.ownerId)],
 );

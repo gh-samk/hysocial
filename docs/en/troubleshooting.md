@@ -51,11 +51,12 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 - Passkeys are bound to the domain from `APP_URL` (the hostname only). If the domain changes or you open the instance under another hostname, existing passkeys do not work; sign in with password or recovery code and create new ones.
 - Passkeys need HTTPS (exception: `localhost`) and a supported browser or a device with a screen lock.
 - Errors while creating one in the browser: device, password manager or browser setting. The flow has not yet been checked with a real device, see [Status](../../README.md#status-and-known-limits).
-- Too many attempts: the instance briefly blocks after failed attempts (`429`). The window expires after 15 minutes.
+- Passkeys require user verification (PIN, fingerprint or face, `userVerification: required`). A device without a screen lock cannot create a passkey. Not yet checked with a real device.
+- Too many attempts: the instance briefly blocks after failed attempts (`429`), per IP address (and per IP and account for passwords). The window expires after 15 minutes. Failed attempts from other addresses do not lock you out; passkey and recovery code stay usable regardless of the account counter.
 
 ## Forgotten password or access
 
-- **Recovery code:** `/login/recovery` with email and one of the ten codes. Each code works once. Afterwards set a new password or passkey under "Settings" and generate new codes.
+- **Recovery code:** `/login/recovery` with email and one of the ten codes. Each code works once. Afterwards set a new password or passkey under "Settings" and generate new codes. This works without the old password as long as the code sign-in is at most 10 minutes old; after that these actions ask for the password again. Export, import and removing credentials still require the password.
 - **Reset by mail:** only if `SMTP_*` is set. The link is valid 30 minutes and once. Without SMTP there is no reset feature.
 - **Everything lost:** there is no tool that resets credentials via the interface or a command. Keep recovery codes and backups at hand. Editing the database is not intended and not documented.
 - A password change (Settings or reset) ends all sessions.

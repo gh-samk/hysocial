@@ -5,6 +5,7 @@ import { media, owner, session } from "@hysocial/db";
 import pkg from "../package.json" with { type: "json" };
 import { env, OWNER, setup } from "./test-helpers.ts";
 import { needsSetup } from "./setup-token.ts";
+import { fixture } from "./media/test-fixture.ts";
 
 const TOKEN = env.METRICS_TOKEN;
 const get = (app: ReturnType<typeof setup>["app"], auth?: string) =>
@@ -35,6 +36,29 @@ describe("Frame-Schutz", () => {
     const csrf = await call("POST", "/api/auth/login", {}, { origin: "https://evil.example" });
     expect(csrf.status).toBe(403);
     expect(csrf.headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
+describe("Cache-Control", () => {
+  it("Antworten mit Sitzung: no-store; öffentliche Listen und Dateien entscheiden selbst", async () => {
+    const f = await fixture();
+    for (const path of [
+      "/api/auth/me",
+      "/api/media",
+      "/api/collections",
+      "/api/settings/site",
+      "/api/stats",
+      "/api/backup/status",
+    ]) {
+      const res = await f.req("GET", path, undefined, true);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+    expect((await f.req("GET", "/api/media")).headers.get("cache-control")).toBe("no-store"); // 401
+    expect((await f.req("GET", "/api/public/media")).headers.get("cache-control")).toBeNull();
+    expect(
+      (await f.req("GET", "/api/files/abcdefghijklmnop/web")).headers.get("cache-control"),
+    ).toBe("no-store"); // eigener Header der Datei-Route
   });
 });
 

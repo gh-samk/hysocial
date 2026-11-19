@@ -8,7 +8,7 @@ Dieses Dokument beschreibt, was die Software speichert, damit du deine Pflichten
 - Gespeichert werden **keine** IP-Adresse, **kein** User-Agent, **keine** Besucher-ID, **kein** Hash und kein Cookie. Es gibt keine Zähler pro Besucher: die Zahlen heißen "Aufrufe", nicht "Besucher".
 - Der User-Agent wird nur im Moment des Aufrufs ausgewertet, um bekannte Bots, Link-Vorschauen und Kommandozeilen-Clients grob auszufiltern. Er wird nicht gespeichert oder geloggt.
 - Nicht gezählt werden: der Besitzer (angemeldet), Einbettungen (`/embed/*`), `HEAD`-Anfragen, Beiträge, die nicht öffentlich oder "nur mit Link" sind (Passwort-Beiträge nur nach Freigabe), nicht fertige Beiträge und Teilabrufe einer Datei (Vorspulen). Die Zahlen sind deshalb Näherungswerte; die Bot-Erkennung ist eine grobe Heuristik.
-- Pro Beitrag werden höchstens 600 Zählvorgänge pro Minute angenommen, damit Skripte die Zahlen nicht beliebig aufblähen.
+- Pro Beitrag werden höchstens 60 Zählvorgänge pro Minute angenommen, damit Skripte die Zahlen nicht beliebig aufblähen.
 - Aufbewahrung: 730 Tage (24 Monate, fest im Code). Älteres löscht die API beim Start und der Worker täglich. Wird ein Beitrag gelöscht, verschwinden seine Zähler.
 - Abschalten: Einstellungen, "Statistik". Dann wird nicht mehr gezählt; vorhandene Zahlen bleiben sichtbar.
 - Die Statistik ist nicht im Export enthalten, wohl aber in Datenbank-Backups.

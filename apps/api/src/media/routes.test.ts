@@ -377,6 +377,35 @@ describe("DELETE und Retry", () => {
     expect((await f.admin("DELETE", `/api/media/${m.id}`)).status).toBe(204);
   });
 
+  it("DELETE: Variante, die der Worker zwischen Lesen und Löschen ergänzt, bleibt nicht als Waise zurück", async () => {
+    const f = await fixture();
+    const m = await f.add({}, ["web"]);
+    const late = storageKey(m.id, "thumb", "bin");
+    await f.storage.put(late, Readable.from(["abc"]), 3);
+    const orig = f.storage.delete;
+    let finished = false;
+    f.storage.delete = async (key) => {
+      await orig(key);
+      if (finished) return;
+      finished = true;
+      f.db // Worker-Abschluss mitten im Löschen
+        .insert(mediaFile)
+        .values({
+          id: crypto.randomUUID(),
+          ownerId: f.ownerId,
+          mediaId: m.id,
+          variant: "thumb",
+          storageKey: late,
+          mime: "x/y",
+          sizeBytes: 3,
+        })
+        .run();
+    };
+    expect((await f.admin("DELETE", `/api/media/${m.id}`)).status).toBe(204);
+    expect(await f.storage.stat(late)).toBeNull();
+    expect(await f.storage.stat(m.keys[0]!)).toBeNull();
+  });
+
   it("Retry: nur failed mit vorhandener Quelle; legt Job an", async () => {
     const f = await fixture();
     const failed = await f.add({ status: "failed", error: "probe" });

@@ -52,7 +52,14 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
     if (!m) return notFound();
 
     const s = currentSession(c, db, env);
-    const signed = verifyFile(env, mediaId, variant, c.req.query(), Date.now());
+    const signed = verifyFile(
+      env,
+      mediaId,
+      variant,
+      c.req.query(),
+      Date.now(),
+      m.passwordHash ?? "",
+    );
     if (!canView(m, s ? { ownerId: s.ownerId } : null, signed)) return notFound();
     // Das Original trägt Metadaten (z. B. GPS); es geht nur an den Besitzer, nie an Dritte (auch nicht signiert).
     if (variant === "original" && s?.ownerId !== m.ownerId) return notFound();
@@ -67,7 +74,11 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
     const headers = new Headers({
       "content-type": file.mime,
       "accept-ranges": "bytes",
-      "cache-control": m.visibility === "public" ? "public, max-age=300" : "private, no-store",
+      // Nur anonyme Auslieferung öffentlicher Varianten darf zwischengespeichert werden; alles mit Sitzung nie.
+      "cache-control":
+        m.visibility === "public" && !s && variant !== "original"
+          ? "public, max-age=300"
+          : "private, no-store",
       "x-content-type-options": "nosniff",
       "content-security-policy": "default-src 'none'; sandbox",
     });
@@ -88,7 +99,7 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
     if (storage.presignGet) {
       countPlay(); // gleiche Regeln wie unten; weitere Range-Anfragen gehen direkt an S3 und bleiben ungezählt
       headers.set("cache-control", "private, no-store"); // Weiterleitungen nie zwischenspeichern
-      headers.set("location", await storage.presignGet(file.storageKey, PRESIGN_SEC));
+      headers.set("location", await storage.presignGet(file.storageKey, PRESIGN_SEC, file.mime));
       return new Response(null, { status: 302, headers });
     }
 

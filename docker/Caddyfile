@@ -1,8 +1,10 @@
 # APP_URL (z. B. https://hy.example.org) ist die Site-Adresse: https:// = automatisches HTTPS, http:// = ohne.
 {$APP_URL} {
-	# Nur dieser Header kommt von Caddy. Frame-Schutz (frame-ancestors, auch für /embed/*) setzt die Astro-Middleware je Seite;
+	# Nur diese Header kommen von Caddy. Frame-Schutz (frame-ancestors, auch für /embed/*) setzt die Astro-Middleware je Seite;
 	# hier darf nie CSP oder X-Frame-Options gesetzt werden, sonst überschreibt es die Einbettungsrichtlinie.
 	header X-Content-Type-Options nosniff
+	# HSTS nur ein Jahr, ohne includeSubDomains/preload (Subdomains des Betreibers gehen uns nichts an); Browser ignorieren es über http://.
+	header Strict-Transport-Security "max-age=31536000"
 
 	# Interne Statistik-Route (HMAC, nur Web-Prozess -> API im selben Container): nach außen nie erreichbar.
 	handle /api/internal/* {

@@ -22,7 +22,12 @@ Eine unabhängige Sicherheitsprüfung hat noch nicht stattgefunden; sie ist vor 
 
 - **Rate-Limit:** Die Zähler für Fehlversuche liegen in der Datenbank. Die Obergrenze gleichzeitiger Anmeldeprüfungen (und damit ein kleines Überschreiten des Limits), Passkey-Challenges, Export-Tickets und die Zählgrenze der Statistik liegen im Speicher des einzelnen API-Prozesses. Vorgesehen ist ein API-Prozess; mit mehreren Prozessen gelten sie je Prozess.
 - **Kein TOTP / zweiter Faktor:** Anmeldung per Passkey oder Passwort. Wiederherstellungscodes und (nur mit SMTP) Reset per Mail sichern den Zugang; sie sind kein zweiter Faktor.
-- **Client-IP** für das Rate-Limit stammt aus der Socket-Adresse oder, bei privatem Proxy, dem letzten `X-Forwarded-For`-Eintrag. Hinter einem eigenen Proxy muss dieser den Header korrekt setzen.
+- **Client-IP** für das Rate-Limit stammt aus der Socket-Adresse oder, bei privatem Proxy, dem letzten `X-Forwarded-For`-Eintrag. Hinter einem eigenen Proxy muss dieser den Header korrekt setzen. Steht ein weiterer Proxy vor Caddy, teilen sich alle Besucher eine IP und die Limits: `trusted_proxies` in Caddy setzen und die API (Port 3001) wo möglich nur an 127.0.0.1 binden ([Betrieb](docs/de/operations.md)).
+- **Verwaiste tus-Dateien:** Abgebrochene Uploads können Dateien in `tmp/uploads` ohne zugehörige Zeile hinterlassen; sie werden nicht automatisch aufgeräumt.
+- **Import übernimmt Sichtbarkeit:** Ein Archiv mit `visibility: public` macht die importierten Beiträge sofort öffentlich. Importiere nur Archive, denen du vertraust, und prüfe die Sichtbarkeit danach.
+- **Dateirechte ohne Docker:** Ohne das mitgelieferte Image setzt die Software keine strengen Dateirechte für `DATA_DIR` (Backups ausgenommen: `0700`/`0600`); Rechte und Benutzer legt der Betreiber fest.
+- **Lieferkette:** GitHub Actions sind per Tag statt per Commit-SHA festgelegt, das Basis-Image ohne Digest, und `pnpm audit` meldet 2 moderate Treffer in Entwicklungsabhängigkeiten (nicht im Laufzeitpfad).
+- **Weiches Konto-Limit:** Nach 50 Fehlversuchen in 15 Minuten auf ein Konto (aus mehreren IPs) wird der Passwort-Login verzögert (`429`); Passkey und Wiederherstellungscode bleiben nutzbar.
 - Das Image führt die API mit `tsx` und enthält `node_modules` samt Entwicklungsabhängigkeiten.
 - Backups enthalten Passwort-Hashes und Passkey-Schlüssel, Exporte enthalten alle Originale (auch private). Beide sind vertraulich und liegen unverschlüsselt dort, wo du sie ablegst.
 - Die Caddyfile, der Docker-Build und der Passkey-Ablauf mit echtem Gerät sind noch nicht in einer echten Umgebung geprüft ([Status](README.md#status-und-bekannte-grenzen)).
@@ -57,7 +62,12 @@ No independent security review has taken place yet; one is planned before 1.0. K
 
 - **Rate limit:** the failure counters live in the database. The cap on concurrent sign-in checks (and with it a small overshoot of the limit), passkey challenges, export tickets and the statistics counting limit live in the memory of the single API process. One API process is intended; with several processes they apply per process.
 - **No TOTP / second factor:** sign-in by passkey or password. Recovery codes and (only with SMTP) reset by mail secure access; they are not a second factor.
-- **Client IP** for the rate limit comes from the socket address or, behind a private proxy, the last `X-Forwarded-For` entry. Behind a proxy of your own it must set the header correctly.
+- **Client IP** for the rate limit comes from the socket address or, behind a private proxy, the last `X-Forwarded-For` entry. Behind a proxy of your own it must set the header correctly. If another proxy sits in front of Caddy, all visitors share one IP and the limits: set `trusted_proxies` in Caddy and bind the API (port 3001) to 127.0.0.1 where possible ([Operations](docs/en/operations.md)).
+- **Orphaned tus files:** aborted uploads can leave files in `tmp/uploads` without a matching row; they are not cleaned up automatically.
+- **Import keeps visibility:** an archive with `visibility: public` makes the imported posts public immediately. Import only archives you trust and check the visibility afterwards.
+- **File permissions without Docker:** without the shipped image the software sets no strict file permissions for `DATA_DIR` (backups excepted: `0700`/`0600`); the operator sets permissions and user.
+- **Supply chain:** GitHub Actions are pinned by tag instead of commit SHA, the base image has no digest, and `pnpm audit` reports 2 moderate findings in development dependencies (not in the runtime path).
+- **Soft account limit:** after 50 failed attempts in 15 minutes on one account (from several IPs) password sign-in is delayed (`429`); passkey and recovery code stay usable.
 - The image runs the API with `tsx` and contains `node_modules` including development dependencies.
 - Backups contain password hashes and passkey keys, exports contain all originals (private ones too). Both are confidential and are stored unencrypted wherever you put them.
 - The Caddyfile, the Docker build and the passkey flow with a real device have not yet been checked in a real environment ([Status](README.md#status-and-known-limits)).

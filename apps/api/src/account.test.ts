@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { credential, owner, rateLimit, recoveryCode, session } from "@hysocial/db";
 import { rateKey } from "./rate-limit.ts";
-import { createOwner, OWNER, setup } from "./test-helpers.ts";
+import { cookieOf, createOwner, OWNER, setup } from "./test-helpers.ts";
 
 const WRONG = "falsch-falsch-falsch";
 
@@ -42,19 +42,26 @@ describe("Re-Auth (Codes neu erzeugen als Probe)", () => {
       .select()
       .from(rateLimit)
       .all()
-      .find((r) => r.key === rateKey(`auth:acct:${OWNER.email}`));
+      .find((r) => r.key === rateKey(`auth:ip:203.0.113.1`));
     expect(counter?.count).toBe(1); // nur das falsche Passwort zählt, "kein Passwort" nicht
     expect(t.db.select().from(recoveryCode).all()).toEqual(before);
     expect(recoveryCodes).toHaveLength(10);
   });
 
-  it("Konto-Limit gilt auch für Re-Auth: nach 10 Fehlversuchen 429", async () => {
+  it("Sitzungs-Limit gilt für Re-Auth: nach 10 Fehlversuchen 429, andere Sitzung und Login bleiben frei", async () => {
     const t = setup();
     const { cookie, csrf } = await createOwner(t);
     for (let i = 0; i < 10; i++)
       expect((await regen(t, { cookie, csrf }, { currentPassword: WRONG })).status).toBe(403);
     const res = await regen(t, { cookie, csrf }, { currentPassword: OWNER.password });
     expect(res.status).toBe(429);
+    const other = await t.call("POST", "/api/auth/login", {
+      email: OWNER.email,
+      password: OWNER.password,
+    });
+    expect(other.status).toBe(200);
+    const next = { cookie: cookieOf(other), csrf: ((await other.json()) as { csrf: string }).csrf };
+    expect((await regen(t, next, { currentPassword: OWNER.password })).status).toBe(200);
   });
 
   it("ohne Passwort-Credential: frische Session ok, alte Session 403", async () => {
