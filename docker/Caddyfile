@@ -4,12 +4,31 @@
 	# hier darf nie CSP oder X-Frame-Options gesetzt werden, sonst überschreibt es die Einbettungsrichtlinie.
 	header X-Content-Type-Options nosniff
 
+	# Interne Statistik-Route (HMAC, nur Web-Prozess -> API im selben Container): nach außen nie erreichbar.
+	handle /api/internal/* {
+		respond 404
+	}
+
 	# Uploads (tus): nicht puffern, kein Zeitlimit (Caddy-Standard), Grenze wie MAX_UPLOAD_MB.
 	# Dateien liefert ausschließlich die API (Rechteprüfung); kein file_server.
 	handle /api/uploads* {
 		request_body {
 			max_size {$MAX_UPLOAD_MB:4096}MB
 		}
+		reverse_proxy app:3001 {
+			flush_interval -1
+		}
+	}
+	# Import-Archiv: eigenes Limit (MAX_IMPORT_MB, MiB), nicht puffern. Der Export-Download wird gestreamt.
+	handle /api/import* {
+		request_body {
+			max_size {$MAX_IMPORT_MB:20480}MiB
+		}
+		reverse_proxy app:3001 {
+			flush_interval -1
+		}
+	}
+	handle /api/export/download* {
 		reverse_proxy app:3001 {
 			flush_interval -1
 		}

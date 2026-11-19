@@ -1,3 +1,8 @@
+# Richtwerte: 1 vCPU, 1 GB RAM (app + worker), Platz für Medien und Backups im Volume data.
+# Videos umwandeln (ffmpeg im worker) braucht kurzzeitig mehr CPU und RAM.
+# Backups liegen unter /data/backups (DATA_DIR). Eigenes Volume: unter app und worker
+# "- backups:/data/backups" ergänzen und "backups:" bei volumes anlegen (nicht auf Netzwerk-Mount legen, wenn es
+# das einzige Backup-Ziel bleibt: besser zusätzlich extern kopieren).
 services:
   app:
     build: .
@@ -44,6 +49,7 @@ services:
     environment:
       APP_URL: ${APP_URL:?APP_URL fehlt}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4096}
+      MAX_IMPORT_MB: ${MAX_IMPORT_MB:-20480}
     ports:
       - "80:80"
       - "443:443"

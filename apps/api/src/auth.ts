@@ -18,7 +18,7 @@ import { bad, challengeResponse, claim, email, guard, newPassword, parse } from 
 import type { SendMail } from "./mail.ts";
 import { hashSecret, verifySecret } from "./password.ts";
 import { rpConfig, type ChallengeStore } from "./passkey.ts";
-import { createAuthGate, createReauth, type AuthVars } from "./reauth.ts";
+import { createAuthGate, createReauth, type AuthGate, type AuthVars } from "./reauth.ts";
 import { recordFailure } from "./rate-limit.ts";
 import { consumeRecoveryCode, regenerateCodes } from "./recovery-codes.ts";
 import { csrfFor, csrfValid, currentSession, endSession, startSession } from "./session.ts";
@@ -30,7 +30,13 @@ const RESET_TTL_MS = 30 * 60_000;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64url");
 
-export function authRoutes(env: AuthEnv, db: Db, challenges: ChallengeStore, sendMail?: SendMail) {
+export function authRoutes(
+  env: AuthEnv,
+  db: Db,
+  challenges: ChallengeStore,
+  sendMail?: SendMail,
+  gate: AuthGate = createAuthGate(db),
+) {
   const rp = rpConfig(env);
   const r = new Hono<AuthVars>();
 
@@ -60,7 +66,6 @@ export function authRoutes(env: AuthEnv, db: Db, challenges: ChallengeStore, sen
     return c.body(null, 204);
   });
 
-  const gate = createAuthGate(db);
   const { keysFor, limitsFor, enter, succeed } = gate;
   const reauth = createReauth(db, gate);
   const credentialsError = (c: Parameters<typeof clientIp>[0]) =>

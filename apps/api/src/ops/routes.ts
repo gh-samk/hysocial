@@ -1,0 +1,126 @@
+import { randomBytes } from "node:crypto";
+import type { ReadableStream as WebStream } from "node:stream/web";
+import { Readable } from "node:stream";
+import { Hono, type Context } from "hono";
+import { createMiddleware } from "hono/factory";
+import { ArchiveError } from "@hysocial/archive";
+import type { Env } from "@hysocial/config";
+import type { Db } from "@hysocial/db";
+import type { Storage } from "@hysocial/storage";
+import { claim } from "../http.ts";
+import type { createReauth, AuthVars } from "../reauth.ts";
+import { csrfValid, currentSession, type SessionEnv } from "../session.ts";
+import type { UploadsEnv } from "../uploads.ts";
+import { exportArchive } from "./export.ts";
+import { importArchive, SpaceError } from "./import.ts";
+
+export type OpsEnv = SessionEnv &
+  Pick<UploadsEnv, "DATA_DIR" | "MAX_UPLOAD_MB"> &
+  Partial<Pick<Env, "MAX_IMPORT_MB">>;
+
+export const IMPORT_PATH = "/api/import";
+const TICKET_MS = 60_000;
+const TICKETS_PER_HOUR = 5;
+const MB = 1024 * 1024;
+// Tar-Köpfe, Padding, Manifest und README kommen zur Nutzlast hinzu; das genaue Limit erzwingt der Reader.
+const BODY_OVERHEAD = 256 * MB;
+const NO_STORE = { "cache-control": "no-store" };
+
+const detail = (e: Error) => e.message.slice(0, 300);
+
+/** Export (Ticket + Download) und Import. Re-Auth kommt vom gemeinsamen Gate aus app.ts (Passwort im Header). */
+export function opsRoutes(
+  env: OpsEnv,
+  db: Db,
+  storage: Storage,
+  reauth: ReturnType<typeof createReauth>,
+  appVersion: string,
+) {
+  const r = new Hono<AuthVars>();
+  const tickets = new Map<string, { sessionId: string; exp: number }>(); // shortcut: Prozessspeicher, ein Prozess
+  let exporting = false;
+  let importing = false;
+
+  const authed = createMiddleware<AuthVars>(async (c, next) => {
+    const s = currentSession(c, db, env);
+    if (!s) return c.json({ error: "unauthorized" }, 401);
+    if (c.req.method !== "GET" && !csrfValid(c, env, s.id)) return c.json({ error: "csrf" }, 403);
+    c.set("ownerId", s.ownerId);
+    c.set("sessionId", s.id);
+    await next();
+  });
+  const password = (c: Context) => {
+    const p = c.req.header("x-reauth-password");
+    return p && p.length <= 256 ? p : undefined;
+  };
+
+  r.post("/export/ticket", authed, async (c) => {
+    const refused = await reauth(c, password(c));
+    if (refused) return refused;
+    const limited = claim(c, db, [["export:ticket", TICKETS_PER_HOUR]], 3600_000);
+    if (limited) return limited;
+    const now = Date.now();
+    for (const [t, v] of tickets) if (v.exp <= now) tickets.delete(t);
+    const ticket = randomBytes(32).toString("base64url");
+    tickets.set(ticket, { sessionId: c.get("sessionId"), exp: now + TICKET_MS });
+    return c.json({ ticket }, 200, NO_STORE);
+  });
+
+  r.get("/export/download", authed, (c) => {
+    const ticket = c.req.query("ticket") ?? "";
+    const t = tickets.get(ticket);
+    if (!t || t.exp <= Date.now() || t.sessionId !== c.get("sessionId")) {
+      tickets.delete(ticket);
+      return c.json({ error: "not_found" }, 404, NO_STORE);
+    }
+    if (exporting) return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
+    tickets.delete(ticket);
+    exporting = true;
+    const stream = Readable.from(exportArchive(db, storage, appVersion));
+    stream.once("close", () => (exporting = false)); // auch bei Abbruch des Clients
+    return new Response(Readable.toWeb(stream) as WebStream as ReadableStream, {
+      headers: {
+        "content-type": "application/x-tar",
+        "content-disposition": `attachment; filename="hysocial-export-${new Date().toISOString().slice(0, 10)}.tar"`,
+        ...NO_STORE,
+      },
+    });
+  });
+
+  r.post("/import", authed, async (c) => {
+    // Re-Auth vor dem Lesen des Bodys: ein großer Upload beginnt gar nicht erst.
+    const refused = await reauth(c, password(c));
+    if (refused) return refused;
+    if (importing) return c.json({ error: "busy" }, 429, { ...NO_STORE, "Retry-After": "5" });
+    const maxTotalBytes = (env.MAX_IMPORT_MB ?? 20_480) * MB;
+    const length = Number(c.req.header("content-length") ?? 0);
+    if (length > maxTotalBytes + BODY_OVERHEAD)
+      return c.json({ error: "too_large" }, 413, NO_STORE);
+    const body = c.req.raw.body;
+    if (!body)
+      return c.json({ error: "invalid", code: "format", detail: "Leerer Body" }, 400, NO_STORE);
+    importing = true;
+    try {
+      const report = await importArchive(body as unknown as AsyncIterable<Uint8Array>, {
+        db,
+        ownerId: c.get("ownerId"),
+        dataDir: env.DATA_DIR,
+        maxFileBytes: env.MAX_UPLOAD_MB * MB,
+        maxTotalBytes,
+        applySettings: c.req.query("settings") === "1",
+      });
+      return c.json(report, 201, NO_STORE);
+    } catch (e) {
+      if (e instanceof SpaceError) return c.json({ error: "space" }, 507, NO_STORE);
+      if (!(e instanceof ArchiveError)) throw e;
+      if (e.code === "version") return c.json({ error: "unsupported_version" }, 422, NO_STORE);
+      if (e.code === "limit")
+        return c.json({ error: "too_large", detail: detail(e) }, 413, NO_STORE);
+      return c.json({ error: "invalid", code: e.code, detail: detail(e) }, 400, NO_STORE);
+    } finally {
+      importing = false;
+    }
+  });
+
+  return r;
+}

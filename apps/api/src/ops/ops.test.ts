@@ -1,0 +1,633 @@
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { eq } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readArchive, writeArchive, type Manifest } from "@hysocial/archive";
+import {
+  collection,
+  collectionItem,
+  instanceProfile,
+  job,
+  media,
+  mediaFile,
+  mediaTag,
+  owner,
+} from "@hysocial/db";
+import { localStorage, storageKey } from "@hysocial/storage";
+import { createApp } from "../app.ts";
+import { publicId } from "../media/domain.ts";
+import { createOwner, env, ORIGIN, OWNER, setup } from "../test-helpers.ts";
+import { exportArchive } from "./export.ts";
+
+const socket = { incoming: { socket: { remoteAddress: "10.0.0.2" } } };
+const MB = 1024 * 1024;
+const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+const concat = async (it: AsyncIterable<Uint8Array>) => {
+  const out: Buffer[] = [];
+  for await (const c of it) out.push(Buffer.from(c));
+  return Buffer.concat(out);
+};
+
+/** Eine vollständige Instanz: eigene DB, eigenes DATA_DIR, eigener Storage, angemeldeter Besitzer. */
+async function instance(over: { MAX_IMPORT_MB?: number; MAX_UPLOAD_MB?: number } = {}) {
+  const t = setup();
+  const o = await createOwner(t);
+  const dataDir = mkdtempSync(join(tmpdir(), "hy-ops-data-"));
+  const storage = localStorage(mkdtempSync(join(tmpdir(), "hy-ops-media-")));
+  const app = createApp({ ...env, DATA_DIR: dataDir, ...over }, t.db, { storage });
+  const ownerId = t.db.select().from(owner).get()!.id;
+  type Init = { body?: BodyInit; reauth?: string | false; cookie?: string; csrf?: string };
+  const send = (method: string, path: string, i: Init = {}) =>
+    app.request(
+      path,
+      {
+        method,
+        headers: {
+          origin: ORIGIN,
+          "x-forwarded-for": "203.0.113.9",
+          cookie: i.cookie ?? o.cookie,
+          "x-csrf-token": i.csrf ?? o.csrf,
+          ...(i.reauth === false ? {} : { "x-reauth-password": i.reauth ?? OWNER.password }),
+        },
+        body: i.body,
+        // @ts-expect-error Node verlangt duplex bei Stream-Bodys
+        duplex: "half",
+      },
+      socket,
+    );
+  const add = async (
+    over: Partial<typeof media.$inferInsert> & { content?: string; tags?: string[] } = {},
+  ) => {
+    const { content = "inhalt-" + randomUUID(), tags = [], ...m } = over;
+    const id = randomUUID();
+    const at = new Date();
+    t.db
+      .insert(media)
+      .values({
+        id,
+        ownerId,
+        publicId: publicId(),
+        type: "video",
+        title: "Titel",
+        visibility: "public",
+        status: "ready",
+        publishedAt: at,
+        createdAt: at,
+        updatedAt: at,
+        ...m,
+      })
+      .run();
+    if (m.status === undefined || m.status === "ready") {
+      const key = storageKey(id, "original", "mp4");
+      await storage.put(key, Readable.from([content]), Buffer.byteLength(content));
+      t.db
+        .insert(mediaFile)
+        .values({
+          id: randomUUID(),
+          ownerId,
+          mediaId: id,
+          variant: "original",
+          storageKey: key,
+          mime: "video/mp4",
+          sizeBytes: Buffer.byteLength(content),
+        })
+        .run();
+      // Variante, die nie im Archiv landen darf
+      const wk = storageKey(id, "web", "mp4");
+      await storage.put(wk, Readable.from(["VARIANTE"]), 8);
+      t.db
+        .insert(mediaFile)
+        .values({
+          id: randomUUID(),
+          ownerId,
+          mediaId: id,
+          variant: "web",
+          storageKey: wk,
+          mime: "video/mp4",
+          sizeBytes: 8,
+        })
+        .run();
+    }
+    if (tags.length)
+      t.db
+        .insert(mediaTag)
+        .values(tags.map((tag) => ({ mediaId: id, ownerId, tag })))
+        .run();
+    return id;
+  };
+  const archive = () => concat(exportArchive(t.db, storage, "9.9.9"));
+  const uploads = () => {
+    const d = join(dataDir, "tmp", "uploads");
+    return existsSync(d) ? readdirSync(d) : [];
+  };
+  const importTmp = () => {
+    const d = join(dataDir, "tmp", "import");
+    return existsSync(d) ? readdirSync(d) : [];
+  };
+  return { ...t, ...o, app, ownerId, storage, dataDir, send, add, archive, uploads, importTmp };
+}
+
+type Inst = Awaited<ReturnType<typeof instance>>;
+
+/** Manifest-JSON + Dateien direkt als TAR, ohne Schema-Prüfung des Writers. */
+const rawArchive = (manifest: unknown, files: [string, Buffer][] = []) => {
+  const m = Buffer.from(JSON.stringify(manifest));
+  return concat(
+    writeArchive([
+      { name: "manifest.json", size: m.length, source: [m] },
+      ...files.map(([name, b]) => ({ name, size: b.length, source: [b] })),
+    ]),
+  );
+};
+
+const baseManifest = (over: Partial<Manifest> = {}) => ({
+  format: "hysocial-archive",
+  version: 1,
+  exportedAt: new Date().toISOString(),
+  appVersion: "9.9.9",
+  media: [],
+  skipped: [],
+  collections: [],
+  settings: null,
+  ...over,
+});
+
+const entry = (pid: string, data: Buffer, size = data.length, hash = sha(data)) => ({
+  publicId: pid,
+  type: "video",
+  title: "T",
+  description: "",
+  visibility: "public",
+  publishedAt: null,
+  season: null,
+  episode: null,
+  explicit: false,
+  tags: [],
+  file: { path: `media/${pid}/original.mp4`, size, sha256: hash, mime: "text/plain" },
+});
+
+/** Ersetzt den Namen des ersten Medien-Eintrags und rechnet die Header-Prüfsumme neu. */
+function renameFirstMedia(tar: Buffer, name: string) {
+  const out = Buffer.from(tar);
+  for (let off = 0; off < out.length; off += 512) {
+    if (out.toString("latin1", off, off + 6) !== "media/") continue;
+    out.fill(0, off, off + 100);
+    out.write(name, off);
+    out.fill(0x20, off + 148, off + 156);
+    let sum = 0;
+    for (let i = 0; i < 512; i++) sum += out[off + i]!;
+    out.write(sum.toString(8).padStart(6, "0") + "\0 ", off + 148, "latin1");
+    return out;
+  }
+  throw new Error("kein Medien-Eintrag");
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("Export", () => {
+  const ticket = async (i: Inst, o = {}) =>
+    ((await (await i.send("POST", "/api/export/ticket", o)).json()) as { ticket: string }).ticket;
+
+  it("ohne Session 401, ohne Re-Auth oder mit falschem Passwort 403 reauth", async () => {
+    const i = await instance();
+    expect((await i.send("POST", "/api/export/ticket", { cookie: "session=x" })).status).toBe(401);
+    expect(
+      (await i.send("GET", "/api/export/download?ticket=x", { cookie: "session=x" })).status,
+    ).toBe(401);
+    for (const reauth of [false as const, "falsch-falsch-falsch"]) {
+      const res = await i.send("POST", "/api/export/ticket", { reauth });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "reauth" });
+    }
+  });
+
+  it("Download: Manifest zuerst, Originale mit SHA-256, keine Geheimnisse, keine Varianten, password wird private", async () => {
+    const i = await instance();
+    const a = await i.add({ title: "Offen", tags: ["reise", "wald"], content: "AAAA" });
+    const p = await i.add({
+      title: "Geheim",
+      visibility: "password",
+      passwordHash: "ARGON2-HASH-GEHEIM",
+    });
+    await i.add({ status: "processing", visibility: "private" });
+    const col = randomUUID();
+    i.db
+      .insert(collection)
+      .values({
+        id: col,
+        ownerId: i.ownerId,
+        publicId: publicId(),
+        title: "Reise",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run();
+    i.db
+      .insert(collectionItem)
+      .values([
+        { collectionId: col, mediaId: p, ownerId: i.ownerId, position: 0 },
+        { collectionId: col, mediaId: a, ownerId: i.ownerId, position: 1 },
+      ])
+      .run();
+    const res = await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="hysocial-export-\d{4}-\d{2}-\d{2}\.tar"$/,
+    );
+    const bytes = Buffer.from(await res.arrayBuffer());
+    expect(bytes.toString("latin1", 0, 13)).toBe("manifest.json");
+    for (const secret of [
+      "ARGON2-HASH-GEHEIM",
+      "argon2",
+      env.SESSION_SECRET,
+      OWNER.email,
+      "VARIANTE",
+      "$argon2",
+    ])
+      expect(bytes.includes(secret)).toBe(false);
+
+    let manifest!: Manifest;
+    const bodies: string[] = [];
+    for await (const item of readArchive(Readable.from([bytes]), {
+      maxFileBytes: MB,
+      maxTotalBytes: 10 * MB,
+    })) {
+      if (item.kind === "manifest") manifest = item.manifest;
+      else bodies.push((await concat(item.body)).toString()); // wirft bei falscher SHA-256
+    }
+    expect(manifest.media.map((m) => [m.title, m.visibility]).sort()).toEqual([
+      ["Geheim", "private"],
+      ["Offen", "public"],
+    ]);
+    expect(manifest.media.find((m) => m.title === "Offen")!.tags).toEqual(["reise", "wald"]);
+    expect(manifest.skipped).toHaveLength(1);
+    expect(manifest.skipped[0]!.reason).toBe("processing");
+    expect(bodies).toHaveLength(2);
+    expect(manifest.collections[0]!.items).toEqual(
+      [p, a].map(
+        (id) =>
+          manifest.media.find(
+            (m) => m.publicId === i.db.select().from(media).where(eq(media.id, id)).get()!.publicId,
+          )!.publicId,
+      ),
+    );
+  });
+
+  it("Ticket: zweite Benutzung, fremde Session, abgelaufen und erfunden liefern 404", async () => {
+    const i = await instance();
+    await i.add();
+    const t1 = await ticket(i);
+    expect((await i.send("GET", `/api/export/download?ticket=${t1}`)).status).toBe(200);
+    expect((await i.send("GET", `/api/export/download?ticket=${t1}`)).status).toBe(404);
+    expect((await i.send("GET", "/api/export/download?ticket=erfunden")).status).toBe(404);
+
+    const t2 = await ticket(i);
+    const other = await i.call("POST", "/api/auth/login", {
+      email: OWNER.email,
+      password: OWNER.password,
+    });
+    const cookie = other.headers.get("set-cookie")!.split(";")[0]!;
+    expect((await i.send("GET", `/api/export/download?ticket=${t2}`, { cookie })).status).toBe(404);
+    expect((await i.send("GET", `/api/export/download?ticket=${t2}`)).status).toBe(404); // verbrannt
+
+    const t3 = await ticket(i);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61_000);
+    expect((await i.send("GET", `/api/export/download?ticket=${t3}`)).status).toBe(404);
+  });
+
+  it("Ticket-Antwort ist no-store; mehr als 5 Tickets pro Stunde: 429", async () => {
+    const i = await instance();
+    const first = await i.send("POST", "/api/export/ticket");
+    expect(first.headers.get("cache-control")).toBe("no-store");
+    for (let n = 1; n < 5; n++)
+      expect((await i.send("POST", "/api/export/ticket")).status).toBe(200);
+    expect((await i.send("POST", "/api/export/ticket")).status).toBe(429);
+  });
+
+  it("nur ein Download gleichzeitig; nach Abbruch des Clients wieder frei", async () => {
+    const i = await instance();
+    await i.add();
+    const first = await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`);
+    expect((await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`)).status).toBe(
+      429,
+    );
+    await first.body!.cancel();
+    await vi.waitFor(async () =>
+      expect((await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`)).status).toBe(
+        200,
+      ),
+    );
+  });
+});
+
+describe("Import", () => {
+  const post = (
+    i: Inst,
+    body: Buffer | ReadableStream,
+    o: Parameters<Inst["send"]>[2] = {},
+    q = "",
+  ) => i.send("POST", `/api/import${q}`, { body: body as BodyInit, ...o });
+  const noTrace = (i: Inst) => {
+    expect(i.db.select().from(media).all()).toHaveLength(0);
+    expect(i.uploads()).toEqual([]);
+    expect(i.importTmp()).toEqual([]);
+  };
+
+  /** Quelle mit Ein-Instanz-Daten: zwei Medien, Tags, Sammlung, Einstellungen. */
+  async function source() {
+    const s = await instance();
+    const a = await s.add({
+      title: "Alpha",
+      description: "A!",
+      tags: ["reise"],
+      content: "ALPHA-BYTES",
+    });
+    const b = await s.add({
+      title: "Beta",
+      visibility: "password",
+      passwordHash: "x",
+      season: 2,
+      episode: 5,
+      explicit: true,
+      type: "podcast",
+    });
+    const col = randomUUID();
+    const at = new Date();
+    s.db
+      .insert(collection)
+      .values({
+        id: col,
+        ownerId: s.ownerId,
+        publicId: publicId(),
+        title: "Serie",
+        description: "d",
+        visibility: "public",
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run();
+    s.db
+      .insert(collectionItem)
+      .values([
+        { collectionId: col, mediaId: b, ownerId: s.ownerId, position: 0 },
+        { collectionId: col, mediaId: a, ownerId: s.ownerId, position: 1 },
+      ])
+      .run();
+    s.db
+      .insert(instanceProfile)
+      .values({
+        id: 1,
+        ownerId: s.ownerId,
+        title: "Meine Show",
+        language: "en",
+        embedPolicy: "list",
+        embedOrigins: '["https://a.example"]',
+        theme: "warm",
+        updatedAt: at,
+      })
+      .run();
+    return s;
+  }
+
+  it("ohne Session 401; ohne Re-Auth 403, bevor der Body gelesen wird", async () => {
+    const i = await instance();
+    let pulled = false;
+    const body = new ReadableStream(
+      {
+        pull() {
+          pulled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    expect((await post(i, body, { cookie: "session=x" })).status).toBe(401);
+    const res = await post(i, body, { reauth: false });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "reauth" });
+    expect(pulled).toBe(false);
+  });
+
+  it("Rundlauf: Medien, Tags, Reihenfolge, publicId, Jobs; Einstellungen nur mit Häkchen", async () => {
+    const s = await source();
+    const tar = await s.archive();
+    const sm = s.db.select().from(media).all();
+
+    const plain = await instance();
+    const res = await post(plain, tar);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({
+      media: 2,
+      collections: 1,
+      settingsApplied: false,
+      renamed: 0,
+    });
+    const rows = plain.db.select().from(media).all();
+    expect(rows.map((m) => m.publicId).sort()).toEqual(sm.map((m) => m.publicId).sort());
+    expect(rows.every((m) => m.status === "processing")).toBe(true);
+    expect(rows.find((m) => m.title === "Beta")).toMatchObject({
+      visibility: "private",
+      season: 2,
+      episode: 5,
+      explicit: true,
+    });
+    expect(rows.find((m) => m.title === "Alpha")!.id).not.toBe(
+      sm.find((m) => m.title === "Alpha")!.id,
+    );
+    expect(plain.db.select().from(job).all()).toHaveLength(2);
+    expect(
+      plain.db
+        .select()
+        .from(mediaTag)
+        .all()
+        .map((t) => t.tag),
+    ).toEqual(["reise"]);
+    expect(plain.db.select().from(instanceProfile).all()).toHaveLength(0);
+    const c = plain.db
+      .select()
+      .from(collectionItem)
+      .all()
+      .sort((x, y) => x.position - y.position);
+    expect(c.map((x) => rows.find((m) => m.id === x.mediaId)!.title)).toEqual(["Beta", "Alpha"]);
+    expect(plain.uploads().sort()).toEqual(rows.map((m) => m.id).sort());
+    expect(plain.importTmp()).toEqual([]);
+
+    const withSettings = await instance();
+    expect(await (await post(withSettings, tar, {}, "?settings=1")).json()).toMatchObject({
+      settingsApplied: true,
+    });
+    expect(withSettings.db.select().from(instanceProfile).get()).toMatchObject({
+      title: "Meine Show",
+      language: "en",
+      embedPolicy: "list",
+      theme: "standard",
+    });
+  });
+
+  it("zweiter Import derselben Datei: Duplikate mit neuen publicIds, Sammlung zeigt auf die neuen Medien", async () => {
+    const s = await source();
+    const tar = await s.archive();
+    const t = await instance();
+    await post(t, tar);
+    const res = await post(t, tar);
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ renamed: 3 }); // 2 Medien + 1 Sammlung
+    const rows = t.db.select().from(media).all();
+    expect(rows).toHaveLength(4);
+    expect(new Set(rows.map((m) => m.publicId)).size).toBe(4);
+    const cols = t.db.select().from(collection).all();
+    expect(cols).toHaveLength(2);
+    const second = cols.find(
+      (c) =>
+        !s.db
+          .select()
+          .from(collection)
+          .all()
+          .some((x) => x.publicId === c.publicId),
+    )!;
+    const items = t.db
+      .select()
+      .from(collectionItem)
+      .where(eq(collectionItem.collectionId, second.id))
+      .all();
+    expect(items).toHaveLength(2);
+    for (const it of items) expect(rows.some((m) => m.id === it.mediaId)).toBe(true);
+  });
+
+  it("Zip-Slip, absolute Pfade, Backslash: 400, nichts auf der Platte, nichts in der DB", async () => {
+    const s = await source();
+    const tar = await s.archive();
+    for (const name of ["../evil.mp4", "/etc/passwd", "media/..\\..\\x", "media/../../x"]) {
+      const t = await instance();
+      const res = await post(t, renameFirstMedia(tar, name));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: "invalid", code: "path" });
+      noTrace(t);
+    }
+  });
+
+  it("Eintrag nicht im Manifest, falsche SHA-256, falsche Größe, abgeschnitten: 400 und aufgeräumt", async () => {
+    const data = Buffer.from("echte-daten");
+    const pid = publicId();
+    const cases: [string, Buffer][] = [
+      [
+        "manifest",
+        await rawArchive(baseManifest({ media: [] }), [[`media/${pid}/original.mp4`, data]]),
+      ],
+      [
+        "checksum",
+        await rawArchive(
+          baseManifest({
+            media: [entry(pid, data, data.length, sha(Buffer.from("anders")))] as never,
+          }),
+          [[`media/${pid}/original.mp4`, data]],
+        ),
+      ],
+      [
+        "limit",
+        await rawArchive(baseManifest({ media: [entry(pid, data, data.length + 1)] as never }), [
+          [`media/${pid}/original.mp4`, data],
+        ]),
+      ],
+    ];
+    for (const [, tar] of cases) {
+      const t = await instance();
+      expect((await post(t, tar)).status).toBeGreaterThanOrEqual(400);
+      noTrace(t);
+    }
+    const t = await instance();
+    const ok = await rawArchive(baseManifest({ media: [entry(pid, data)] as never }), [
+      [`media/${pid}/original.mp4`, data],
+    ]);
+    const cut = await post(t, ok.subarray(0, ok.length - 1200));
+    expect(cut.status).toBe(400);
+    expect(await cut.json()).toMatchObject({ code: "truncated" });
+    noTrace(t);
+  });
+
+  it("unbekannte Version 422, kein HySocial-Archiv 400", async () => {
+    const t = await instance();
+    expect((await post(t, await rawArchive({ ...baseManifest(), version: 2 }))).status).toBe(422);
+    expect((await post(t, await rawArchive({ foo: 1 }))).status).toBe(400);
+    expect((await post(t, Buffer.from("das ist kein tar"))).status).toBe(400);
+    noTrace(t);
+  });
+
+  it("Datei über MAX_UPLOAD_MB und Gesamtgröße über MAX_IMPORT_MB: 413", async () => {
+    const t = await instance({ MAX_IMPORT_MB: 1, MAX_UPLOAD_MB: 1 });
+    const [p1, p2] = [publicId(), publicId()];
+    const big = baseManifest({ media: [entry(p1, Buffer.alloc(0), 2 * MB)] as never });
+    expect((await post(t, await rawArchive(big))).status).toBe(413);
+    const sum = baseManifest({
+      media: [entry(p1, Buffer.alloc(0), 700_000), entry(p2, Buffer.alloc(0), 700_000)] as never,
+    });
+    expect((await post(t, await rawArchive(sum))).status).toBe(413);
+    const res = await post(t, Buffer.alloc(10), { body: undefined }, "");
+    expect(res.status).toBe(400);
+    noTrace(t);
+  });
+
+  it("Content-Length weit über dem Limit: 413 ohne zu lesen", async () => {
+    const t = await instance({ MAX_IMPORT_MB: 1 });
+    const res = await t.app.request(
+      "/api/import",
+      {
+        method: "POST",
+        headers: {
+          origin: ORIGIN,
+          cookie: t.cookie,
+          "x-csrf-token": t.csrf,
+          "x-reauth-password": OWNER.password,
+          "content-length": String(1024 * MB),
+        },
+        body: "x",
+      },
+      socket,
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it("fremde Felder wie password_hash im Manifest werden ignoriert", async () => {
+    const data = Buffer.from("daten");
+    const pid = publicId();
+    const m = baseManifest({
+      media: [{ ...entry(pid, data), password_hash: "HASH", visibility: "public" }] as never,
+    });
+    (m as Record<string, unknown>).owner = { email: "x@y.z", password_hash: "HASH" };
+    const t = await instance();
+    const res = await post(t, await rawArchive(m, [[`media/${pid}/original.mp4`, data]]));
+    expect(res.status).toBe(201);
+    expect(t.db.select().from(media).get()!.passwordHash).toBeNull();
+  });
+
+  it("abgebrochener Body: Fehler, alles zurückgerollt; zweiter Import parallel: 429", async () => {
+    const s = await source();
+    const tar = await s.archive();
+    const t = await instance();
+    let fail!: (e: Error) => void;
+    let reading!: () => void;
+    const started = new Promise<void>((r) => (reading = r));
+    // pull() läuft erst, wenn der Import das erste Stück abgeholt hat, also die Sperre hält.
+    const body = new ReadableStream<Uint8Array>({
+      start(ctrl) {
+        ctrl.enqueue(tar.subarray(0, 2000));
+        fail = (e) => ctrl.error(e);
+      },
+      pull: () => {
+        reading();
+        return new Promise<void>(() => undefined);
+      },
+    });
+    const running = post(t, body);
+    await started;
+    expect((await post(t, tar)).status).toBe(429);
+    fail(new Error("verbindung weg"));
+    expect((await running).status).toBe(500);
+    noTrace(t);
+    expect((await post(t, tar)).status).toBe(201); // Sperre ist wieder frei
+  });
+});

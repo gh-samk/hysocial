@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnv } from "@hysocial/config";
-import { openDb, purgeStats } from "@hysocial/db";
+import { backupDue, BackupBusyError, openDb, purgeStats, runBackup } from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
 import { processMedia } from "./process/index.ts";
 import { loop } from "./run.ts";
@@ -36,6 +36,21 @@ const purge = () => {
 purge();
 const purger = setInterval(purge, 24 * 3600_000);
 
+// Backup: beim Start und danach stündlich prüfen, ob die neueste Sicherung älter als 23 h ist (BACKUP_KEEP=0 = aus).
+const backupDir = join(env.DATA_DIR, "backups");
+const backup = () => {
+  if (env.BACKUP_KEEP < 1 || !backupDue(backupDir)) return;
+  try {
+    const b = runBackup(db, backupDir, env.BACKUP_KEEP);
+    console.log(`[worker] Backup ${b.name} (${b.sizeBytes} Bytes)`);
+  } catch (e) {
+    if (!(e instanceof BackupBusyError))
+      console.error("[worker] Backup fehlgeschlagen", e instanceof Error ? e.name : "unbekannt");
+  }
+};
+backup();
+const backuper = setInterval(backup, 3600_000);
+
 console.log("[worker] gestartet");
 await loop(
   {
@@ -49,5 +64,6 @@ await loop(
 );
 clearInterval(beater);
 clearInterval(purger);
+clearInterval(backuper);
 db.$client.close();
 console.log("[worker] beendet");

@@ -1,0 +1,9 @@
+# Override für fertige Images statt lokalem Build: docker compose -f compose.yaml -f docker/compose.image.yaml up -d
+# HYSOCIAL_VERSION z. B. 1.0.0 (Standard: latest). Das Image wird erst veröffentlicht, wenn das Repo freigegeben ist.
+services:
+  app:
+    image: ghcr.io/gh-samk/hysocial:${HYSOCIAL_VERSION:-latest}
+    pull_policy: always
+  worker:
+    image: ghcr.io/gh-samk/hysocial:${HYSOCIAL_VERSION:-latest}
+    pull_policy: always

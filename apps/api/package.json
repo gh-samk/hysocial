@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.8",
+    "@hysocial/archive": "workspace:*",
     "@hysocial/config": "workspace:*",
     "@hysocial/db": "workspace:*",
     "@hysocial/storage": "workspace:*",
