@@ -1,7 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { embedPolicies, instanceProfile, media, mediaFile, owner, type Db } from "@hysocial/db";
+import {
+  embedPolicies,
+  instanceProfile,
+  media,
+  mediaFile,
+  owner,
+  themes,
+  type Db,
+} from "@hysocial/db";
 import { bad, parse } from "../http.ts";
 import type { MediaRoutesEnv } from "../media/routes.ts";
 import { mediaViews, UUID, type Vars } from "../media/shared.ts";
@@ -40,6 +48,8 @@ export type Site = {
   coverMediaId: string | null;
   embedPolicy: (typeof embedPolicies)[number];
   embedOrigins: string[];
+  theme: (typeof themes)[number];
+  statsEnabled: boolean;
 };
 
 /** Gespeicherte Einstellungen oder Standardwerte (Titel = Besitzername, Einbetten überall erlaubt). */
@@ -56,6 +66,8 @@ export function loadSite(db: Db): Site {
       coverMediaId: null,
       embedPolicy: "any",
       embedOrigins: [],
+      theme: "standard",
+      statsEnabled: true,
     };
   let origins: unknown = [];
   try {
@@ -73,6 +85,8 @@ export function loadSite(db: Db): Site {
     coverMediaId: row.coverMediaId,
     embedPolicy: row.embedPolicy,
     embedOrigins: parseEmbedOrigins(origins) ?? [],
+    theme: row.theme,
+    statsEnabled: row.statsEnabled,
   };
 }
 
@@ -93,6 +107,17 @@ const putBody = z.strictObject({
   embedPolicy: z.enum(embedPolicies).default("any"),
   embedOrigins: z.array(z.string().max(255)).max(20).default([]),
 });
+
+// Nur Felder der Einstellungsseite; fehlende Felder bleiben unverändert. Titel wie "Name der Instanz" (max. 120).
+const patchBody = z
+  .strictObject({
+    title: z.string().trim().min(1).max(120),
+    language: z.enum(["de", "en"]),
+    theme: z.enum(themes),
+    statsEnabled: z.boolean(),
+  })
+  .partial()
+  .refine((b) => Object.keys(b).length > 0);
 
 export function profileRoutes(env: MediaRoutesEnv, db: Db) {
   const r = new Hono<Vars>();
@@ -120,6 +145,18 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
     const values = { ...body, embedOrigins: JSON.stringify(origins), updatedAt: new Date() };
     db.insert(instanceProfile)
       .values({ id: 1, ownerId, ...values })
+      .onConflictDoUpdate({ target: instanceProfile.id, set: values })
+      .run();
+    return c.json(loadSite(db));
+  });
+
+  r.patch("/settings/site", authed, async (c) => {
+    const body = await parse(c, patchBody);
+    if (!body) return bad(c);
+    const values = { ...body, updatedAt: new Date() };
+    // Ohne gespeicherte Zeile legt der Insert sie mit den Standardwerten (Titel = Besitzername) an.
+    db.insert(instanceProfile)
+      .values({ id: 1, ownerId: c.get("ownerId"), title: loadSite(db).title, ...values })
       .onConflictDoUpdate({ target: instanceProfile.id, set: values })
       .run();
     return c.json(loadSite(db));
@@ -159,6 +196,7 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
           : null,
       embedPolicy: s.embedPolicy,
       embedOrigins: s.embedOrigins,
+      theme: s.theme, // Farbwelt ist kein Geheimnis: Base.astro setzt sie serverseitig
     });
   });
 

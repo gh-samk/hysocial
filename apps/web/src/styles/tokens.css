@@ -74,7 +74,8 @@
 
 /* ---------- Hell (Standard) ---------- */
 :root,
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-skin="standard"] {
   --bg: #faf8f4; /* Papier */
   --surface: #ffffff;
   --sunken: #f1eee7;
@@ -99,7 +100,8 @@
 
 /* ---------- Dunkel ---------- */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"]),
+  :root:not([data-theme="light"]) [data-skin="standard"] {
     --bg: #141413;
     --surface: #1d1c1a;
     --sunken: #0f0f0e;
@@ -122,7 +124,8 @@
     --shadow-2: 0 4px 16px rgb(0 0 0 / 0.5);
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-theme="dark"] [data-skin="standard"] {
   --bg: #141413;
   --surface: #1d1c1a;
   --sunken: #0f0f0e;
@@ -155,6 +158,118 @@
     --gutter: var(--space-7);
   }
 } /* 1024 */
+
+/* ---------- Farbwelten (data-skin, M3 Spezifikation 6) ----------
+   Nur Farb-Tokens, je Hell/Dunkel. Das Attribut steht auf <html> und auf Vorschaufeldern, daher nicht nur :root.
+   Der Standard braucht keinen Block (die Tokens oben); sein Selektor steht nur in den Standard-Blöcken, damit ein
+   Vorschaufeld auch unter einer anderen Farbwelt die Standardfarben zeigt. */
+
+[data-skin="warm"] {
+  --bg: #fbf3ea;
+  --surface: #fffdf9;
+  --sunken: #f3e8da;
+  --text: #261c14;
+  --text-muted: #5e4c3d;
+  --accent: #8a3a10;
+  --accent-hover: #6f2d0b;
+  --border: #e6d6c3;
+  --border-strong: #86705a;
+  --focus-ring: #8a3a10;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-skin="warm"],
+  :root:not([data-theme="light"]) [data-skin="warm"] {
+    --bg: #1a1410;
+    --surface: #241c16;
+    --sunken: #130e0b;
+    --text: #f1e7db;
+    --text-muted: #b9a693;
+    --accent: #eba878;
+    --accent-hover: #f3c19c;
+    --on-accent: #2a1408;
+    --border: #3a2e24;
+    --border-strong: #92806c;
+    --focus-ring: #eba878;
+  }
+}
+
+:root[data-theme="dark"][data-skin="warm"],
+:root[data-theme="dark"] [data-skin="warm"] {
+  --bg: #1a1410;
+  --surface: #241c16;
+  --sunken: #130e0b;
+  --text: #f1e7db;
+  --text-muted: #b9a693;
+  --accent: #eba878;
+  --accent-hover: #f3c19c;
+  --on-accent: #2a1408;
+  --border: #3a2e24;
+  --border-strong: #92806c;
+  --focus-ring: #eba878;
+}
+
+[data-skin="kontrast"] {
+  --bg: #ffffff;
+  --sunken: #eeeeee;
+  --text: #000000;
+  --text-muted: #383838;
+  --accent: #003d99;
+  --accent-hover: #002a6b;
+  --border: #6e6e6e;
+  --border-strong: #4a4a4a;
+  --danger: #8a1007;
+  --danger-bg: #ffffff;
+  --success: #0b4d24;
+  --success-bg: #ffffff;
+  --warning: #5c3d00;
+  --warning-bg: #ffffff;
+  --focus-ring: #003d99;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-skin="kontrast"],
+  :root:not([data-theme="light"]) [data-skin="kontrast"] {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --sunken: #1a1a1a;
+    --text: #ffffff;
+    --text-muted: #d4d4d4;
+    --accent: #8cbcff;
+    --accent-hover: #b3d3ff;
+    --on-accent: #000000;
+    --border: #8a8a8a;
+    --border-strong: #b0b0b0;
+    --danger: #ffa59b;
+    --danger-bg: #000000;
+    --success: #9be3b4;
+    --success-bg: #000000;
+    --warning: #ffd27a;
+    --warning-bg: #000000;
+    --focus-ring: #ffd84d;
+  }
+}
+
+:root[data-theme="dark"][data-skin="kontrast"],
+:root[data-theme="dark"] [data-skin="kontrast"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --sunken: #1a1a1a;
+  --text: #ffffff;
+  --text-muted: #d4d4d4;
+  --accent: #8cbcff;
+  --accent-hover: #b3d3ff;
+  --on-accent: #000000;
+  --border: #8a8a8a;
+  --border-strong: #b0b0b0;
+  --danger: #ffa59b;
+  --danger-bg: #000000;
+  --success: #9be3b4;
+  --success-bg: #000000;
+  --warning: #ffd27a;
+  --warning-bg: #000000;
+  --focus-ring: #ffd84d;
+}
 
 /* ---------- Basis ---------- */
 html {
