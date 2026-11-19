@@ -25,6 +25,21 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck install.sh docker/start.sh
+      - name: Caddyfile prüfen
+        run: >
+          docker run --rm -e APP_URL=https://hy.example.org -v "$PWD/docker/Caddyfile:/etc/caddy/Caddyfile:ro"
+          caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: Compose prüfen
+        run: |
+          printf 'APP_URL=https://hy.example.org\nSETUP_TOKEN=x\nMETRICS_TOKEN=x\nSESSION_SECRET=x\nCONFIG_KEY=x\n' > .env
+          docker compose config -q
+          docker compose -f compose.yaml -f docker/compose.image.yaml config -q
+
   docker:
     runs-on: ubuntu-latest
     steps:
