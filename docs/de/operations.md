@@ -21,7 +21,7 @@ Setzt du einen eigenen Reverse-Proxy davor, beachte:
 - Er muss den `Origin`-Header unverändert durchreichen, und `APP_URL` muss exakt der Adresse im Browser entsprechen (Schema, Host, Port).
 - Für `/embed/*` darf er keine eigenen Frame-Header (`X-Frame-Options`, `Content-Security-Policy`) setzen, sonst überschreibt er die Einbettungsrichtlinie.
 - Uploads (`/api/uploads`) und Import (`/api/import`) nicht puffern und nicht zeitlich begrenzen. Der Upload arbeitet in Teilen zu je 8 MiB, ein Anfragelimit des Proxys muss mindestens so groß sein.
-- Die Client-IP für die Rate-Limits kommt aus dem letzten `X-Forwarded-For`-Eintrag, aber nur, wenn die Verbindung von einer privaten Adresse kommt.
+- Die Client-IP für die Rate-Limits kommt aus dem letzten `X-Forwarded-For`-Eintrag, aber nur, wenn die Verbindung von einer privaten Adresse kommt. Steht vor Caddy ein weiterer Proxy, sehen alle Besucher aus Sicht von Caddy wie eine IP aus und teilen sich die Limits: in Caddy `trusted_proxies` auf diesen Proxy setzen und die API (Port 3001) wo möglich nur an 127.0.0.1 binden.
 
 ## Volumes
 

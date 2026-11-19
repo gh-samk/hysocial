@@ -64,7 +64,7 @@ export function setupRoutes(env: SetupEnv, db: Db, challenges: ChallengeStore) {
       userName: b.email,
       userDisplayName: b.name,
       userID: new TextEncoder().encode(ownerId),
-      authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
     return c.json({
       options,
@@ -142,7 +142,10 @@ export function setupRoutes(env: SetupEnv, db: Db, challenges: ChallengeStore) {
     });
     if (outcome === "gone") return c.json({ error: "gone" }, 410);
     if (outcome === "invalid") return c.json({ error: "token_invalid" }, 403);
-    return c.json({ recoveryCodes: codes.plain, csrf: startSession(c, db, env, ownerId) }, 201);
+    return c.json(
+      { recoveryCodes: codes.plain, csrf: startSession(c, db, env, ownerId, b.method) },
+      201,
+    );
   });
 
   return r;

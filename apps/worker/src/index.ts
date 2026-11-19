@@ -5,6 +5,7 @@ import {
   backupDue,
   BackupBusyError,
   openDb,
+  purgePasswordResets,
   purgeRateLimit,
   purgeStats,
   runBackup,
@@ -43,10 +44,11 @@ const purge = () => {
 purge();
 const purger = setInterval(purge, 24 * 3600_000);
 
-// Rate-Limit-Zähler: abgelaufene Zeilen alle 10 min löschen.
+// Rate-Limit-Zähler und alte Reset-Tokens: abgelaufene Zeilen alle 10 min löschen.
 const purgeLimits = () => {
   try {
     purgeRateLimit(db);
+    purgePasswordResets(db);
   } catch (e) {
     console.error("[worker] Rate-Limit aufräumen", e instanceof Error ? e.name : "unbekannt");
   }

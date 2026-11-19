@@ -89,6 +89,25 @@ describe("GET /api/files/:mediaId/:variant", () => {
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
   });
 
+  it("Zugriff über Sitzung (auch public, auch Original): private, no-store", async () => {
+    const f = await fixture();
+    for (const variant of ["web", "original"])
+      expect(
+        (await f.get(`/api/files/${f.pid}/${variant}`, {}, f.cookie)).headers.get("cache-control"),
+        variant,
+      ).toBe("private, no-store");
+  });
+
+  it("password: Link nach Passwortwechsel ungültig (Hash in der Signatur)", async () => {
+    const f = await fixture({ visibility: "password", passwordHash: "hash-alt" });
+    const q = new URLSearchParams(
+      signFile(env, f.pid, "web", Date.now(), undefined, "hash-alt"),
+    ).toString();
+    expect((await f.get(`/api/files/${f.pid}/web?${q}`)).status).toBe(200);
+    f.db.update(media).set({ passwordHash: "hash-neu" }).run();
+    expect((await f.get(`/api/files/${f.pid}/web?${q}`)).status).toBe(404);
+  });
+
   it("unlisted: 200 mit noindex und no-store", async () => {
     const f = await fixture({ visibility: "unlisted" });
     const res = await f.get(`/api/files/${f.pid}/web`);
@@ -98,10 +117,10 @@ describe("GET /api/files/:mediaId/:variant", () => {
   });
 
   it("password: ohne Signatur 404, mit gültiger 200, abgelaufen/fremde Variante 404", async () => {
-    const f = await fixture({ visibility: "password" });
+    const f = await fixture({ visibility: "password", passwordHash: "h" });
     expect((await f.get(`/api/files/${f.pid}/web`)).status).toBe(404);
     const q = (variant: string, now = Date.now()) =>
-      new URLSearchParams(signFile(env, f.pid, variant, now)).toString();
+      new URLSearchParams(signFile(env, f.pid, variant, now, undefined, "h")).toString();
     expect((await f.get(`/api/files/${f.pid}/web?${q("web")}`)).status).toBe(200);
     expect((await f.get(`/api/files/${f.pid}/original?${q("web")}`)).status).toBe(404);
     expect(
@@ -169,11 +188,13 @@ describe("GET /api/files/:mediaId/:variant", () => {
   it("S3-Adapter: 302 auf kurzlebige URL, nie cachebar", async () => {
     const f = await fixture({}, (s) => ({
       ...s,
-      presignGet: async (k, sec) => `https://s3.test/${k}?e=${sec}`,
+      presignGet: async (k, sec, type) => `https://s3.test/${k}?e=${sec}&t=${type}`,
     }));
     const res = await f.get(`/api/files/${f.pid}/web`);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toMatch(/^https:\/\/s3\.test\/media\/.+\/web\.mp4\?e=60$/);
+    expect(res.headers.get("location")).toMatch(
+      /^https:\/\/s3\.test\/media\/.+\/web\.mp4\?e=60&t=video\/mp4$/,
+    );
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const hidden = await fixture({ visibility: "private" }, (s) => ({
       ...s,

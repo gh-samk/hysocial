@@ -326,6 +326,37 @@ describe("Export", () => {
     expect((await i.send("GET", `/api/export/download?ticket=${t3}`)).status).toBe(404);
   });
 
+  it("Fehlversuche einer fremden IP auf das Konto sperren das Export-Ticket des Besitzers nicht", async () => {
+    const i = await instance();
+    for (let n = 0; n < 10; n++)
+      await i.call(
+        "POST",
+        "/api/auth/login",
+        { email: OWNER.email, password: "falsch-falsch-falsch" },
+        { ip: "192.0.2.10" },
+      );
+    expect((await i.send("POST", "/api/export/ticket")).status).toBe(200);
+  });
+
+  it("fehlendes Original: 409 missing_original mit publicId, vor dem Strom; Ticket verbraucht", async () => {
+    const i = await instance();
+    await i.add();
+    const id = await i.add();
+    const pid = i.db.select().from(media).where(eq(media.id, id)).get()!.publicId;
+    const orig = i.db
+      .select()
+      .from(mediaFile)
+      .where(eq(mediaFile.mediaId, id))
+      .all()
+      .find((f) => f.variant === "original")!;
+    await i.storage.delete(orig.storageKey);
+    const tk = await ticket(i);
+    const res = await i.send("GET", `/api/export/download?ticket=${tk}`);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "missing_original", publicId: pid });
+    expect((await i.send("GET", `/api/export/download?ticket=${tk}`)).status).toBe(404);
+  });
+
   it("Ticket-Antwort ist no-store; mehr als 5 Tickets pro Stunde: 429", async () => {
     const i = await instance();
     const first = await i.send("POST", "/api/export/ticket");

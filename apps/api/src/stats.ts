@@ -17,7 +17,7 @@ import { currentSession, type SessionEnv } from "./session.ts";
 export type StatsEnv = SessionEnv & Pick<Env, "APP_URL">;
 
 // Höchstens so viele Zähler-Schreibvorgänge je Medium und Minute: ein Skript kann die Zahlen nicht beliebig aufblähen.
-const CAP_PER_MINUTE = 600;
+const CAP_PER_MINUTE = 60;
 
 /** Geheimnis zwischen Web und API für den internen Zählaufruf (beide haben SESSION_SECRET); eigener Zweck "stats". */
 export const internalToken = (env: Pick<Env, "SESSION_SECRET">) =>

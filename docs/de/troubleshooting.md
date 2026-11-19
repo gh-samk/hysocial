@@ -51,11 +51,12 @@ Der Worker schreibt alle 10 Sekunden `/data/worker.heartbeat`; der Check schläg
 - Passkeys sind an die Domain aus `APP_URL` gebunden (nur der Hostname). Wechselt die Domain oder öffnest du die Instanz unter einem anderen Hostnamen, funktionieren vorhandene Passkeys nicht; melde dich mit Passwort oder Wiederherstellungscode an und lege neue an.
 - Passkeys brauchen HTTPS (Ausnahme: `localhost`) und einen unterstützten Browser oder ein Gerät mit Bildschirmsperre.
 - Fehler beim Anlegen im Browser: Gerät, Passwortmanager oder Browser-Einstellung. Der Ablauf wurde mit einem echten Gerät noch nicht geprüft, siehe [Status](../../README.md#status-und-bekannte-grenzen).
-- Zu viele Versuche: die Instanz sperrt nach Fehlversuchen kurz (`429`). Nach 15 Minuten läuft das Fenster ab.
+- Passkeys verlangen Nutzerverifizierung (PIN, Fingerabdruck oder Gesicht, `userVerification: required`). Ein Gerät ohne Bildschirmsperre kann keinen Passkey anlegen. Mit einem echten Gerät noch nicht geprüft.
+- Zu viele Versuche: die Instanz sperrt nach Fehlversuchen kurz (`429`), je IP-Adresse (und je IP und Konto beim Passwort). Nach 15 Minuten läuft das Fenster ab. Fehlversuche anderer Adressen sperren dich nicht aus; Passkey und Wiederherstellungscode bleiben unabhängig vom Konto-Zähler nutzbar.
 
 ## Passwort oder Zugang vergessen
 
-- **Wiederherstellungscode:** `/login/recovery` mit E-Mail und einem der zehn Codes. Jeder Code gilt einmal. Danach unter "Einstellungen" neues Passwort oder Passkey einrichten und die Codes neu erzeugen.
+- **Wiederherstellungscode:** `/login/recovery` mit E-Mail und einem der zehn Codes. Jeder Code gilt einmal. Danach unter "Einstellungen" neues Passwort oder Passkey einrichten und die Codes neu erzeugen. Das geht ohne das alte Passwort, solange die Anmeldung per Code höchstens 10 Minuten zurückliegt; danach verlangen diese Aktionen wieder das Passwort. Export, Import und das Entfernen von Zugängen verlangen weiter das Passwort.
 - **Reset per Mail:** nur wenn `SMTP_*` gesetzt ist. Der Link gilt 30 Minuten und einmal. Ohne SMTP gibt es keine Reset-Funktion.
 - **Alles verloren:** Es gibt kein Werkzeug, das Zugangsdaten über die Oberfläche oder per Befehl zurücksetzt. Halte Wiederherstellungscodes und Backups bereit. Ein Eingriff in die Datenbank ist nicht vorgesehen und nicht dokumentiert.
 - Ein Passwortwechsel (Einstellungen oder Reset) beendet alle Sitzungen.

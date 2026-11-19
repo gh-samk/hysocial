@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as robots } from "./robots.txt.ts";
+import { clearPublicAllCache } from "../lib/server.ts";
 import { GET as sitemap } from "./sitemap.xml.ts";
 
 type Ctx = Parameters<typeof sitemap>[0];
@@ -10,6 +11,7 @@ const ctx = (host: string) =>
   }) as unknown as Ctx;
 
 afterEach(() => {
+  clearPublicAllCache();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -43,11 +45,30 @@ describe("Sitemap und robots.txt", () => {
       "/api/public/media?cursor=c1",
       "/api/public/collections",
     ]);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
     expect(body).toContain("https://hy.example.org/c/cccccccccccccccc");
     expect(body).toContain("https://hy.example.org/p/aaaaaaaaaaaaaaaa");
     expect(body).toContain("https://hy.example.org/p/bbbbbbbbbbbbbbbb");
     expect(body).not.toContain("evil.example");
     expect(await (await robots(ctx("evil.example"))).text()).not.toContain("evil.example");
+  });
+
+  it("zweiter Abruf innerhalb von 60 s fragt die Beitragsliste nicht erneut ab, danach wieder", async () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let media = 0;
+    vi.stubGlobal("fetch", async (u: URL) => {
+      if (u.pathname === "/api/public/collections") return Response.json({ items: [] });
+      media++;
+      return Response.json({ items: [], nextCursor: null });
+    });
+    await sitemap(ctx("x"));
+    await sitemap(ctx("x"));
+    expect(media).toBe(1);
+    vi.setSystemTime(Date.now() + 61_000);
+    await sitemap(ctx("x"));
+    expect(media).toBe(2);
+    vi.useRealTimers();
   });
 
   it("ohne APP_URL oder bei API-Fehler 503 statt falscher Adressen", async () => {

@@ -101,7 +101,7 @@ export function authRoutes(
   r.post("/recovery", async (c) => {
     const body = await parse(c, z.object({ email, code: z.string().max(64) }));
     if (!body) return bad(c);
-    const keys = keysFor(c, body.email);
+    const keys = keysFor(c); // nur IP: 60 Bit Entropie, ein Konto-Zähler würde den Besitzer aussperren
     const exit = enter(c, keys);
     if (typeof exit !== "function") return exit;
     try {
@@ -112,7 +112,7 @@ export function authRoutes(
         return c.json({ error: "recovery_invalid" }, 401);
       }
       succeed(keys);
-      return c.json({ csrf: startSession(c, db, env, o.id), remaining });
+      return c.json({ csrf: startSession(c, db, env, o.id, "recovery"), remaining });
     } finally {
       exit();
     }
@@ -126,7 +126,7 @@ export function authRoutes(
     if (blocked) return blocked;
     const options = await generateAuthenticationOptions({
       rpID: rp.rpID,
-      userVerification: "preferred",
+      userVerification: "required",
     });
     return c.json({
       options,
@@ -175,7 +175,7 @@ export function authRoutes(
         return credentialsError(c);
       }
       db.update(credential).set({ counter: newCounter }).where(eq(credential.id, cred.id)).run();
-      return c.json({ csrf: startSession(c, db, env, cred.ownerId) });
+      return c.json({ csrf: startSession(c, db, env, cred.ownerId, "passkey") });
     } finally {
       exit();
     }
@@ -185,7 +185,7 @@ export function authRoutes(
   // Die Re-Auth gilt hier; /register ist über die an den Besitzer gebundene Challenge (5 Minuten) abgedeckt.
   r.post("/passkey/register-options", authed, async (c) => {
     const given = await parse(c, z.object({ currentPassword: z.string().max(256).optional() }));
-    const refused = await reauth(c, given?.currentPassword);
+    const refused = await reauth(c, given?.currentPassword, { recovery: true });
     if (refused) return refused;
     const o = db
       .select()
@@ -204,7 +204,7 @@ export function authRoutes(
       userDisplayName: o.name,
       userID: new TextEncoder().encode(o.id),
       excludeCredentials: existing.map((e) => ({ id: e.externalId! })),
-      authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
     return c.json({
       options,
@@ -256,7 +256,7 @@ export function authRoutes(
   // Klartext-Codes gibt es nur in dieser Antwort; sie werden nie geloggt oder gespeichert (nur Hashes).
   r.post("/recovery-codes", authed, async (c) => {
     const given = await parse(c, reauthBody);
-    const refused = await reauth(c, given?.currentPassword);
+    const refused = await reauth(c, given?.currentPassword, { recovery: true });
     if (refused) return refused;
     const recoveryCodes = await regenerateCodes(db, c.get("ownerId"));
     return c.json({ recoveryCodes }, 200, { "Cache-Control": "no-store" });
@@ -308,7 +308,7 @@ export function authRoutes(
       z.object({ password: newPassword, currentPassword: z.string().max(256).optional() }),
     );
     if (!body) return bad(c);
-    const refused = await reauth(c, body.currentPassword);
+    const refused = await reauth(c, body.currentPassword, { recovery: true });
     if (refused) return refused;
     const ownerId = c.get("ownerId");
     const hash = await hashSecret(body.password);
@@ -335,14 +335,17 @@ export function authRoutes(
       if (o) {
         const token = randomBytes(32).toString("base64url");
         const now = Date.now();
-        db.insert(passwordReset)
-          .values({
-            id: sha256(token),
-            ownerId: o.id,
-            expiresAt: new Date(now + RESET_TTL_MS),
-            createdAt: new Date(now),
-          })
-          .run();
+        db.transaction((tx) => {
+          dropOpenResets(tx, o.id); // ein neuer Reset macht ältere offene Links ungültig
+          tx.insert(passwordReset)
+            .values({
+              id: sha256(token),
+              ownerId: o.id,
+              expiresAt: new Date(now + RESET_TTL_MS),
+              createdAt: new Date(now),
+            })
+            .run();
+        });
         const link = new URL("/reset", env.APP_URL); // Host nie aus dem Request
         link.searchParams.set("token", token);
         // Nicht abwarten: die Antwortzeit verrät sonst, ob das Konto existiert. Fehler ohne Token/Adresse loggen.
@@ -400,8 +403,15 @@ export function authRoutes(
   return r;
 }
 
-/** Ersetzt (oder legt an) das Passwort-Credential; alte Sitzungen räumt der Aufrufer ab. */
+const dropOpenResets = (db: Pick<Db, "delete">, ownerId: string) =>
+  db
+    .delete(passwordReset)
+    .where(and(eq(passwordReset.ownerId, ownerId), isNull(passwordReset.usedAt)))
+    .run();
+
+/** Ersetzt (oder legt an) das Passwort-Credential und macht offene Reset-Links ungültig; alte Sitzungen räumt der Aufrufer ab. */
 function setPassword(db: Pick<Db, "delete" | "insert">, ownerId: string, hash: string) {
+  dropOpenResets(db, ownerId);
   db.delete(credential)
     .where(and(eq(credential.ownerId, ownerId), eq(credential.type, "password")))
     .run();

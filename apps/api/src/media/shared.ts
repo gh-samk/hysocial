@@ -23,10 +23,10 @@ export function mediaViews(env: SessionEnv & Pick<Env, "APP_URL">, db: Db) {
     await next();
   });
 
-  const fileUrl = (pid: string, variant: string, signed: boolean) => {
+  const fileUrl = (pid: string, variant: string, signed: boolean, passwordHash?: string | null) => {
     const url = `${base}/api/files/${pid}/${variant}`;
     if (!signed) return url;
-    const q = signFile(env, pid, variant, Date.now());
+    const q = signFile(env, pid, variant, Date.now(), undefined, passwordHash ?? "");
     return `${url}?exp=${q.exp}&sig=${q.sig}`;
   };
   /** Je Medium eine Vorschau-URL (thumb vor poster vor cover); die Datei-Route prüft die Rechte erneut. */

@@ -50,7 +50,9 @@ export function s3Storage(client: S3Client, bucket: string): Storage {
     async delete(key) {
       await client.send(new DeleteObjectCommand(k(key)));
     },
-    presignGet: (key, expiresSec) =>
-      getSignedUrl(client, new GetObjectCommand(k(key)), { expiresIn: expiresSec }),
+    presignGet: (key, expiresSec, contentType) =>
+      getSignedUrl(client, new GetObjectCommand({ ...k(key), ResponseContentType: contentType }), {
+        expiresIn: expiresSec,
+      }),
   };
 }

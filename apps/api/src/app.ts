@@ -54,6 +54,13 @@ export function createApp(
     c.header("X-Frame-Options", "DENY");
     if (!c.res.headers.has("content-security-policy"))
       c.header("Content-Security-Policy", "frame-ancestors 'none'");
+    // Antworten mit Sitzung (auth, media, Admin) nie zwischenspeichern; Dateien setzen ihre eigenen Header,
+    // öffentliche Listen und oEmbed entscheidet der Aufrufer.
+    if (
+      !c.res.headers.has("cache-control") &&
+      !/^\/api\/(files|public|oembed)(\/|$)/.test(c.req.path)
+    )
+      c.header("Cache-Control", "no-store");
   });
 
   // CSRF, Teil 1: zustandsändernde Anfragen müssen vom eigenen Ursprung kommen (Browser senden Origin immer bei POST/PUT).

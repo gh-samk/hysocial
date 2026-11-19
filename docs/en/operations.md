@@ -21,7 +21,7 @@ If you put your own reverse proxy in front, note:
 - It must pass the `Origin` header unchanged, and `APP_URL` must match the address in the browser exactly (scheme, host, port).
 - For `/embed/*` it must not set its own frame headers (`X-Frame-Options`, `Content-Security-Policy`), or it overrides the embed policy.
 - Do not buffer or time-limit uploads (`/api/uploads`) and import (`/api/import`). Uploads go in parts of 8 MiB each, so a request size limit must be at least that.
-- The client IP for the rate limits comes from the last `X-Forwarded-For` entry, but only if the connection comes from a private address.
+- The client IP for the rate limits comes from the last `X-Forwarded-For` entry, but only if the connection comes from a private address. If another proxy sits in front of Caddy, all visitors look like one IP to Caddy and share the limits: set `trusted_proxies` in Caddy to that proxy and bind the API (port 3001) to 127.0.0.1 where possible.
 
 ## Volumes
 

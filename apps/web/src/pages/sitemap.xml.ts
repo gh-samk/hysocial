@@ -11,6 +11,11 @@ export const GET: APIRoute = async ({ url }) => {
   const p = url.searchParams.get("page");
   const body = sitemapXml(origin, items, p === null ? undefined : Number(p), cols.items);
   return body
-    ? new Response(body, { headers: { "content-type": "application/xml; charset=utf-8" } })
+    ? new Response(body, {
+        headers: {
+          "content-type": "application/xml; charset=utf-8",
+          "cache-control": "public, max-age=300",
+        },
+      })
     : new Response("not found", { status: 404 });
 };

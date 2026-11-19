@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { eq, inArray, lte, sql } from "drizzle-orm";
-import { rateLimit, type Db } from "@hysocial/db";
+import { RATE_LIMIT_MAX_WINDOW_MS, rateLimit, type Db } from "@hysocial/db";
 
 export const WINDOW_MS = 15 * 60_000;
 
@@ -50,9 +50,10 @@ export function recordFailure(
   windowMs = WINDOW_MS,
 ) {
   const keys = rawKeys.map(rateKey);
-  // Aufräumen nie nach dem kürzeren Fenster: sonst verschwinden die längeren Sperren anderer Schlüssel.
+  // Aufräumen nie nach dem eigenen (kürzeren) Fenster: sonst verschwinden die längeren Sperren anderer Schlüssel
+  // (z. B. das 1-Stunden-Export-Ticket). Grenze ist das längste Fenster überhaupt.
   db.delete(rateLimit)
-    .where(lte(rateLimit.windowStart, new Date(now - Math.max(windowMs, WINDOW_MS))))
+    .where(lte(rateLimit.windowStart, new Date(now - RATE_LIMIT_MAX_WINDOW_MS)))
     .run();
   for (const key of keys) {
     db.insert(rateLimit)

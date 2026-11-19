@@ -87,6 +87,11 @@ describe("s3Storage", () => {
     expect(url.pathname).toBe(`/bkt/${key}`);
   });
 
+  it("presignGet setzt den Content-Type der Antwort aus der Mime-Angabe", async () => {
+    const url = new URL(await s3Storage(client, "bkt").presignGet!(key, 60, "video/mp4"));
+    expect(url.searchParams.get("response-content-type")).toBe("video/mp4");
+  });
+
   it("put/get/stat/delete gegen Fake-Client", async () => {
     const calls: { name: string; input: Record<string, unknown> }[] = [];
     let stored = false;
