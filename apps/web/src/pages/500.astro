@@ -1,15 +1,6 @@
 ---
-import { createT } from "@hysocial/i18n";
-import Base from "../layouts/Base.astro";
+import NotFound from "../components/NotFound.astro";
 import { localeOf } from "../lib/server.ts";
-
-const locale = localeOf(Astro);
-const t = createT(locale);
 ---
 
-<Base locale={locale} title={t("errors.server")}>
-  <div class="card">
-    <h1>{t("errors.server")}</h1>
-    <a href={`/?lang=${locale}`}>{t("app.back")}</a>
-  </div>
-</Base>
+<NotFound locale={localeOf(Astro)} variant="server" />

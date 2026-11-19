@@ -7,6 +7,8 @@ import { ORIGIN } from "../test-helpers.ts";
 
 const put = (f: Awaited<ReturnType<typeof fixture>>, body: unknown) =>
   f.req("PUT", "/api/settings/site", body, true);
+const patch = (f: Awaited<ReturnType<typeof fixture>>, body: unknown) =>
+  f.req("PATCH", "/api/settings/site", body, true);
 const site = async (f: Awaited<ReturnType<typeof fixture>>) =>
   (await (await f.req("GET", "/api/public/site")).json()) as Record<string, unknown>;
 
@@ -45,6 +47,7 @@ describe("Instanzprofil", () => {
         "embedPolicy",
         "explicit",
         "language",
+        "theme",
         "title",
       ].sort(),
     );
@@ -77,6 +80,67 @@ describe("Instanzprofil", () => {
     await put(f, { title: "Nochmal" }); // zweites Speichern ersetzt, keine zweite Zeile
     expect(f.db.select().from(instanceProfile).all()).toHaveLength(1);
     expect(await site(f)).toMatchObject({ title: "Nochmal", embedPolicy: "any", embedOrigins: [] });
+  });
+
+  it("PATCH ändert nur gesendete Felder, Theme und Zähler erscheinen (Theme öffentlich)", async () => {
+    const f = await fixture();
+    await put(f, { title: "Show", description: "Text", embedPolicy: "off" });
+    const res = await patch(f, { theme: "warm", statsEnabled: false });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      title: "Show",
+      description: "Text",
+      embedPolicy: "off",
+      theme: "warm",
+      statsEnabled: false,
+    });
+    expect((await patch(f, { title: " Neu ", language: "en" })).status).toBe(200);
+    expect(await site(f)).toMatchObject({ title: "Neu", language: "en", theme: "warm" });
+    expect(f.db.select().from(instanceProfile).get()).toMatchObject({
+      theme: "warm",
+      statsEnabled: false,
+      embedPolicy: "off",
+    });
+    expect(JSON.stringify(await site(f))).not.toContain("statsEnabled");
+    // PUT lässt Theme und Zähler-Schalter unberührt
+    await put(f, { title: "Nochmal" });
+    expect(f.db.select().from(instanceProfile).get()).toMatchObject({
+      theme: "warm",
+      statsEnabled: false,
+    });
+  });
+
+  it("PATCH ohne gespeicherte Zeile: Titel = Besitzername, Standardwerte bleiben", async () => {
+    const f = await fixture();
+    expect((await patch(f, { theme: "kontrast" })).status).toBe(200);
+    expect(await site(f)).toMatchObject({ title: "Sam", theme: "kontrast", embedPolicy: "any" });
+  });
+
+  it("PATCH: ungültiges Theme, leerer Titel, zu langer Titel, leerer Body, fremdes Feld: 400", async () => {
+    const f = await fixture();
+    const bad: unknown[] = [
+      { theme: "neon" },
+      { theme: 1 },
+      { title: "  " },
+      { title: "x".repeat(121) },
+      { statsEnabled: "ja" },
+      { language: "fr" },
+      {},
+      { description: "nicht hier" },
+    ];
+    for (const b of bad) expect((await patch(f, b)).status, JSON.stringify(b)).toBe(400);
+    expect(f.db.select().from(instanceProfile).all()).toHaveLength(0);
+  });
+
+  it("PATCH braucht Session (401) und CSRF (403)", async () => {
+    const f = await fixture();
+    expect((await f.req("PATCH", "/api/settings/site", { theme: "warm" })).status).toBe(401);
+    const res = await f.app.request("/api/settings/site", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", origin: ORIGIN, cookie: f.cookie },
+      body: JSON.stringify({ theme: "warm" }),
+    });
+    expect(res.status).toBe(403);
   });
 
   it("ungültige Eingaben: 400, nichts gespeichert", async () => {

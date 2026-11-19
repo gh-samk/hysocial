@@ -11,6 +11,7 @@ import {
   type PublicItem,
   type PublicPage,
 } from "./public.ts";
+import { parseTheme, type Theme } from "./settings.ts";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:3001";
 const fallback: Locale = isLocale(process.env.DEFAULT_LOCALE) ? process.env.DEFAULT_LOCALE : "de";
@@ -196,6 +197,11 @@ export const publicTag = (tag: string, cursor?: string | null) =>
   );
 
 export const publicSite = () => apiJson<FeedSite>("/api/public/site");
+
+/** Farbwelt der Instanz für `data-skin` am Wurzelelement; undefined, wenn die API nicht antwortet (dann gilt der Standard ohne Attribut). */
+export async function siteTheme(): Promise<Theme | undefined> {
+  return parseTheme((await apiJson<{ theme?: unknown }>("/api/public/site")).data?.theme);
+}
 
 /** Feed-Einträge (public + ready, höchstens 50); status 404 bei unbekannter oder nicht öffentlicher Sammlung. */
 export const publicFeedItems = (params: { type?: MediaType; collection?: string }) =>

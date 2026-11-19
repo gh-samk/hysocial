@@ -49,7 +49,6 @@ const nav = [
               <li>
                 <a href={`${href}?lang=${locale}`} aria-current={id === current ? "page" : undefined}>
                   <span>{t(key)}</span>
-                  {id === "settings" && <span class="soon">{t("admin.navSoon")}</span>}
                 </a>
               </li>
             ))

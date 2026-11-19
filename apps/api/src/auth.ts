@@ -217,7 +217,10 @@ export function authRoutes(
   });
 
   r.post("/passkey/register", authed, async (c) => {
-    const body = await parse(c, challengeResponse);
+    const body = await parse(
+      c,
+      challengeResponse.extend({ label: z.string().trim().max(40).optional() }),
+    );
     if (!body) return bad(c);
     const pending = challenges.take(body.challengeId, "register");
     if (!pending || pending.ownerId !== c.get("ownerId")) return bad(c);
@@ -238,6 +241,7 @@ export function authRoutes(
           externalId: id,
           secret: b64(publicKey),
           counter,
+          label: body.label || null,
           createdAt: new Date(),
         })
         .run();

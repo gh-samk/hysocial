@@ -1,0 +1,42 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import Base from "../layouts/Base.astro";
+
+interface Props {
+  locale: Locale;
+  /** server = 500-Seite: Texte aus error.*, Standard-Farbwelt, kein API-Aufruf, kein Link zur Suche. */
+  variant?: "notFound" | "server";
+}
+const { locale, variant = "notFound" } = Astro.props;
+const t = createT(locale);
+const server = variant === "server";
+Astro.response.status = server ? 500 : 404;
+const k = server
+  ? ({ code: "error.code", title: "error.title", body: "error.body", home: "error.home" } as const)
+  : ({ code: "notFound.code", title: "notFound.title", body: "notFound.body", home: "notFound.home" } as const);
+---
+
+<Base locale={locale} title={t(k.title)} skin={server ? "standard" : undefined}>
+  <div class="status-page">
+    <p class="status-code">{t(k.code)}</p>
+    <h1 tabindex="-1" data-focus-first>{t(k.title)}</h1>
+    <p>{t(k.body)}</p>
+    <div class="status-actions">
+      {server && <button type="button" class="btn btn-primary" data-reload hidden>{t("error.reload")}</button>}
+      <a class={`btn ${server ? "btn-secondary" : "btn-primary"}`} href={`/?lang=${locale}`}>{t(k.home)}</a>
+      {!server && <a class="text-link" href={`/search?lang=${locale}`}>{t("notFound.search")}</a>}
+    </div>
+  </div>
+  {
+    server && (
+      <script>
+        // Ohne JS entfällt die Schaltfläche (hidden bleibt).
+        const reload = document.querySelector<HTMLButtonElement>("[data-reload]");
+        if (reload) {
+          reload.hidden = false;
+          reload.addEventListener("click", () => location.reload());
+        }
+      </script>
+    )
+  }
+</Base>

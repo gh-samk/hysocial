@@ -252,19 +252,42 @@ describe("Passkey hinzufügen (angemeldet)", () => {
         await t.call(
           "POST",
           "/api/auth/passkey/register",
-          { challengeId, response: { id: "cred-2" } },
+          { challengeId, response: { id: "cred-2" }, label: "  Laptop " },
           { cookie, csrf },
         )
       ).status,
     ).toBe(204);
+    const rows = t.db.select().from(credential).all();
+    expect(rows.map((c) => c.type).sort()).toEqual(["passkey", "password"]);
+    expect(rows.find((c) => c.type === "passkey")?.label).toBe("Laptop");
+  });
+
+  it("Name länger als 40 Zeichen: 400, Credential wird nicht angelegt", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    const { challengeId } = (await (
+      await t.call(
+        "POST",
+        "/api/auth/passkey/register-options",
+        { currentPassword: OWNER.password },
+        { cookie, csrf },
+      )
+    ).json()) as { challengeId: string };
+    reg.mockResolvedValue(registered);
+    const res = await t.call(
+      "POST",
+      "/api/auth/passkey/register",
+      { challengeId, response: { id: "cred-3" }, label: "x".repeat(41) },
+      { cookie, csrf },
+    );
+    expect(res.status).toBe(400);
     expect(
       t.db
         .select()
         .from(credential)
         .all()
-        .map((c) => c.type)
-        .sort(),
-    ).toEqual(["passkey", "password"]);
+        .map((c) => c.type),
+    ).toEqual(["password"]);
   });
 
   it("verlangt Re-Auth: ohne/mit falschem Passwort 403, ohne Passwort nur mit frischer Session", async () => {
