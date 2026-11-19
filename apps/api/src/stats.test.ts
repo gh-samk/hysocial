@@ -217,6 +217,21 @@ describe("Wiedergaben (Datei-Route)", () => {
     expect(f.total("plays", id)).toBe(1);
   });
 
+  it("Bots, curl und leerer User-Agent zählen keine Wiedergabe (lokal und S3)", async () => {
+    for (const over of [
+      undefined,
+      (s: Storage): Storage => ({ ...s, presignGet: async (k) => `https://s3.test/${k}` }),
+    ]) {
+      const f = await fixture(over);
+      const { id, pid } = await f.add();
+      for (const ua of ["curl/8.4", "Googlebot/2.1", ""])
+        await f.file(pid, "", { headers: { "user-agent": ua } });
+      expect(f.total("plays", id)).toBe(0);
+      await f.file(pid);
+      expect(f.total("plays", id)).toBe(1);
+    }
+  });
+
   it("Embed-URL (?e=1), HEAD, andere Varianten und der Besitzer zählen nicht", async () => {
     const f = await fixture();
     const { id, pid } = await f.add();

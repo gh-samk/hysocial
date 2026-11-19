@@ -63,6 +63,7 @@ Bekannte Grenzen:
 - Das Backup liegt auf derselben Platte wie die Daten und deckt keine Medien ab; Medien und `.env` sicherst du getrennt.
 - Der Export enthält nur Originale, kein Konto, keine Statistik; der Import ist additiv.
 - Die API läuft mit `tsx`, `node_modules` samt Entwicklungsabhängigkeiten bleiben im Image.
+- Video- und Reel-Beiträge haben keine Untertitelspur (WCAG 1.2.2), die App bietet noch keine Untertitel-Funktion. Betreiber mit gesprochenen Inhalten liefern Untertitel oder ein Transkript im Beitragstext selbst nach.
 - Die Statistik ist grob (Bot-Erkennung per Heuristik, Näherungswerte).
 - `CONFIG_KEY` ist Pflicht, wird in dieser Version aber nicht verwendet.
 
@@ -117,6 +118,7 @@ Known limits:
 - The backup sits on the same disk as the data and does not cover media; back up media and `.env` separately.
 - The export contains only originals, no account, no statistics; the import is additive.
 - The API runs with `tsx`; `node_modules` including development dependencies stays in the image.
+- Video and reel posts have no caption track (WCAG 1.2.2) and the app has no captions feature yet. Operators with spoken content should add captions or a transcript in the post text themselves.
 - Statistics are coarse (bot detection by heuristic, approximate numbers).
 - `CONFIG_KEY` is required but not used in this version.
 

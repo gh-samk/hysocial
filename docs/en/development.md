@@ -41,6 +41,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - No new dependencies without a reason. No secrets in the repo.
 - **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:` ...), also for the PR title. release-please derives versions and changelog from them. Before 1.0 a breaking change only bumps the minor version.
 - Accessibility: the repeatable check (`pnpm a11y`) and the manual checklist belong to the `e2e/` package and `docs/a11y-checklist.md`; they are introduced separately from the rest of the docs.
+- Browser for `pnpm a11y` and `pnpm e2e`: the default is the installed Google Chrome (no download). `E2E_CHANNEL=chromium` uses the bundled Playwright Chromium (run `pnpm e2e:install` once first), `E2E_CHANNEL=msedge` Microsoft Edge. If the browser is missing, the run stops with a hint; nothing is ever downloaded automatically.
 
 ## Docker locally
 

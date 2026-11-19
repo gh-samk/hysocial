@@ -17,7 +17,11 @@ if (!["localhost", "127.0.0.1", "[::1]"].includes(host) && process.env.ALLOW_REM
   );
 }
 
+// Standard: installiertes Google Chrome (kein Download). E2E_CHANNEL=chromium nutzt das gebündelte Playwright-Chromium (pnpm e2e:install), msedge ist möglich.
+const channel = process.env.E2E_CHANNEL || "chrome";
+
 export default defineConfig({
+  globalSetup: "./global-setup.mjs",
   testDir: "./specs",
   testMatch: "*.spec.ts",
   fullyParallel: false,
@@ -25,6 +29,12 @@ export default defineConfig({
   timeout: 90_000,
   reporter: [["list"]],
   outputDir: join(tmpdir(), "hysocial-e2e"),
-  use: { baseURL: base, locale: "de-DE", trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  expect: { timeout: 10_000 },
+  use: { baseURL: base, actionTimeout: 15_000, locale: "de-DE", trace: "retain-on-failure" },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], ...(channel === "chromium" ? {} : { channel }) },
+    },
+  ],
 });

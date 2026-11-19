@@ -3,8 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
-import { chromium } from "playwright";
-import { env, jsonGetter, login, resolve, t } from "./lib.mjs";
+import { env, jsonGetter, launchBrowser, login, resolve, t } from "./lib.mjs";
 
 const out = (s) => process.stdout.write(`${s}\n`);
 const TABBABLE =
@@ -23,6 +22,7 @@ const describeFocus = () => {
       (e.id ? `#${e.id}` : "") +
       `:${(e.getAttribute("aria-label") || e.textContent || e.getAttribute("href") || "").trim().slice(0, 40)}`,
     seen: Number(e.dataset.kbSeen),
+    media: e.tagName === "VIDEO" || e.tagName === "AUDIO", // native Steuerleiste: mehrere Tab-Stopps in einem Element
     inViewport:
       r.width > 0 &&
       r.height > 0 &&
@@ -30,31 +30,57 @@ const describeFocus = () => {
       r.right > 0 &&
       r.top < innerHeight &&
       r.left < innerWidth,
-    ring: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== "none",
+    ring:
+      (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) ||
+      s.boxShadow !== "none" ||
+      // Ring am Behälter (z. B. Tag-Eingabe mit :focus-within) zählt als Fokusindikator
+      [e.parentElement, e.parentElement?.parentElement].some((p) => {
+        const c = p && p.matches(":focus-within") ? getComputedStyle(p) : null;
+        return c && c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0;
+      }),
   };
 };
+
+/**
+ * Seiten mit data-focus-first (Suche, 404) legen den Fokus beim Laden mitten ins Dokument. Mit Shift+Tab zurück zum
+ * ersten Bedienelement (dem Skip-Link); liefert true, wenn der Fokus dort steht (dann entfällt der erste Tab).
+ */
+async function toStart(page, maxTabs = 250) {
+  if (!(await page.evaluate(() => Boolean(document.querySelector("[data-focus-first]")))))
+    return false;
+  for (let i = 0; i < maxTabs; i++) {
+    const atStart = await page.evaluate(
+      (sel) => document.activeElement === document.querySelector(sel),
+      TABBABLE,
+    );
+    if (atStart) return true;
+    await page.keyboard.press("Shift+Tab");
+  }
+  return false;
+}
 
 async function tabRun(page, maxTabs, problems, where) {
   const keys = new Set();
   let steps = 0;
+  if (await toStart(page, maxTabs)) await page.evaluate(describeFocus); // Skip-Link zählt als besucht
   for (; steps < maxTabs; steps++) {
     await page.keyboard.press("Tab");
     const f = await page.evaluate(describeFocus);
     if (f.body) break; // Fokus verlässt die Seite: Zyklus vollständig
-    if (f.seen > 1) {
-      if (f.seen > 2) problems.push(`${where}: Fokus-Fang bei ${f.key}`);
+    if (f.seen > (f.media ? 12 : 1)) {
+      if (f.seen > (f.media ? 13 : 2)) problems.push(`${where}: Fokus-Fang bei ${f.key}`);
       break;
     }
     keys.add(f.key);
     if (!f.inViewport) problems.push(`${where}: Fokus nicht sichtbar im Fenster: ${f.key}`);
-    if (!f.ring) problems.push(`${where}: kein Fokusindikator: ${f.key}`);
+    if (!f.ring && !f.media) problems.push(`${where}: kein Fokusindikator: ${f.key}`);
   }
   if (steps >= maxTabs) problems.push(`${where}: nach ${maxTabs} Tabs kein Ende der Tab-Folge`);
   const rest = await page.evaluate(
     (sel) =>
       [...document.querySelectorAll(sel)].filter(
         (n) =>
-          n.getClientRects().length &&
+          n.checkVisibility({ visibilityProperty: true }) && // geschlossene Menüs (visibility:hidden) zählen nicht
           !n.closest("dialog:not([open]),[inert]") &&
           !n.dataset.kbSeen &&
           !n.disabled &&
@@ -66,7 +92,7 @@ async function tabRun(page, maxTabs, problems, where) {
 }
 
 async function skipLink(page, problems, where) {
-  await page.keyboard.press("Tab");
+  if (!(await toStart(page))) await page.keyboard.press("Tab");
   const link = page.getByRole("link", { name: t("app.skipToContent") });
   const box = await link.boundingBox().catch(() => null);
   const focused = await link.evaluate((n) => n === document.activeElement).catch(() => false);
@@ -75,10 +101,14 @@ async function skipLink(page, problems, where) {
     return problems.push(`${where}: Skip-Link bei Fokus nicht sichtbar`);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
+  // Ohne Bedienelemente im Hauptbereich (z. B. ungültiger Einrichtungslink) landet der Fokus zu Recht dahinter.
   const inMain = await page.evaluate(
-    () =>
+    (sel) =>
       Boolean(document.activeElement?.closest("main,#main")) ||
-      document.activeElement?.id === "main",
+      document.activeElement?.id === "main" ||
+      (globalThis.location.hash === "#main" &&
+        !document.querySelector(`main :is(${sel}), #main :is(${sel})`)),
+    TABBABLE,
   );
   if (!inMain) problems.push(`${where}: Skip-Link bringt den Fokus nicht in #main`);
 }
@@ -89,15 +119,23 @@ async function dialogCheck(page, trigger, problems, where) {
   await button.focus();
   await page.keyboard.press("Enter");
   const dialog = page.locator("dialog[open]");
+  // Manche Dialoge öffnen erst nach einer Server-Antwort (Re-Auth beim Export).
+  await dialog.waitFor({ timeout: 3000 }).catch(() => {});
   if (!(await dialog.count())) return problems.push(`${where}: Dialog öffnet nicht per Tastatur`);
+  // Fokus auf der Browser-Oberfläche (activeElement = body) ist bei modalen Dialogen normal; ein Element außerhalb nicht.
+  const outside = () =>
+    page.evaluate(() => {
+      const e = document.activeElement;
+      return Boolean(e && e !== document.body && !e.closest("dialog[open]"));
+    });
   const inside = () =>
     page.evaluate(() => Boolean(document.activeElement?.closest("dialog[open]")));
   if (!(await inside())) problems.push(`${where}: Fokus startet nicht im Dialog`);
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");
-    if (!(await inside()))
-      return problems.push(`${where}: Fokus verlässt den Dialog (Tab ${i + 1})`);
+    if (await outside()) return problems.push(`${where}: Fokus verlässt den Dialog (Tab ${i + 1})`);
   }
+  if (!(await inside())) await page.keyboard.press("Tab"); // aus der Browser-Oberfläche zurück in den Dialog
   await page.keyboard.press("Escape");
   if (await dialog.count()) return problems.push(`${where}: Esc schließt den Dialog nicht`);
   if (!(await button.evaluate((n) => n === document.activeElement)))
@@ -108,7 +146,7 @@ async function main() {
   const cfg = env();
   const spec = JSON.parse(readFileSync(new URL("./routes.json", import.meta.url), "utf8"));
   const kb = spec.keyboard;
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   const problems = [];
   const notes = [];
   try {
@@ -134,7 +172,7 @@ async function main() {
         await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         if (!route.noSkipLink) {
           await skipLink(page, problems, where);
-          await page.reload({ waitUntil: "load" }); // frischer Start für die Tab-Folge
+          await page.goto(`${cfg.base}${path}${sep}lang=de`, { waitUntil: "load" }); // ohne #main: frischer Start für die Tab-Folge
         }
         const r = await tabRun(page, kb.maxTabs, problems, where);
         if (r.unreached)
@@ -142,7 +180,8 @@ async function main() {
             `${where}: ${r.unreached} Elemente nicht per Tab erreicht (prüfen: Absicht oder Fokus-Fang?)`,
           );
         for (const d of kb.dialogs.filter((x) => x.route === route.name)) {
-          await page.reload({ waitUntil: "load" });
+          await page.goto(`${cfg.base}${path}${sep}lang=de`, { waitUntil: "load" });
+          await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
           await dialogCheck(page, d.trigger, problems, `${where} Dialog ${d.trigger}`);
         }
         await ctx.close();

@@ -5,11 +5,16 @@ Ergänzt `pnpm a11y` (axe, WCAG 2.2 AA, Tastaturdurchlauf). Automatik findet nur
 ## Automatisch vorab
 
 ```sh
-pnpm e2e:install   # einmalig: lädt Chromium, nur auf Entwicklungsrechnern
+# Standard: installiertes Google Chrome (kein Download). E2E_CHANNEL=msedge ist möglich.
+# Ohne Chrome: pnpm e2e:install (lädt Chromium, nur Entwicklungsrechner), dann E2E_CHANNEL=chromium.
 BASE_URL=http://localhost:4321 ADMIN_EMAIL=… ADMIN_PASSWORD=… pnpm a11y
 ```
 
 Zugangsdaten kommen nur aus der Umgebung und stehen nie im Repo. Berichte (JSON und Text) landen in `$TMPDIR/hysocial-a11y` oder unter `A11Y_OUT`. Exit-Code 1 bei `serious` oder `critical`. `pnpm --filter @hysocial/e2e a11y:self-check` beweist, dass der Lauf Fehler findet.
+
+Der Lauf prüft jede Ansicht in drei Farbwelten (`standard`, `warm`, `kontrast`) × Hell/Dunkel × 375/768/1280 px. Dafür stellt er die Einstellung "Farbwelt" der Testinstanz um und am Ende auf `standard` zurück: nur gegen eine Testinstanz laufen lassen. Das Tastaturskript läuft danach (`pnpm a11y` startet beide).
+
+Die Browser-Szenarien (`pnpm e2e`) brauchen dieselbe Umgebung plus `SETUP_TOKEN` für eine frische Instanz. Sie legen Testbeiträge selbst an (kleine Dateien aus `e2e/fixtures/`), der Worker muss laufen. Export-Tickets sind auf 5 je Stunde begrenzt, ein Gesamtlauf braucht 3: ein zweiter Lauf binnen einer Stunde überspringt die Export-Szenarien (oder die Zähler der Testinstanz leeren). Der Passwort-Reset über Mail und ein echter Passkey mit Gerät sind nicht automatisierbar.
 
 ## Screenreader
 

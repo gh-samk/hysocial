@@ -74,9 +74,9 @@ describe("shouldCount", () => {
     expect(shouldCount({ ...file(), embed: true })).toBe(false);
   });
 
-  it("Datei: nur GET, nur web/display, nur vom Anfang", () => {
+  it("Datei: nur GET, nur web, nur vom Anfang", () => {
     expect(shouldCount(file())).toBe(true);
-    expect(shouldCount(file(undefined, "display"))).toBe(true);
+    expect(shouldCount(file(undefined, "display"))).toBe(false); // Bilder zählen nur Aufrufe
     expect(shouldCount(file("bytes=0-"))).toBe(true);
     expect(shouldCount(file("bytes=0-1023"))).toBe(true);
     expect(shouldCount(file("bytes=1000-"))).toBe(false);

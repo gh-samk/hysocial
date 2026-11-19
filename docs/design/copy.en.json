@@ -756,7 +756,7 @@
   "import": {
     "title": "Import",
     "intro": "Load a HySocial archive, for example when moving. The import adds and never overwrites.",
-    "noteAdditive": "Existing posts stay unchanged. If a post is already here, a second copy is created.",
+    "noteAdditive": "Posts and collections are added, existing ones stay unchanged. Importing the same archive twice creates duplicates.",
     "noteProcessing": "Afterwards the background service rebuilds image sizes and video formats. This can take a while. You can follow it under “Media”.",
     "noteNever": "Sign-in data and statistics are never imported.",
     "choose": "Choose archive",

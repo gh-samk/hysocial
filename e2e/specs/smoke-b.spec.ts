@@ -1,41 +1,308 @@
-// Rauchtest B (Browser-Teil), Plan docs/plans/M3-betrieb.md. Nicht Gebautes steht als fixme mit Schritten.
-import { scenario } from "./helpers.ts";
+// Rauchtest B (Browser-Teil), Plan docs/plans/M3-betrieb.md. Läuft gegen eine Testinstanz mit Besitzer (flow.spec.ts legt ihn an).
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Page } from "playwright/test";
+import { api, axeSerious, cfg, countMedia, ensurePublic, label, login, t } from "./helpers.ts";
 
-scenario("Einstellungsseite komplett per Tastatur bedienen", [
-  "Anmelden",
-  "/admin/settings nur mit Tab, Leertaste, Enter, Pfeiltasten bedienen",
-  "Theme wählen, Instanzname ändern, Speichern, Meldung per Statusbereich angekündigt",
-]);
-scenario("Re-Auth-Dialog: öffnen, falsches Passwort, Esc, Fokus zurück", [
-  "Passwort ändern oder Export auslösen",
-  "falsches Passwort: Fehlermeldung am Feld, Fokus im Feld",
-  "Esc schließt, Fokus auf dem Auslöser",
-]);
-scenario("Theme-Wechsel Hell/Dunkel/System × drei Themes in allen Ansichten bei 375/768/1280 px", [
-  "PATCH /api/settings/site theme=standard|warm|kontrast",
-  "Umschalter Hell/Dunkel/System je Ansicht",
-  "kein Überlauf, Fokusring sichtbar, pnpm a11y ohne serious",
-]);
-scenario("Export im Browser herunterladen (Fortschritt, Abbruch)", [
-  "/admin/data, Export starten, Passwort bestätigen",
-  "download-Ereignis, Datei beginnt mit manifest.json",
-  'zweiter Versuch mit Abbruch: Hinweis "abgebrochen"',
-]);
-scenario("Import mit Fortschritt und Fehlerliste", [
-  "gültiges Archiv wählen: Prüfbericht",
-  "defektes Archiv wählen: Fehlerliste, nichts importiert",
-  "Import starten: Fortschritt, Ergebnis",
-]);
-scenario("Statistik: Diagramm und Tabellenalternative", [
-  "/admin/data nach echten Aufrufen",
-  "Diagramm hat Textalternative, Tabelle zeigt dieselben Werte",
-]);
-scenario("Embed zählt nicht (Netzwerk-Tab)", [
-  "Embed auf fremdem Ursprung laden",
-  "kein Aufruf von /api/internal/hit, Zähler unverändert (Zähler-Teil läuft in flow.spec.ts)",
-]);
-scenario("pnpm a11y und Tastaturdurchlauf ohne schwere Verstöße", [
-  "BASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD setzen",
-  "pnpm a11y: Exit 0, Bericht im Ausgabeverzeichnis",
-  "Befunde nach docs/plans/m3-rauchtest-ergebnis.md",
-]);
+// Jeder Test meldet sich selbst an; ein Fehler verdeckt die übrigen nicht.
+test.describe.configure({ mode: "default" });
+
+/** Drückt Tab, bis das Element den Fokus hat (höchstens 60 Schritte); so wird nur mit der Tastatur navigiert. */
+async function tabTo(page: Page, selector: string) {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate((s) => document.activeElement?.matches(s) ?? false, selector)) return;
+  }
+  throw new Error(`Per Tab nicht erreichbar: ${selector}`);
+}
+
+/** Gültiges Export-Archiv: lädt es über die API (ein Ticket, Passwort-Re-Auth). */
+async function exportArchive(page: Page) {
+  const a = await api(page);
+  const reauth = { "x-reauth-password": encodeURIComponent(cfg().password) };
+  // Es läuft immer nur ein Export; direkt nach einem anderen kann der Server noch "busy" melden: kurz erneut versuchen.
+  for (let i = 0; i < 10; i++) {
+    const r = await a.send("POST", "/api/export/ticket", { headers: reauth });
+    if (r.status() === 200) {
+      const { ticket } = (await r.json()) as { ticket: string };
+      const tar = await (await a.get(`/api/export/download?ticket=${ticket}`)).body();
+      expect(tar.subarray(0, 13).toString()).toBe("manifest.json");
+      return tar;
+    }
+    // Mehr als 5 Tickets je Stunde gibt es nicht (429): der Gesamtlauf braucht 3, ein zweiter Lauf binnen der Stunde nicht.
+    test.skip(
+      r.status() === 429,
+      "Export-Ticket-Limit (5 je Stunde) erreicht, Lauf später wiederholen",
+    );
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+  throw new Error("Export-Ticket nicht zu bekommen (busy)");
+}
+
+test("Einstellungsseite komplett per Tastatur bedienen", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/settings?lang=de");
+  const name = page.getByLabel(label("account.fieldName"));
+  await name.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("E2E Tastatur");
+  // Farbwelt: Radiogruppe per Tab erreichen, per Pfeiltaste wechseln
+  await tabTo(page, '.theme-skins input[type="radio"]');
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('.theme-skins input[value="warm"]')).toBeChecked();
+  // Hell/Dunkel/System: Schaltflächen mit aria-pressed, Enter schaltet
+  await tabTo(page, '#main [data-theme-set="dark"]');
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#main [data-theme-set="dark"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  // Zähl-Schalter per Leertaste
+  await tabTo(page, "#stats-switch input");
+  const was = await page.locator("#stats-switch input").isChecked();
+  await page.keyboard.press("Space");
+  expect(await page.locator("#stats-switch input").isChecked()).toBe(!was);
+  await page.keyboard.press("Space");
+  await tabTo(page, 'form.instance-form button[type="submit"]');
+  await page.keyboard.press("Enter");
+  const saved = page.getByText(t("account.instanceSaved"));
+  await expect(saved).toBeVisible();
+  // Meldung wird als Statusbereich angesagt
+  await expect(
+    page.locator('[role="status"]', { hasText: t("account.instanceSaved") }),
+  ).toHaveCount(1);
+  await expect(page.locator("html")).toHaveAttribute("data-skin", "warm");
+  await page.evaluate(() => localStorage.removeItem("theme"));
+  const a = await api(page);
+  await a.send("PATCH", "/api/settings/site", {
+    data: { theme: "standard", title: "E2E Instanz" },
+  });
+});
+
+test("Re-Auth-Dialog: öffnen, falsches Passwort, Esc, Fokus zurück", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/data?lang=de");
+  const start = page.getByRole("button", { name: t("export.start"), exact: true });
+  await start.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog.getByRole("heading", { name: t("export.reauthTitle") })).toBeVisible();
+  const pw = dialog.getByLabel(label("reauth.password"));
+  await expect(pw).toBeFocused();
+  // leer abschicken (Enter, die Schaltfläche ist bis zur Eingabe aria-disabled): Pflichtfeld-Meldung, Fokus bleibt im Feld
+  await pw.press("Enter");
+  await expect(dialog.getByText(t("errors.required"))).toBeVisible();
+  await expect(pw).toBeFocused();
+  // falsches Passwort: Fehlermeldung am Feld, Fokus im Feld, Feld geleert
+  await pw.fill("falsches-passwort-123");
+  await dialog.getByRole("button", { name: t("reauth.confirm") }).click();
+  await expect(dialog.getByText(t("reauth.wrong"))).toBeVisible();
+  await expect(pw).toBeFocused();
+  await expect(pw).toHaveValue("");
+  expect(await axeSerious(page, "dialog[open]")).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(t("export.cancelled"))).toBeVisible();
+  await expect(start).toBeFocused();
+});
+
+test("Theme-Wechsel Hell/Dunkel/System × drei Themes: kein Überlauf, kein Flackern", async ({
+  page,
+  browser,
+}) => {
+  await login(page);
+  await ensurePublic(await api(page), "image", 1);
+  const a = await api(page);
+  const post = (
+    (await (await a.get("/api/public/media")).json()) as { items: { publicId: string }[] }
+  ).items[0]!.publicId;
+  const pages = ["/", `/p/${post}`, "/search", "/login"];
+  const sizes = [
+    { width: 375, height: 800 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 900 },
+  ];
+  const problems: string[] = [];
+  try {
+    for (const skin of ["standard", "warm", "kontrast"]) {
+      await a.send("PATCH", "/api/settings/site", { data: { theme: skin } });
+      for (const mode of ["light", "dark", "system"]) {
+        for (const size of sizes) {
+          const ctx = await browser.newContext({
+            baseURL: cfg().base,
+            locale: "de-DE",
+            viewport: size,
+            colorScheme: "light",
+          });
+          const p = await ctx.newPage();
+          // Protokoll der Theme-Attribute und des ersten Paints, bevor die Seite läuft
+          await p.addInitScript((m) => {
+            if (m !== "system") localStorage.setItem("theme", m);
+            const w = window as unknown as { __log: { t: number; v: string | null }[] };
+            w.__log = [];
+            new MutationObserver(() =>
+              w.__log.push({
+                t: performance.now(),
+                v: document.documentElement.getAttribute("data-theme"),
+              }),
+            ).observe(document, {
+              subtree: true, // <html> gibt es beim Init-Skript noch nicht
+              attributes: true,
+              attributeFilter: ["data-theme"],
+            });
+          }, mode);
+          for (const path of pages) {
+            await p.goto(`${path}${path.includes("?") ? "&" : "?"}lang=de`);
+            const r = await p.evaluate(() => ({
+              over: document.documentElement.scrollWidth > innerWidth + 1,
+              skin: document.documentElement.dataset.skin,
+              theme: document.documentElement.dataset.theme ?? null,
+              paint: performance.getEntriesByName("first-paint")[0]?.startTime ?? Infinity,
+              log: (window as unknown as { __log: { t: number }[] }).__log,
+            }));
+            const where = `${skin}/${mode}/${size.width}px ${path}`;
+            if (r.over) problems.push(`${where}: waagerechter Überlauf`);
+            if (r.skin !== skin) problems.push(`${where}: data-skin=${r.skin}`);
+            if (r.theme !== (mode === "system" ? null : mode))
+              problems.push(`${where}: data-theme=${r.theme}`);
+            if (mode !== "system" && r.log.length === 0)
+              problems.push(`${where}: Messung leer (Beobachter sah das Theme-Attribut nie)`);
+            // Das Skript im Kopf setzt das Attribut vor dem ersten Paint; danach darf es sich nicht mehr ändern.
+            if (r.log.some((e) => e.t > r.paint))
+              problems.push(`${where}: Theme-Wechsel nach dem ersten Paint (Flackern)`);
+          }
+          await ctx.close();
+        }
+      }
+    }
+  } finally {
+    await a.send("PATCH", "/api/settings/site", { data: { theme: "standard" } });
+  }
+  expect(problems).toEqual([]);
+});
+
+test("Export im Browser herunterladen (Fortschritt, Abbruch)", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/data?lang=de");
+  const start = page.getByRole("button", { name: t("export.start"), exact: true });
+  await start.click();
+  const dialog = page.locator("dialog[open]");
+  await dialog.getByLabel(label("reauth.password")).fill(cfg().password);
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: t("reauth.confirm") }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/\.tar$/);
+  const path = await file.path();
+  expect(readFileSync(path).subarray(0, 13).toString()).toBe("manifest.json");
+  await expect(page.getByText(t("export.started"))).toBeVisible();
+  // zweiter Versuch, im Re-Auth-Dialog abgebrochen
+  await page.getByRole("button", { name: t("export.again") }).click();
+  await expect(page.locator("dialog[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(t("export.cancelled"))).toBeVisible();
+});
+
+test("Import mit Fortschritt und Fehlerliste", async ({ page }) => {
+  await login(page);
+  const a = await api(page);
+  const count = () => countMedia(a);
+  await ensurePublic(a, "image", 1);
+  const tar = await exportArchive(page);
+  await page.goto("/admin/data?lang=de");
+  const picker = page.locator('#import input[type="file"]');
+
+  // defekt: Fehlerliste, nichts importiert
+  await picker.setInputFiles({
+    name: "kaputt.tar",
+    mimeType: "application/x-tar",
+    buffer: Buffer.from("das ist kein tar".repeat(40)),
+  });
+  await expect(page.getByRole("heading", { name: t("import.reportTitle") })).toBeVisible();
+  await expect(page.getByText(t("import.errorNotArchive"))).toBeVisible();
+  await expect(page.getByRole("button", { name: t("import.start") })).toHaveCount(0);
+  await page.getByRole("button", { name: t("import.change") }).click();
+
+  // gültig: Prüfbericht, Start, Re-Auth, Ergebnis
+  const before = await count();
+  // Puffer über 50 MB nimmt Playwright nicht: das Archiv geht als Datei hinein
+  const dir = mkdtempSync(join(tmpdir(), "hysocial-import-"));
+  const archive = join(dir, "export.tar");
+  writeFileSync(archive, tar);
+  await picker.setInputFiles(archive);
+  await expect(page.getByText(t("import.reportOk"))).toBeVisible();
+  expect(await axeSerious(page, "#import")).toEqual([]);
+  await page.getByRole("button", { name: t("import.start") }).click();
+  const dialog = page.locator("dialog[open]");
+  await dialog.getByLabel(label("reauth.password")).fill(cfg().password);
+  await dialog.getByRole("button", { name: t("reauth.confirm") }).click();
+  await expect(page.getByText(t("import.doneTitle"))).toBeVisible({ timeout: 30_000 });
+  await expect.poll(count, { timeout: 30_000 }).toBeGreaterThan(before);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("Statistik: Diagramm und Tabellenalternative", async ({ page, browser }) => {
+  await login(page);
+  const a = await api(page);
+  await ensurePublic(a, "image", 1);
+  const post = (
+    (await (await a.get("/api/public/media")).json()) as { items: { publicId: string }[] }
+  ).items[0]!.publicId;
+  // Besucher ohne Session: dreimal ansehen (der Besitzer zählt nicht)
+  const guest = await browser.newContext({ baseURL: cfg().base, locale: "de-DE" });
+  const g = await guest.newPage();
+  for (let i = 0; i < 3; i++) await g.goto(`/p/${post}?lang=de`);
+  await guest.close();
+  await page.goto("/admin?lang=de");
+  const stats = page.locator("section.stats");
+  await expect(stats.getByRole("heading", { name: t("stats.title") })).toBeVisible();
+  await expect(stats.locator(".stat-summary").first()).toContainText(/\d/);
+  // Diagramm ist für Hilfstechnik stumm, die Zusammenfassung und die Tabelle tragen die Werte
+  await expect(stats.locator(".bars").first()).toHaveAttribute("aria-hidden", "true");
+  await stats.getByText(t("stats.tableToggle")).click();
+  const table = stats.getByRole("table", { name: t("stats.tableCaption") });
+  await expect(table).toBeVisible();
+  const total = await table.locator("tbody tr td:nth-child(2)").allTextContents();
+  const sum = total.reduce((s, v) => s + Number(v.replace(/\D/g, "")), 0);
+  const shown = await stats.locator(".stat-list dd").first().textContent();
+  expect(Number((shown ?? "").replace(/\D/g, ""))).toBe(sum);
+  expect(sum).toBeGreaterThanOrEqual(3);
+  expect(await axeSerious(page, "section.stats")).toEqual([]);
+});
+
+test("Backup „Jetzt sichern“", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/data?lang=de");
+  const rows = () => page.locator(".backup-table tbody tr").count();
+  await expect(page.getByRole("heading", { name: t("backup.title") })).toBeVisible();
+  const run = page.getByRole("button", { name: t("backup.runNow") });
+  await expect(run).toBeVisible();
+  const before = await rows();
+  await run.click();
+  await expect(page.getByText(t("backup.runDone"))).toBeVisible();
+  // Name und Zeitstempel sind auf Sekunden genau: eine zweite Sicherung in derselben Sekunde ersetzt die erste
+  await expect.poll(rows).toBeGreaterThanOrEqual(Math.max(before, 1));
+});
+
+test("Embed zählt nicht und lädt nichts von Dritten (Netzwerkprotokoll)", async ({
+  page,
+  browser,
+}) => {
+  const { base } = cfg();
+  await login(page);
+  const a = await api(page);
+  await ensurePublic(a, "image", 1);
+  const post = (
+    (await (await a.get("/api/public/media")).json()) as { items: { publicId: string }[] }
+  ).items[0]!.publicId;
+  const ctx = await browser.newContext({ baseURL: base, locale: "de-DE" });
+  const g = await ctx.newPage();
+  const urls: string[] = [];
+  g.on("request", (r) => urls.push(r.url()));
+  await g.goto(`/embed/${post}?lang=de`);
+  await g.waitForLoadState("networkidle");
+  await ctx.close();
+  expect(urls.filter((u) => u.includes("/api/internal/hit"))).toEqual([]);
+  expect(urls.filter((u) => !u.startsWith(base))).toEqual([]);
+});

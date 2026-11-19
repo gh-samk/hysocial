@@ -7,6 +7,7 @@ import { isVariant, type ByteRange, type Storage } from "@hysocial/storage";
 import { currentSession, type SessionEnv } from "../session.ts";
 import type { Stats } from "../stats.ts";
 import { canView, PUBLIC_ID } from "./domain.ts";
+import { isBot } from "../ops/domain.ts";
 import { verifyFile } from "./signing.ts";
 
 export type FilesEnv = SessionEnv & Pick<Env, "APP_URL">;
@@ -73,7 +74,9 @@ export function fileRoutes(env: FilesEnv, db: Db, storage: Storage, stats?: Stat
     if (m.visibility !== "public") headers.set("x-robots-tag", "noindex");
 
     // Wiedergabe zählen: Embed-Seiten hängen ?e=1 an ihre Datei-URLs und zählen nie.
+    // Bots, curl und Anfragen ohne User-Agent zählen nicht (wie bei Aufrufen); der User-Agent wird nur ausgewertet.
     const countPlay = () =>
+      !isBot(c.req.header("user-agent")) &&
       stats?.count("plays", {
         media: m,
         viewer: s ? { ownerId: s.ownerId } : null,

@@ -1,7 +1,7 @@
 // Ausführbarer Hauptpfad gegen BASE_URL: Setup → Login → Upload → Beitrag → Sichtbarkeit → Embed → Suche → Sammlung → Export/Import.
 // Braucht Instanz mit laufendem Worker. Frische Instanz: SETUP_TOKEN setzen, sonst wird das Setup übersprungen.
 import { expect, test } from "playwright/test";
-import { api, cfg, foreignHost, login, PNG, t } from "./helpers.ts";
+import { api, cfg, countMedia, foreignHost, label, login, PNG, t } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -15,12 +15,12 @@ test("Setup mit Einrichtungslink (nur frische Instanz)", async ({ page }) => {
   test.skip(!status.benoetigtSetup, "Instanz ist bereits eingerichtet");
   test.skip(!setupToken, "SETUP_TOKEN fehlt (Link aus dem Log der frischen Instanz)");
   await page.goto(`/setup?token=${encodeURIComponent(setupToken)}&lang=de`);
-  await page.getByLabel(t("setup.name")).fill("E2E Besitzer");
-  await page.getByLabel(t("setup.email")).fill(email);
+  await page.getByLabel(label("setup.name")).fill("E2E Besitzer");
+  await page.getByLabel(label("setup.email")).fill(email);
   await page.getByRole("button", { name: t("app.continue") }).click();
-  await page.getByRole("radio", { name: t("setup.methodPassword") }).check();
-  await page.getByLabel(t("setup.password"), { exact: true }).fill(password);
-  await page.getByLabel(t("setup.passwordConfirm")).fill(password);
+  await page.locator('input[name="method"][value="password"]').check(); // Name "Passwort" träfe auch die Passkey-Karte (Teilstring der Beschreibung)
+  await page.getByLabel(label("setup.password")).fill(password);
+  await page.getByLabel(label("setup.passwordConfirm")).fill(password);
   await page.getByRole("button", { name: t("setup.createAccount") }).click();
   await expect(page.getByRole("heading", { name: t("setup.recoveryTitle") })).toBeVisible();
   await page.getByLabel(t("setup.recoveryConfirm")).check();
@@ -77,8 +77,16 @@ test("Beitrag ansehen und Sichtbarkeit in allen vier Stufen", async ({ page, bro
   expect((await set({ visibility: "unlisted" })).ok()).toBe(true);
   expect(await status()).toBe(200);
   expect((await set({ visibility: "password", password: "e2e-passwort-1" })).ok()).toBe(true);
-  expect(await status()).toBe(200); // Passwortseite
+  expect(await status()).toBe(404); // neutrale Passwortseite: Status 404, nennt nichts vom Beitrag
   expect((await anon.request.get(`/api/public/media/${publicId}`)).status()).toBe(404);
+  await view.goto(`/p/${publicId}?lang=de`);
+  await expect(view.getByRole("heading", { name: t("visibility.gateNeutralTitle") })).toBeVisible();
+  await view.getByLabel(label("visibility.gatePassword")).fill("falsch-falsch-1");
+  await view.getByRole("button", { name: t("visibility.gateSubmit") }).click();
+  await expect(view.getByText(t("visibility.gateWrong"))).toBeVisible();
+  await view.getByLabel(label("visibility.gatePassword")).fill("e2e-passwort-1");
+  await view.getByRole("button", { name: t("visibility.gateSubmit") }).click();
+  await expect(view.getByRole("heading", { name: title })).toBeVisible();
   expect((await set({ visibility: "private" })).ok()).toBe(true);
   expect(await status()).toBe(404);
   expect((await set({ visibility: "public" })).ok()).toBe(true);
@@ -155,8 +163,7 @@ test("Export/Import-Rundlauf (additiv: Beitragszahl wächst)", async ({ page }) 
   const { base, password } = cfg();
   await login(page);
   const a = await api(page);
-  const count = async () =>
-    ((await (await a.get("/api/media")).json()) as { items: unknown[] }).items.length;
+  const count = () => countMedia(a);
   const before = await count();
   const reauth = { "x-reauth-password": encodeURIComponent(password) };
   const ticket = await a.send("POST", "/api/export/ticket", { headers: reauth });

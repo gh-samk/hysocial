@@ -75,8 +75,9 @@ function Card({ item, t, mixed, n }: { item: GridItem; t: T; mixed: boolean; n?:
               </span>
             )}
             {!mixed && duration && (
-              <span className="media-meta" aria-label={t("grid.durationAria", { duration })}>
-                {duration}
+              <span className="media-meta">
+                <span aria-hidden="true">{duration}</span>
+                <span className="visually-hidden">{t("grid.durationAria", { duration })}</span>
               </span>
             )}
           </figcaption>

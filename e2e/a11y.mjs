@@ -4,8 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import process from "node:process";
-import { chromium } from "playwright";
-import { env, jsonGetter, login, resolve } from "./lib.mjs";
+import { env, jsonGetter, launchBrowser, login, resolve, sendJson } from "./lib.mjs";
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -38,7 +37,7 @@ async function selfCheck() {
     <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
     <button></button>
     <p style="color:#bbb;background:#fff">Zu wenig Kontrast</p></main>`;
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   const page = await browser.newPage();
   await page.setContent(html);
   const ids = new Set(slim(await scan(page)).violations.map((v) => v.id));
@@ -55,7 +54,7 @@ async function selfCheck() {
 async function main() {
   const cfg = env();
   const spec = JSON.parse(readFileSync(new URL("./routes.json", import.meta.url), "utf8"));
-  const browser = await chromium.launch();
+  const browser = await launchBrowser();
   const results = [];
   const skipped = [];
   try {
@@ -63,48 +62,54 @@ async function main() {
     await login(await first.newPage(), cfg);
     const state = await first.storageState();
     const getJson = jsonGetter(first, cfg.base);
-    for (const scheme of spec.schemes) {
-      for (const vp of spec.viewports) {
-        const ctx = {
-          anon: await browser.newContext({ locale: "de-DE", colorScheme: scheme, viewport: vp }),
-          auth: await browser.newContext({
-            locale: "de-DE",
-            colorScheme: scheme,
-            viewport: vp,
-            storageState: state,
-          }),
-        };
-        for (const route of spec.routes) {
-          const path = await resolve(route, getJson);
-          if (!path) {
-            if (!skipped.some((s) => s.route === route.name))
-              skipped.push({ route: route.name, why: "keine Daten auf der Instanz" });
-            continue;
+    // Farbwelten (standard, warm, kontrast) sind eine Instanz-Einstellung; am Ende wieder "standard".
+    for (const skin of spec.themes ?? ["standard"]) {
+      await sendJson(first, cfg.base, "PATCH", "/api/settings/site", { theme: skin });
+      for (const scheme of spec.schemes) {
+        for (const vp of spec.viewports) {
+          const ctx = {
+            anon: await browser.newContext({ locale: "de-DE", colorScheme: scheme, viewport: vp }),
+            auth: await browser.newContext({
+              locale: "de-DE",
+              colorScheme: scheme,
+              viewport: vp,
+              storageState: state,
+            }),
+          };
+          for (const route of spec.routes) {
+            const path = await resolve(route, getJson);
+            if (!path) {
+              if (!skipped.some((s) => s.route === route.name))
+                skipped.push({ route: route.name, why: "keine Daten auf der Instanz" });
+              continue;
+            }
+            const page = await (route.auth ? ctx.auth : ctx.anon).newPage();
+            const sep = path.includes("?") ? "&" : "?";
+            const res = await page.goto(`${cfg.base}${path}${sep}lang=de`, { waitUntil: "load" });
+            await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {}); // Inseln hydrieren lassen
+            results.push({
+              route: route.name,
+              path,
+              viewport: vp.name,
+              skin,
+              scheme,
+              status: res?.status() ?? 0,
+              ...slim(await scan(page)),
+            });
+            await page.close();
           }
-          const page = await (route.auth ? ctx.auth : ctx.anon).newPage();
-          const sep = path.includes("?") ? "&" : "?";
-          const res = await page.goto(`${cfg.base}${path}${sep}lang=de`, { waitUntil: "load" });
-          await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {}); // Inseln hydrieren lassen
-          results.push({
-            route: route.name,
-            path,
-            viewport: vp.name,
-            scheme,
-            status: res?.status() ?? 0,
-            ...slim(await scan(page)),
-          });
-          await page.close();
+          await ctx.anon.close();
+          await ctx.auth.close();
         }
-        await ctx.anon.close();
-        await ctx.auth.close();
       }
     }
+    await sendJson(first, cfg.base, "PATCH", "/api/settings/site", { theme: "standard" });
   } finally {
     await browser.close();
   }
 
   const all = results.flatMap((r) =>
-    r.violations.map((v) => ({ ...v, where: `${r.route} ${r.viewport}px ${r.scheme}` })),
+    r.violations.map((v) => ({ ...v, where: `${r.route} ${r.viewport}px ${r.skin}/${r.scheme}` })),
   );
   const blocking = all.filter((v) => BLOCKING.has(v.impact));
   const lines = [
