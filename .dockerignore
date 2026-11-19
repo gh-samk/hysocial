@@ -7,3 +7,4 @@ data
 docs
 .playwright-mcp/
 .claude/
+e2e

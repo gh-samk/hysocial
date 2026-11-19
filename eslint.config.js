@@ -15,4 +15,17 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    // Dev-Paket: page.evaluate-Funktionen laufen im Browser.
+    files: ["e2e/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        URL: "readonly",
+        document: "readonly",
+        getComputedStyle: "readonly",
+        innerHeight: "readonly",
+        innerWidth: "readonly",
+      },
+    },
+  },
 );

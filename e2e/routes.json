@@ -1,0 +1,158 @@
+{
+  "_hinweis": "Platzhalter {post} und {collection} nimmt a11y.mjs aus /api/public/media und /api/public/collections; fehlen Daten, wird die Ansicht als übersprungen berichtet. auth=true: angemeldet prüfen, auth=false: ohne Session.",
+  "viewports": [
+    {
+      "name": "375",
+      "width": 375,
+      "height": 800
+    },
+    {
+      "name": "768",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "name": "1280",
+      "width": 1280,
+      "height": 900
+    }
+  ],
+  "schemes": ["light", "dark"],
+  "routes": [
+    {
+      "name": "start",
+      "path": "/",
+      "auth": false
+    },
+    {
+      "name": "bilder",
+      "path": "/images",
+      "auth": false
+    },
+    {
+      "name": "reels",
+      "path": "/reels",
+      "auth": false
+    },
+    {
+      "name": "videos",
+      "path": "/videos",
+      "auth": false
+    },
+    {
+      "name": "podcasts",
+      "path": "/podcasts",
+      "auth": false
+    },
+    {
+      "name": "beitrag",
+      "path": "/p/{post}",
+      "auth": false
+    },
+    {
+      "name": "sammlungen",
+      "path": "/c",
+      "auth": false
+    },
+    {
+      "name": "sammlung",
+      "path": "/c/{collection}",
+      "auth": false
+    },
+    {
+      "name": "suche",
+      "path": "/search",
+      "auth": false
+    },
+    {
+      "name": "suche-treffer",
+      "path": "/search?q=test",
+      "auth": false
+    },
+    {
+      "name": "embed",
+      "path": "/embed/{post}",
+      "auth": false,
+      "noSkipLink": true
+    },
+    {
+      "name": "404",
+      "path": "/gibt-es-nicht",
+      "auth": false
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "auth": false
+    },
+    {
+      "name": "login-recovery",
+      "path": "/login/recovery",
+      "auth": false
+    },
+    {
+      "name": "setup-ungueltig",
+      "path": "/setup",
+      "auth": false
+    },
+    {
+      "name": "admin-uebersicht",
+      "path": "/admin",
+      "auth": true
+    },
+    {
+      "name": "admin-medien",
+      "path": "/admin/media",
+      "auth": true
+    },
+    {
+      "name": "admin-beitrag",
+      "path": "/admin/media/{adminMedia}",
+      "auth": true
+    },
+    {
+      "name": "admin-sammlungen",
+      "path": "/admin/collections",
+      "auth": true
+    },
+    {
+      "name": "admin-sammlung-neu",
+      "path": "/admin/collections/new",
+      "auth": true
+    },
+    {
+      "name": "admin-teilen",
+      "path": "/admin/share",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen",
+      "path": "/admin/settings",
+      "auth": true
+    },
+    {
+      "name": "admin-daten",
+      "path": "/admin/data",
+      "auth": true
+    },
+    {
+      "name": "admin-404",
+      "path": "/admin/unbekannt",
+      "auth": true
+    }
+  ],
+  "keyboard": {
+    "viewports": ["375", "1280"],
+    "maxTabs": 250,
+    "dialogs": [
+      {
+        "route": "beitrag",
+        "trigger": "share.open"
+      },
+      {
+        "route": "admin-daten",
+        "trigger": "export.start"
+      }
+    ]
+  }
+}
