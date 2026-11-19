@@ -803,7 +803,9 @@
     "errorInvalid": "The archive contains invalid or unexpected content and was rejected.",
     "errorSpace": "The server does not have enough free space.",
     "errorNetwork": "The connection was interrupted. You can start the import again.",
-    "errorGeneric": "The import failed. Please try again."
+    "errorGeneric": "The import failed. Please try again.",
+    "doneSkipped": "Left out at export",
+    "doneRenamed": "Created with a new address"
   },
   "backup": {
     "title": "Backups",
@@ -822,7 +824,9 @@
     "runNow": "Back up now",
     "running": "Backup running …",
     "runDone": "The backup was created.",
-    "runError": "The backup failed. Check the free disk space and the logs."
+    "runError": "The backup failed. Check the free disk space and the logs.",
+    "off": "Automatic backup is turned off. Set BACKUP_KEEP to a number above 0 to turn it on.",
+    "runBusy": "A backup is already running. Please try again in a moment."
   },
   "stats": {
     "title": "Statistics",
@@ -850,7 +854,8 @@
     "disabledEmpty": "Counting is switched off and there are no numbers yet. You can switch it on in the settings.",
     "disabledLink": "Go to settings",
     "loading": "Loading statistics …",
-    "loadError": "The statistics could not be loaded."
+    "loadError": "The statistics could not be loaded.",
+    "chartSummaryZero": "{label}: 0 in 30 days."
   },
   "notFound": {
     "code": "Error 404",

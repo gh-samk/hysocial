@@ -6,13 +6,19 @@ export async function post<T = Record<string, unknown>>(
   body?: unknown,
   csrf?: string,
   method = "POST",
+  extra: { headers?: Record<string, string>; signal?: AbortSignal } = {},
 ): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
       method,
       credentials: "same-origin",
-      headers: { "content-type": "application/json", ...(csrf ? { "x-csrf-token": csrf } : {}) },
+      headers: {
+        "content-type": "application/json",
+        ...(csrf ? { "x-csrf-token": csrf } : {}),
+        ...extra.headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: extra.signal,
     });
     const data = (await res.json().catch(() => ({}))) as T;
     return { status: res.status, data };

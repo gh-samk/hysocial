@@ -1,0 +1,51 @@
+---
+import { createT } from "@hysocial/i18n";
+import DataPanel from "../../components/DataPanel.tsx";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { hasPassword, type Credential } from "../../lib/account.ts";
+import type { MediaPage } from "../../lib/media.ts";
+import { adminGet, adminGuard, maxImportBytes } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const [creds, media] = g.me
+  ? await Promise.all([
+      adminGet<{ items: Credential[] }>(Astro.request, "/api/auth/credentials"),
+      adminGet<MediaPage>(Astro.request, "/api/media"),
+    ])
+  : [null, null];
+if (creds?.status === 401 || media?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const loaded = creds?.data && media?.data ? { items: creds.data.items, empty: media.data.items.length === 0 } : null;
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="data" title="data.title">
+  <div class="settings">
+    <h1>{t("data.title")}</h1>
+    <p>{t("data.intro")}</p>
+    <nav class="jump" aria-label={t("data.jumpLabel")}>
+      <a class="text-link" href="#export-title">{t("export.title")}</a>
+      <a class="text-link" href="#import-title">{t("import.title")}</a>
+      <a class="text-link" href="#backup-title">{t("backup.title")}</a>
+    </nav>
+    {
+      loaded ? (
+        <DataPanel
+          client:load
+          locale={g.locale}
+          csrf={g.me?.csrf ?? ""}
+          hasPassword={hasPassword(loaded.items)}
+          maxBytes={maxImportBytes()}
+          settingsDefault={loaded.empty}
+        />
+      ) : (
+        <div class="notice notice-danger" role="alert">
+          <div>
+            <p>{t("admin.loadError")}</p>
+            <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
+          </div>
+        </div>
+      )
+    }
+  </div>
+</AdminLayout>

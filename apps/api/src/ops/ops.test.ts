@@ -9,6 +9,7 @@ import { readArchive, writeArchive, type Manifest } from "@hysocial/archive";
 import {
   collection,
   collectionItem,
+  credential,
   instanceProfile,
   job,
   media,
@@ -19,6 +20,7 @@ import {
 import { localStorage, storageKey } from "@hysocial/storage";
 import { createApp } from "../app.ts";
 import { publicId } from "../media/domain.ts";
+import { hashSecret } from "../password.ts";
 import { createOwner, env, ORIGIN, OWNER, setup } from "../test-helpers.ts";
 import { exportArchive } from "./export.ts";
 
@@ -198,6 +200,22 @@ describe("Export", () => {
       (await i.send("GET", "/api/export/download?ticket=x", { cookie: "session=x" })).status,
     ).toBe(401);
     for (const reauth of [false as const, "falsch-falsch-falsch"]) {
+      const res = await i.send("POST", "/api/export/ticket", { reauth });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "reauth" });
+    }
+  });
+
+  it("Passwort mit Zeichen über U+00FF kommt percent-kodiert an; ungültige Kodierung ist 403, nie 500", async () => {
+    const i = await instance();
+    const pw = "pässwörd-日本語-🔑";
+    i.db
+      .update(credential)
+      .set({ secret: await hashSecret(pw) })
+      .run();
+    const ok = await i.send("POST", "/api/export/ticket", { reauth: encodeURIComponent(pw) });
+    expect(ok.status).toBe(200);
+    for (const reauth of ["%E0%A4%A", "%", encodeURIComponent(pw).slice(0, -1)]) {
       const res = await i.send("POST", "/api/export/ticket", { reauth });
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: "reauth" });

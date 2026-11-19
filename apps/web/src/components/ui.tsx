@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Key } from "@hysocial/i18n";
 import { charsLeftAnnounce, type EditError } from "../lib/media.ts";
 import { summaryEntries } from "../lib/useForm.ts";
@@ -18,6 +18,7 @@ const ICONS = {
   add: "M12 5v14M5 12h14",
   search: "m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z",
   rss: "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M5.5 19h.01",
+  minus: "M5 12h14",
   share: "M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7",
 };
 
@@ -46,18 +47,35 @@ export function Notice({
   children,
   id,
 }: {
-  kind: "danger" | "success" | "warning";
+  kind: "danger" | "success" | "warning" | "info";
   children: ReactNode;
   id?: string;
 }) {
   return (
     <div
       id={id}
-      className={`notice notice-${kind}`}
-      role={kind === "success" ? "status" : kind === "danger" ? "alert" : undefined}
+      className={kind === "info" ? "notice" : `notice notice-${kind}`}
+      role={kind === "danger" ? "alert" : kind === "warning" ? undefined : "status"}
     >
       <Icon name={kind} />
       <div>{children}</div>
+    </div>
+  );
+}
+
+/** Meldung, die beim Erscheinen den Fokus bekommt (Ergebnis einer Aktion, Spezifikation 8). */
+export function Say({
+  kind,
+  children,
+}: {
+  kind: "danger" | "success" | "warning" | "info";
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div ref={ref} tabIndex={-1} className="say">
+      <Notice kind={kind}>{children}</Notice>
     </div>
   );
 }

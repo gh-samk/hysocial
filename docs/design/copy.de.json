@@ -803,7 +803,9 @@
     "errorInvalid": "Das Archiv enthält ungültige oder unerwartete Inhalte und wurde abgelehnt.",
     "errorSpace": "Auf dem Server ist nicht genug Platz frei.",
     "errorNetwork": "Die Verbindung wurde unterbrochen. Du kannst den Import erneut starten.",
-    "errorGeneric": "Der Import ist fehlgeschlagen. Bitte versuche es erneut."
+    "errorGeneric": "Der Import ist fehlgeschlagen. Bitte versuche es erneut.",
+    "doneSkipped": "Beim Export ausgelassen",
+    "doneRenamed": "Mit neuer Adresse angelegt"
   },
   "backup": {
     "title": "Sicherungen",
@@ -822,7 +824,9 @@
     "runNow": "Jetzt sichern",
     "running": "Sicherung läuft …",
     "runDone": "Die Sicherung wurde angelegt.",
-    "runError": "Die Sicherung ist fehlgeschlagen. Prüfe den freien Speicherplatz und die Protokolle."
+    "runError": "Die Sicherung ist fehlgeschlagen. Prüfe den freien Speicherplatz und die Protokolle.",
+    "off": "Die automatische Sicherung ist ausgeschaltet. Setze BACKUP_KEEP auf eine Zahl über 0, um sie einzuschalten.",
+    "runBusy": "Es läuft gerade schon eine Sicherung. Versuche es gleich noch einmal."
   },
   "stats": {
     "title": "Statistik",
@@ -850,7 +854,8 @@
     "disabledEmpty": "Das Zählen ist ausgeschaltet, und es gibt noch keine Zahlen. Du kannst es in den Einstellungen einschalten.",
     "disabledLink": "Zu den Einstellungen",
     "loading": "Statistik wird geladen …",
-    "loadError": "Die Statistik konnte nicht geladen werden."
+    "loadError": "Die Statistik konnte nicht geladen werden.",
+    "chartSummaryZero": "{label}: 0 in 30 Tagen."
   },
   "notFound": {
     "code": "Fehler 404",
