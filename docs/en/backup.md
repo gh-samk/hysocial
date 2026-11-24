@@ -1,6 +1,6 @@
 # Backup and restore
 
-**Important:** The procedure was played through locally without Docker (create a backup, restore the database from it). The commands with Docker and Compose are still unchecked and derived from the code and the Compose file. Run it on a test instance and check every step before you rely on it in an emergency.
+**Note:** Backup and restore with the Docker commands below were played through on a Docker Desktop stack (arm64). Still run the procedure once on a test instance before you rely on it in an emergency.
 
 ## What needs to be backed up
 
@@ -34,18 +34,22 @@ docker compose cp worker:/data/backups ./hysocial-backups
 Goal: the same or a new instance at the state of a backup. You need the `.env` of the original instance (`SESSION_SECRET` and `CONFIG_KEY` unchanged) and the media.
 
 1. Stop the services: `docker compose stop app worker`.
-2. If the backup is no longer in the volume, copy it in: `docker compose cp ./hysocial-20260101T030000Z.db worker:/data/backups/`.
+2. If the backup is no longer in the volume, copy it in: `docker compose cp ./hysocial-20260101T030000Z.db worker:/data/backups/`. The file then belongs to your host user and is not readable by `node` in the container; step 3 therefore runs as `root` and sets the permissions.
 3. Set the current database aside and put the backup in place, in a one-off container that mounts the `data` volume:
 
    ```sh
-   docker compose run --rm --no-deps worker sh -c '
+   docker compose run --rm --no-deps --user root worker sh -c '
+     set -e
+     cp /data/backups/hysocial-20260101T030000Z.db /data/restore.tmp
+     chown node:node /data/restore.tmp
+     chmod 600 /data/restore.tmp
      mkdir -p /data/vorher
-     mv /data/hysocial.db /data/hysocial.db-wal /data/hysocial.db-shm /data/vorher/ 2>/dev/null
-     cp /data/backups/hysocial-20260101T030000Z.db /data/hysocial.db &&
-     chmod 600 /data/hysocial.db'
+     chown node:node /data/vorher
+     mv /data/hysocial.db* /data/vorher/ 2>/dev/null || true
+     mv /data/restore.tmp /data/hysocial.db'
    ```
 
-   Adjust the file name. The `-wal` and `-shm` files must go, otherwise they do not match the restored database.
+   Adjust the file name. The backup is copied first and only then is the running database set aside: if copying fails, the instance stays unchanged. The `-wal` and `-shm` files must go (the pattern `hysocial.db*` covers them), otherwise they do not match the restored database.
 
 4. Optional check: with `sqlite3` on a machine you copied the file to, `sqlite3 <file> "pragma integrity_check"` returns `ok`. This check already ran when the backup was created.
 5. Restore the media (local folder or S3) if they are missing. Paths must match those in the database, so the same `MEDIA_DIR` or bucket.

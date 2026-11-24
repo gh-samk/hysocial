@@ -9,7 +9,7 @@ First: `docker compose ps` (service state) and `docker compose logs --tail 100 a
 ## HTTPS and Caddy
 
 - No certificate: does the domain point at the server, are 80 and 443 open from outside, and does `APP_URL` hold the right `https://` address? `docker compose logs caddy` names the reason.
-- Local without HTTPS: `APP_URL=http://localhost` and `COOKIE_SECURE=false`.
+- Local without HTTPS: `APP_URL=http://localhost` and `COOKIE_SECURE=false`. Open the instance at exactly the host from `APP_URL`: Caddy answers requests for any other host (for example `127.0.0.1` instead of `localhost`) with an empty 200 response. Over `http://` Caddy still sends the HSTS header; browsers ignore it over HTTP.
 - Port in use: another web server holds 80 or 443. Stop it, or heed the installer's warning.
 
 ## "403 csrf" or changes fail / Origin and APP_URL
