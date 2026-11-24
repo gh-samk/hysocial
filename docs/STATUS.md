@@ -13,8 +13,7 @@ Build grün.
 Was noch fehlt, bis `v1.0.0` getaggt werden kann (nur auf echter Hardware/mit Samuel möglich):
 
 1. Passkey-Durchlauf mit echtem Gerät (Server verlangt jetzt `userVerification: required`).
-2. Docker und Caddy auf einer echten Maschine (`docker compose up`, `caddy validate`, Installer aus den
-   Release-Dateien, Wiederherstellung mit Docker, Image amd64/arm64 mit ffmpeg und sharp, better-sqlite3-Prebuild).
+2. Docker auf einem Linux-Server mit echter Domain (Zertifikat von Let's Encrypt) und das amd64-Image. Auf Docker Desktop (arm64, 2026-11-24) geprüft: Image-Build, ffmpeg, sharp, argon2, better-sqlite3, Compose-Stack hinter Caddy (http und https mit interner CA), Upload/Worker, Export/Import, Backup und Wiederherstellung mit den Doku-Befehlen, Installer, `caddy validate`, shellcheck, actionlint. Installer aus den Release-Dateien (Image-Modus) erst nach der Veröffentlichung des Images.
 3. Podcast-Feed mit externen Validatoren und einer echten Podcast-App.
 4. S3-Betrieb und SMTP-Reset, falls genutzt.
 5. Freigabe durch Samuel, Repo öffentlich, Release-PR (`Release-As: 1.0.0`, siehe `docs/release.md`), Tag `v1.0.0`.
@@ -29,7 +28,7 @@ Release-Vorbereitung).
 
 - Nur mit Gerät prüfbar: echter Passkey-Durchlauf. Im Browser (headless Chrome, virtueller Authenticator) geprüft: alle Ansichten.
 - Keine Untertitel-Funktion für Videos (WCAG 1.2.2), Hinweis in README. Weiches Konto-Limit (50 Fehlversuche von mehreren IPs) kann den Passwort-Login 15 Minuten sperren; Passkey und Wiederherstellungscode bleiben nutzbar.
-- Docker, Caddy und das Image (amd64/arm64 mit ffmpeg und sharp) wurden nie auf einer echten Zielmaschine gestartet; die Wiederherstellung ist nur lokal ohne Docker durchgespielt.
+- Das Image ist nur als arm64 gebaut und gestartet; amd64 (CI baut es per QEMU) und ein Linux-Server mit echter Domain sind ungeprüft. Das Image ist 1,4 GB groß (Laufzeit mit devDependencies, wegen `tsx`).
 - Podcast-Feed noch nicht mit externen Validatoren geprüft.
 - Rate-Limit-Zähler liegen in der Datenbank (nur gehashte Schlüssel, Bereinigung durch Worker und API-Start); nur der Parallelitätsdeckel für Anmeldeprüfungen, Export-Tickets, Passkey-Challenges und die Zählgrenze je Minute liegen im Prozessspeicher (ein API-Prozess).
 - Die 404-Seite eines Beitrags (`/p/<id>`) ist bewusst nicht dieselbe Vorlage wie `/gibt-es-nicht`: sie zeigt dieselbe neutrale Seite mit Passwortfeld für unbekannte, private und passwortgeschützte Beiträge (kein Existenzorakel).

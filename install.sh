@@ -42,7 +42,7 @@ fi
 if command -v nc >/dev/null 2>&1 && [ -z "$(docker compose ps -q caddy 2>/dev/null || true)" ]; then
   for p in 80 443; do
     if nc -z 127.0.0.1 "$p" >/dev/null 2>&1; then
-      [ "$dry" -eq 1 ] && say "Warnung: Port $p ist belegt." || die "Port $p ist belegt. Anderen Dienst beenden und erneut starten."
+      if [ "$dry" -eq 1 ]; then say "Warnung: Port $p ist belegt."; else die "Port $p ist belegt. Anderen Dienst beenden und erneut starten."; fi
     fi
   done
 fi
@@ -69,7 +69,9 @@ else
   esac
   url=${url%/}
   # Nur Host (mit optionalem Port) erlaubt: schützt .env und Caddyfile vor Zeichen, die dort Befehle wären.
-  case $url in *[!A-Za-z0-9.:/_-]* | *://) die "Ungültige Domain." ;; esac
+  case $url in *[!A-Za-z0-9.:/_-]*) die "Ungültige Domain." ;; esac
+  host=${url#*://}
+  case $host in "" | */* | :* | *: | *:*[!0-9]*) die "Ungültige Domain." ;; esac
   secure=true
   case $url in http://*) secure=false ;; esac
 

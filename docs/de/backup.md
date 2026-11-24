@@ -1,6 +1,6 @@
 # Backup und Wiederherstellung
 
-**Wichtig:** Der Ablauf wurde lokal ohne Docker durchgespielt (Sicherung anlegen, Datenbank daraus wiederherstellen). Die Befehle mit Docker und Compose sind noch ungeprüft und aus dem Code und der Compose-Datei abgeleitet. Spiele den Ablauf auf einer Testinstanz durch und prüfe jeden Schritt, bevor du dich im Ernstfall darauf verlässt.
+**Hinweis:** Backup und Wiederherstellung mit den Docker-Befehlen unten wurden auf einem Docker-Desktop-Stack (arm64) durchgespielt. Prüfe den Ablauf trotzdem einmal auf einer Testinstanz, bevor du dich im Ernstfall darauf verlässt.
 
 ## Was gesichert werden muss
 
@@ -34,18 +34,22 @@ docker compose cp worker:/data/backups ./hysocial-backups
 Ziel: dieselbe oder eine neue Instanz mit dem Stand eines Backups. Du brauchst die `.env` der Original-Instanz (`SESSION_SECRET` und `CONFIG_KEY` unverändert) und die Medien.
 
 1. Dienste anhalten: `docker compose stop app worker`.
-2. Liegt das Backup nicht mehr im Volume, kopiere es hinein: `docker compose cp ./hysocial-20260101T030000Z.db worker:/data/backups/`.
+2. Liegt das Backup nicht mehr im Volume, kopiere es hinein: `docker compose cp ./hysocial-20260101T030000Z.db worker:/data/backups/`. Die Datei gehört danach deinem Host-Benutzer und ist für `node` im Container nicht lesbar; Schritt 3 läuft deshalb als `root` und stellt die Rechte her.
 3. Aktuelle Datenbank beiseitelegen und das Backup einsetzen, in einem Einmal-Container mit dem Volume `data`:
 
    ```sh
-   docker compose run --rm --no-deps worker sh -c '
+   docker compose run --rm --no-deps --user root worker sh -c '
+     set -e
+     cp /data/backups/hysocial-20260101T030000Z.db /data/restore.tmp
+     chown node:node /data/restore.tmp
+     chmod 600 /data/restore.tmp
      mkdir -p /data/vorher
-     mv /data/hysocial.db /data/hysocial.db-wal /data/hysocial.db-shm /data/vorher/ 2>/dev/null
-     cp /data/backups/hysocial-20260101T030000Z.db /data/hysocial.db &&
-     chmod 600 /data/hysocial.db'
+     chown node:node /data/vorher
+     mv /data/hysocial.db* /data/vorher/ 2>/dev/null || true
+     mv /data/restore.tmp /data/hysocial.db'
    ```
 
-   Den Dateinamen anpassen. Die `-wal`- und `-shm`-Dateien müssen weg, sonst passen sie nicht zur wiederhergestellten Datenbank.
+   Den Dateinamen anpassen. Das Backup wird zuerst kopiert und erst dann die laufende Datenbank beiseitegelegt: schlägt das Kopieren fehl, bleibt die Instanz unverändert. Die `-wal`- und `-shm`-Dateien müssen weg (das Muster `hysocial.db*` erfasst sie), sonst passen sie nicht zur wiederhergestellten Datenbank.
 
 4. Optional prüfen: Mit `sqlite3` auf einem Rechner, auf den du die Datei kopiert hast, liefert `sqlite3 <datei> "pragma integrity_check"` den Wert `ok`. Beim Anlegen des Backups lief diese Prüfung bereits.
 5. Medien zurückspielen (lokaler Ordner oder S3), falls sie fehlen. Die Pfade müssen zu denen in der Datenbank passen, also derselbe `MEDIA_DIR` bzw. dasselbe Bucket.
