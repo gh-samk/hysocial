@@ -40,6 +40,7 @@ const manifest = (over: Record<string, unknown> = {}) =>
     appVersion: "1.2.3",
     media: [{ type: "image" }, { type: "image" }, { type: "video" }],
     collections: [{}],
+    notes: [{}, {}],
     settings: { title: "x" },
     ...over,
   });
@@ -169,9 +170,14 @@ describe("Archiv im Browser prüfen", () => {
         media: 3,
         byType: { image: 2, reel: 0, video: 1, podcast: 0 },
         collections: 1,
+        notes: 2,
         settings: true,
       },
     });
+  });
+  it("Archiv ohne Gedanken (ältere Version): 0", async () => {
+    const r = await inspectArchive(tar(manifest({ notes: undefined })), 1 << 30, "1 GB");
+    expect(r.ok && r.info.notes).toBe(0);
   });
   it("Einstellungen null: nicht enthalten", async () => {
     const r = await inspectArchive(tar(manifest({ settings: null })), 1 << 30, "1 GB");

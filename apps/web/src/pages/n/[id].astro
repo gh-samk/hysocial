@@ -1,0 +1,78 @@
+---
+import { createT } from "@hysocial/i18n";
+import ShareButton from "../../components/ShareButton.tsx";
+import Base from "../../layouts/Base.astro";
+import { formatDate } from "../../lib/format.ts";
+import { noteSeo } from "../../lib/seo.ts";
+import { appOrigin, localeOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
+
+/** Einzelner Gedanke. Unbekannt, privat und Bereich aus sehen gleich aus (neutrale 404); Link-Gedanken sind noindex. */
+const locale = localeOf(Astro);
+const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
+const res = await publicNote(Astro.params.id ?? "");
+const n = res.data;
+const unavailable = !n && res.status !== 404; // API nicht erreichbar oder 5xx: kein Urteil über den Gedanken
+if (!n) {
+  Astro.response.status = unavailable ? 503 : 404;
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+} else if (n.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+const origin = siteOrigin();
+const seo = n && origin ? noteSeo({ ...n, visibility: n.visibility }, { origin, t, siteName }) : null;
+const date = n ? formatDate(n.createdAt, locale) : "";
+---
+
+<Base
+  locale={locale}
+  title={n ? t("notes.pageTitle", { date }) : t(unavailable ? "errors.server" : "notFound.title")}
+  noindex={!n || n.visibility !== "public"}
+  current="notes"
+  feed="/feed/notes.xml"
+>
+  <Fragment slot="head">
+    {seo?.tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
+    {seo?.canonical && <link rel="canonical" href={seo.canonical} />}
+    {seo?.jsonLd && <script type="application/ld+json" set:html={seo.jsonLd} />}
+  </Fragment>
+  {
+    n && (
+      <article class="post note-page">
+        <p>
+          <a class="text-link back-link" href={`/notes?lang=${locale}`}>
+            {t("notes.backTo")}
+          </a>
+        </p>
+        <h1 class="visually-hidden">{t("notes.pageTitle", { date })}</h1>
+        <p class="note-big">{n.body}</p>
+        <p class="muted post-meta">
+          <time datetime={n.createdAt}>{t("media.publishedOn", { date })}</time>
+        </p>
+        <p class="post-share">
+          <ShareButton client:load locale={locale} url={`${appOrigin(Astro.url)}/n/${n.publicId}`} title={n.body} className="icon-btn" />
+        </p>
+      </article>
+    )
+  }
+  {
+    unavailable && (
+      <div class="card">
+        <h1>{t("errors.server")}</h1>
+        <a class="text-link" href={Astro.url.pathname + `?lang=${locale}`}>
+          {t("app.retry")}
+        </a>
+      </div>
+    )
+  }
+  {
+    !n && !unavailable && (
+      <div class="status-page">
+        <p class="status-code">{t("notFound.code")}</p>
+        <h1 tabindex="-1" data-focus-first>{t("notFound.title")}</h1>
+        <p>{t("notFound.body")}</p>
+        <div class="status-actions">
+          <a class="btn btn-primary" href={`/?lang=${locale}`}>{t("notFound.home")}</a>
+        </div>
+      </div>
+    )
+  }
+</Base>

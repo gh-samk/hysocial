@@ -102,4 +102,32 @@ describe("Feed-Endpunkte", () => {
     stubApi(500);
     expect((await slugged(ctx("videos"))).status).toBe(503);
   });
+
+  it("Gedanken-Feed: 200 mit /n/-Links, ohne enclosure; Bereich aus (404 der API) 404", async () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (u: URL) => {
+      calls.push(u.pathname);
+      if (u.pathname === "/api/public/site")
+        return Response.json({ title: "Hy", description: "", language: "de" });
+      return Response.json({
+        items: [
+          { publicId: "nnnnnnnnnnnnnnnn", body: "Hallo", createdAt: "2026-01-01T00:00:00.000Z" },
+        ],
+      });
+    });
+    const res = await slugged(ctx("notes"));
+    const body = await res.text();
+    expect(res.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+    expect(body).toContain("https://hy.example.org/n/nnnnnnnnnnnnnnnn");
+    expect(body).not.toContain("enclosure");
+    expect(calls).toContain("/api/public/note-items");
+    expect(calls).not.toContain("/api/public/feed-items");
+    vi.stubGlobal("fetch", async (u: URL) =>
+      u.pathname === "/api/public/site"
+        ? Response.json({ title: "Hy", description: "", language: "de" })
+        : new Response("{}", { status: 404 }),
+    );
+    expect((await slugged(ctx("notes"))).status).toBe(404);
+  });
 });

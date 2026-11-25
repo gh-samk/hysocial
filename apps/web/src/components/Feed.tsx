@@ -80,7 +80,7 @@ export default function Feed(props: Props) {
   );
   const blocks = toBlocks(list);
   const shareUrl = (id: string, kind: StreamItem["type"]) =>
-    kind === "note" ? `${origin}/feed?start=${id}` : `${origin}/p/${id}`;
+    `${origin}/${kind === "note" ? "n" : "p"}/${id}`;
 
   // Autoplay: Instanz-Schalter, reduzierte Bewegung und Datensparmodus (Spezifikation 7.14).
   useEffect(() => {

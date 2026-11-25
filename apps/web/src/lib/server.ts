@@ -3,6 +3,7 @@ import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
 import { relUrl, type MediaType } from "./media.ts";
 import { feedApiUrl, type FeedPage, type MosaicFilter } from "./mosaic.ts";
+import type { NoteData, NotePage } from "./notes.ts";
 import type { StreamPage } from "./stream.ts";
 import {
   listUrl,
@@ -301,3 +302,24 @@ export async function publicStream(
   }
   return res;
 }
+
+const cursorQuery = (cursor?: string | null) =>
+  cursor ? `?${new URLSearchParams({ cursor })}` : "";
+
+/** Öffentliche Gedanken (404, wenn der Bereich aus ist). */
+export const publicNotes = (cursor?: string | null) =>
+  apiJson<NotePage>(`/api/public/notes${cursorQuery(cursor)}`);
+
+/** Alle Gedanken des Besitzers (Verwaltungs-API, mit Cookie). */
+export const adminNotes = (request: Request, cursor?: string | null) =>
+  adminGet<NotePage>(request, `/api/notes${cursorQuery(cursor)}`);
+
+/** 200 nur für öffentliche und Link-Gedanken bei aktivem Bereich; alles andere kommt als 404. */
+export const publicNote = (publicId: string) =>
+  apiJson<NoteData & { visibility: "public" | "unlisted" }>(
+    `/api/public/notes/${encodeURIComponent(publicId)}`,
+  );
+
+/** Neueste öffentliche Gedanken für RSS und Sitemap (404, wenn der Bereich aus ist). */
+export const publicNoteItems = () =>
+  apiJson<{ items: (NoteData & { updatedAt: string })[] }>("/api/public/note-items");

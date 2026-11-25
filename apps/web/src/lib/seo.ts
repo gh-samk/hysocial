@@ -109,10 +109,63 @@ export function jsonLd(m: SeoMedia, ctx: SeoCtx): string | null {
     ...(m.type !== "image" && m.durationMs !== null && { duration: isoDuration(m.durationMs) }),
     ...(m.type !== "podcast" && m.width && m.height && { width: m.width, height: m.height }),
   };
-  return JSON.stringify(data)
+  return ldText(data);
+}
+
+/** JSON für <script type="application/ld+json">, gegen den Ausbruch per "</script>" escaped. */
+const ldText = (data: object) =>
+  JSON.stringify(data)
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
+
+export type SeoNote = {
+  publicId: string;
+  body: string;
+  createdAt: string;
+  visibility: "public" | "unlisted";
+};
+
+const cut = (s: string, n: number) => {
+  const flat = s.replace(/\s+/g, " ").trim();
+  return [...flat].length > n ? `${[...flat].slice(0, n - 1).join("")}…` : flat;
+};
+
+/** Gedanke: public indexierbar mit canonical und JSON-LD (SocialMediaPosting); unlisted noindex ohne canonical und ohne JSON-LD; Vorschau-Tags in beiden Fällen. */
+export function noteSeo(
+  n: SeoNote,
+  ctx: SeoCtx,
+): { noindex: boolean; canonical: string | null; tags: MetaTag[]; jsonLd: string | null } {
+  const url = `${ctx.origin}/n/${n.publicId}`;
+  const isPublic = n.visibility === "public";
+  return {
+    noindex: !isPublic,
+    canonical: isPublic ? url : null,
+    tags: [
+      ["name", "description", cut(n.body, 160)],
+      ["property", "og:site_name", ctx.siteName],
+      [
+        "property",
+        "og:title",
+        ctx.t("seo.titleTemplate", { title: cut(n.body, 70), site: ctx.siteName }),
+      ],
+      ["property", "og:description", cut(n.body, 160)],
+      ["property", "og:url", url],
+      ["property", "og:type", "article"],
+      ["name", "twitter:card", "summary"],
+    ],
+    jsonLd: isPublic
+      ? ldText({
+          "@context": "https://schema.org",
+          "@type": "SocialMediaPosting",
+          headline: cut(n.body, 110),
+          articleBody: n.body,
+          url,
+          datePublished: n.createdAt,
+          author: { "@type": "Person", name: ctx.siteName },
+        })
+      : null,
+  };
 }
 
 export type SeoCollection = {
@@ -158,9 +211,12 @@ export function sitemapXml(
   page?: number,
   /** Nur öffentliche Sammlungen (die API liefert keine anderen); stehen vor den Beiträgen, ohne lastmod. */
   collections: { publicId: string }[] = [],
+  /** Nur öffentliche Gedanken (die API liefert keine anderen, höchstens die neuesten 50). */
+  notes: { publicId: string; createdAt: string }[] = [],
 ): string | null {
   const entries = [
     ...collections.map((c) => ({ path: `/c/${c.publicId}`, lastmod: null })),
+    ...notes.map((n) => ({ path: `/n/${n.publicId}`, lastmod: n.createdAt })),
     ...items.map((i) => ({ path: `/p/${i.publicId}`, lastmod: i.publishedAt ?? i.createdAt })),
   ];
   const head = '<?xml version="1.0" encoding="UTF-8"?>\n';

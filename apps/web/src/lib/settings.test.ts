@@ -13,6 +13,8 @@ const saved: InstanceValues = {
   language: "de",
   theme: "standard",
   statsEnabled: true,
+  notesEnabled: false,
+  autoplay: true,
 };
 
 describe("parseTheme", () => {

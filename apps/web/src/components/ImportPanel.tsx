@@ -252,6 +252,7 @@ export default function ImportPanel({ t, locale, csrf, maxBytes, settingsDefault
                       </>,
                     ],
                     [t("import.reportCollections"), check.info.collections.toLocaleString(locale)],
+                    [t("import.reportNotes"), check.info.notes.toLocaleString(locale)],
                     [
                       t("import.reportSettings"),
                       t(
@@ -354,6 +355,7 @@ export default function ImportPanel({ t, locale, csrf, maxBytes, settingsDefault
             rows={[
               [t("import.reportMedia"), result.media.toLocaleString(locale)],
               [t("import.reportCollections"), result.collections.toLocaleString(locale)],
+              [t("import.reportNotes"), result.notes.toLocaleString(locale)],
               [
                 t("import.reportSettings"),
                 t(result.settingsApplied ? "import.reportSettingsYes" : "import.reportSettingsNo"),

@@ -63,6 +63,8 @@ export default function InstanceSettings({ locale, csrf, profile }: Props) {
       language: r.data.language,
       theme: parseTheme(r.data.theme) ?? "standard",
       statsEnabled: r.data.statsEnabled,
+      notesEnabled: r.data.notesEnabled,
+      autoplay: r.data.autoplay,
     };
     setSaved(next);
     setValues(next);
@@ -124,6 +126,31 @@ export default function InstanceSettings({ locale, csrf, profile }: Props) {
           {t("account.statsHelp")}
         </p>
       </div>
+      <fieldset className="prefs">
+        <legend>{t("prefs.title")}</legend>
+        {(
+          [
+            ["notesEnabled", "notes", "prefs.notesLabel", "prefs.notesHelp"],
+            ["autoplay", "autoplay", "prefs.autoplayLabel", "prefs.autoplayHelp"],
+          ] as const
+        ).map(([key, id, label, help]) => (
+          <div className="stats-row" key={key}>
+            <label className="check" id={`${id}-switch`}>
+              <input
+                type="checkbox"
+                checked={values[key]}
+                disabled={saving}
+                aria-describedby={`${id}-help`}
+                onChange={(e) => change({ [key]: e.target.checked })}
+              />
+              <span>{t(label)}</span>
+            </label>
+            <p id={`${id}-help`} className="help">
+              {t(help)}
+            </p>
+          </div>
+        ))}
+      </fieldset>
       {dirty && <p className="help">{t("media.unsaved")}</p>}
       {done && <Notice kind="success">{t("account.instanceSaved")}</Notice>}
       {failed && <Notice kind="danger">{failed}</Notice>}

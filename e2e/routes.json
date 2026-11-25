@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Platzhalter {post} und {collection} nimmt a11y.mjs aus /api/public/media und /api/public/collections; fehlen Daten, wird die Ansicht als übersprungen berichtet. auth=true: angemeldet prüfen, auth=false: ohne Session.",
+  "_hinweis": "Platzhalter {post}, {collection} und {note} nimmt a11y.mjs aus /api/public/media und /api/public/collections und /api/public/notes; fehlen Daten, wird die Ansicht als übersprungen berichtet. auth=true: angemeldet prüfen, auth=false: ohne Session.",
   "viewports": [
     {
       "name": "375",
@@ -76,6 +76,16 @@
       "auth": false
     },
     {
+      "name": "gedanken",
+      "path": "/notes",
+      "auth": false
+    },
+    {
+      "name": "gedanke",
+      "path": "/n/{note}",
+      "auth": false
+    },
+    {
       "name": "sammlungen",
       "path": "/c",
       "auth": false
@@ -149,6 +159,11 @@
     {
       "name": "admin-sammlung-neu",
       "path": "/admin/collections/new",
+      "auth": true
+    },
+    {
+      "name": "admin-gedanken",
+      "path": "/admin/notes",
       "auth": true
     },
     {

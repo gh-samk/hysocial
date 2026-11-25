@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { uuid5 } from "./uuid5.ts";
-import { channelFor, rssXml, type FeedData, type FeedItem, type FeedSite } from "./feed.ts";
+import {
+  channelFor,
+  notesRssXml,
+  rssXml,
+  type FeedData,
+  type FeedItem,
+  type FeedSite,
+} from "./feed.ts";
 
 const ORIGIN = "https://hy.example.org";
 const site: FeedSite = {
@@ -194,5 +201,23 @@ describe("rssXml", () => {
     });
     it("Steuerzeichen und Surrogate zerstören das XML nicht", () =>
       lint(build([item({ title: "a\u0008b\ud800c\u001f", description: "\u0000" })])));
+  });
+});
+
+describe("Feed der Gedanken", () => {
+  const xml = notesRssXml(ORIGIN, site, [
+    {
+      publicId: "nnnnnnnnnnnnnnnn",
+      body: "Zeile 1\nZeile <2> & mehr",
+      createdAt: "2026-02-01T10:00:00.000Z",
+    },
+    { publicId: "mmmmmmmmmmmmmmmm", body: "😀".repeat(100), createdAt: "2026-01-01T10:00:00.000Z" },
+  ]);
+  it("Link auf /n/<id>, Text escaped, kein enclosure, Titel auf 80 Zeichen gekürzt", () => {
+    expect(xml).toContain("<link>https://hy.example.org/n/nnnnnnnnnnnnnnnn</link>");
+    expect(xml).toContain("Zeile &lt;2&gt; &amp; mehr");
+    expect(xml).not.toContain("enclosure");
+    expect(xml).toContain(`<title>${"😀".repeat(79)}…</title>`);
+    expect(xml).toContain("/feed/notes.xml");
   });
 });
