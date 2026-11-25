@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, or, type Column } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, lte, or, type Column } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { media, mediaFile, mediaTag, mediaTypes, note, type Db } from "@hysocial/db";
@@ -11,10 +11,18 @@ const KINDS = [...mediaTypes, "note"] as const;
 const query = z.object({
   cursor: z.string().max(100).optional(),
   types: z.string().max(100).optional(),
+  around: z
+    .string()
+    .regex(/^[\w-]{1,64}$/)
+    .optional(),
 });
 const FILE_VARIANTS = ["thumb", "display", "poster", "cover", "web"] as const;
 
-/** Erlaubte `types` (kommagetrennt): image, reel, video, podcast, note. Gemischter, rein chronologischer Feed aus Medien (public + ready) und Kurzbeiträgen (public, Bereich an). */
+/**
+ * Erlaubte `types` (kommagetrennt): image, reel, video, podcast, note. Gemischter, rein chronologischer Feed aus Medien (public + ready) und Kurzbeiträgen (public, Bereich an).
+ * `around=<publicId>` beginnt die erste Seite (ohne `cursor`) bei diesem Beitrag, einschließlich ihm. Ist er unbekannt oder nicht sichtbar, kommt die normale erste Seite
+ * (kein Existenzorakel). Bewusst begrenzt: neuere Beiträge davor gehören nicht zur Antwort; wer dorthin will, öffnet den Feed ohne `around`.
+ */
 export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
   const r = new Hono();
   const { fileUrl, previews, publicView } = mediaViews(env, db);
@@ -31,13 +39,43 @@ export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
         return bad(c);
       kinds = parts;
     }
-    const cur = q.data.cursor === undefined ? undefined : decodeCursor(q.data.cursor);
+    let cur = q.data.cursor === undefined ? undefined : decodeCursor(q.data.cursor);
     if (cur === null) return bad(c);
 
     const types = mediaTypes.filter((t) => kinds.includes(t));
     const withNotes = kinds.includes("note") && loadSite(db).notesEnabled;
+    let inclusive = false;
+    if (q.data.around && !cur) {
+      const pid = q.data.around;
+      const hit =
+        (types.length
+          ? db
+              .select()
+              .from(media)
+              .where(
+                and(
+                  eq(media.publicId, pid),
+                  eq(media.visibility, "public"),
+                  eq(media.status, "ready"),
+                  inArray(media.type, types),
+                ),
+              )
+              .get()
+          : undefined) ??
+        (withNotes
+          ? db
+              .select()
+              .from(note)
+              .where(and(eq(note.publicId, pid), eq(note.visibility, "public")))
+              .get()
+          : undefined);
+      if (hit) {
+        cur = { at: hit.createdAt, id: hit.id };
+        inclusive = true;
+      }
+    }
     const after = (at: Column, id: Column) =>
-      cur ? or(lt(at, cur.at), and(eq(at, cur.at), lt(id, cur.id))) : undefined;
+      cur ? or(lt(at, cur.at), and(eq(at, cur.at), (inclusive ? lte : lt)(id, cur.id))) : undefined;
 
     const mediaRows = types.length
       ? db

@@ -111,6 +111,33 @@ describe("Gemischter Feed", () => {
     expect(await kinds("?types=note")).toEqual([]);
   });
 
+  it("around: erste Seite ab dem Beitrag; unbekannt, privat oder verbotener Typ wie ohne", async () => {
+    const f = await setupFeed();
+    const ids = Array.from({ length: 30 }, (_, i) =>
+      i % 2 ? f.addMedia(1000 + i) : f.addNote(1000 + i),
+    ); // ids[29] ist am neuesten
+    const hidden = f.addMedia(5000, [], { visibility: "private" });
+    const page = async (q: string) => (await f.get(q)).items.map((i) => i.publicId);
+    const all = await page("");
+    expect(all).not.toContain(hidden);
+    const from = await f.get(`?around=${ids[20]}`);
+    expect(from.items[0]!.publicId).toBe(ids[20]);
+    expect(from.items).toHaveLength(21);
+    expect(from.nextCursor).toBeNull();
+    const deep = await f.get(`?around=${ids[26]}`);
+    expect(deep.items.map((i) => i.publicId)).toEqual(ids.slice(3, 27).reverse());
+    expect(deep.nextCursor).not.toBeNull();
+    for (const unknown of [
+      `?around=${hidden}`,
+      "?around=gibtesnicht",
+      `?around=${ids[20]}&types=reel`,
+    ])
+      expect(await page(unknown), unknown).toEqual(
+        unknown.includes("types") ? await page("?types=reel") : all,
+      );
+    expect((await f.req("GET", "/api/public/feed?around=a%20b")).status).toBe(400);
+  });
+
   it("Cursor: stabil über Seiten bei gleichen Zeitstempeln, keine Duplikate, keine Lücken", async () => {
     const f = await setupFeed();
     const want: string[] = [];

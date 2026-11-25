@@ -53,10 +53,15 @@ export const tileHref = (t: Pick<MosaicTile, "id" | "type">, locale: string) =>
     : `/feed?${new URLSearchParams({ start: t.id, lang: locale })}`;
 
 /** Filter → ?types= der API; "all" ohne Parameter (Medien und, falls aktiv, Gedanken). */
-export const feedApiUrl = (filter: MosaicFilter, cursor?: string | null) => {
+export const feedApiUrl = (
+  filter: MosaicFilter,
+  cursor?: string | null,
+  around?: string | null,
+) => {
   const q = new URLSearchParams({
     ...(filter === "all" ? {} : { types: filter }),
     ...(cursor ? { cursor } : {}),
+    ...(around ? { around } : {}),
   });
   return `/api/public/feed${q.size ? `?${q}` : ""}`;
 };

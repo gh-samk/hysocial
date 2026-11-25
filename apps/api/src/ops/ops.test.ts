@@ -689,6 +689,34 @@ describe("Import", () => {
     }
   });
 
+  it("Kurzbeiträge: createdAt wird auf 1970 bis jetzt geklemmt", async () => {
+    const mkNote = (createdAt: string) => ({
+      publicId: publicId(),
+      body: "x",
+      visibility: "public",
+      createdAt,
+    });
+    const target = await instance();
+    const r = await post(
+      target,
+      await rawArchive(
+        baseManifest({
+          notes: [mkNote("1900-01-01T00:00:00Z"), mkNote("9999-12-31T00:00:00Z")],
+        } as never),
+      ),
+    );
+    expect(r.status).toBe(201);
+    const times = target.db
+      .select()
+      .from(note)
+      .all()
+      .map((n) => n.createdAt.getTime())
+      .sort((a, b) => a - b);
+    expect(times[0]).toBe(0);
+    expect(times[1]).toBeLessThanOrEqual(Date.now());
+    expect(times[1]).toBeGreaterThan(Date.now() - 60_000);
+  });
+
   it("Einstellungen: Archiv ohne theme/statsEnabled bleibt importierbar (Standard), ungültiges Theme ist 400", async () => {
     const settings = {
       title: "Alt",

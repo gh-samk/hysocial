@@ -16,14 +16,15 @@ const cursor = Astro.url.searchParams.get("cursor");
 const res = site.notesEnabled
   ? await (owner ? adminNotes(Astro.request, cursor) : publicNotes(cursor))
   : null;
-if (!site.notesEnabled) Astro.response.status = 404;
+if (site.down) Astro.response.status = 503;
+else if (!site.notesEnabled) Astro.response.status = 404;
 else if (!res?.data) Astro.response.status = res?.status === 400 ? 400 : 503;
 if (owner) Astro.response.headers.set("cache-control", "private, no-store");
 ---
 
 <Base
   locale={locale}
-  title={site.notesEnabled ? t("notes.title") : t("notes.disabledTitle")}
+  title={site.notesEnabled || site.down ? t("notes.title") : t("notes.disabledTitle")}
   noindex={!site.notesEnabled}
   current="notes"
   feed="/feed/notes.xml"
@@ -34,7 +35,17 @@ if (owner) Astro.response.headers.set("cache-control", "private, no-store");
   </Fragment>
   <div class="notes-page">
     {
-      !site.notesEnabled ? (
+      site.down && (
+        <Notice kind="danger">
+          <p>{t("notes.error")}</p>
+          <a class="btn" href={`/notes?lang=${locale}`}>
+            {t("app.retry")}
+          </a>
+        </Notice>
+      )
+    }
+    {
+      !site.down && !site.notesEnabled && (
         <div class="status-page">
           <p class="status-code">{t("notFound.code")}</p>
           <h1 tabindex="-1" data-focus-first>
@@ -47,7 +58,10 @@ if (owner) Astro.response.headers.set("cache-control", "private, no-store");
             </a>
           </div>
         </div>
-      ) : (
+      )
+    }
+    {
+      !site.down && site.notesEnabled && (
         <>
           <h1>{t("notes.title")}</h1>
           {res?.data ? (

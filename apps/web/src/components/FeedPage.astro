@@ -4,22 +4,18 @@ import Base from "../layouts/Base.astro";
 import { typeSlug } from "../lib/feed.ts";
 import { DESC_KEY, SECTION_KEY } from "../lib/public.ts";
 import { FILTER_PATH, toStream, type StreamFilter, type StreamItem } from "../lib/stream.ts";
-import { appOrigin, localeOf, publicStream, siteInfo, siteOrigin } from "../lib/server.ts";
+import { appOrigin, localeOf, siteInfo, siteOrigin, type loadFeed } from "../lib/server.ts";
 import Feed from "./Feed.tsx";
 import { Notice } from "./ui.tsx";
 
-/** Feed-Seite: gemischt (/feed), nur Reels, nur Videos oder nur Bilder. ?start=<id> beginnt an dieser Stelle, ?cursor= ist der Weg ohne JS. */
-const { filter } = Astro.props as { filter: StreamFilter };
+/** Feed-Seite: gemischt (/feed), nur Reels, nur Videos oder nur Bilder. ?start=<id> beginnt an dieser Stelle (noindex, ohne canonical), ?cursor= ist der Weg ohne JS. Status und Abruf liegen in den Seiten (loadFeed). */
+const { filter, res, start } = Astro.props as { filter: StreamFilter } & Awaited<ReturnType<typeof loadFeed>>;
 const locale = localeOf(Astro);
 const t = createT(locale);
 const site = await siteInfo(Astro.request);
 const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
-const param = (name: string) => Astro.url.searchParams.get(name);
-const start = /^[\w-]{1,64}$/.test(param("start") ?? "") ? param("start") : null;
-const res = await publicStream(filter, param("cursor"), start);
 const items = (res.data?.items ?? []).map(toStream).filter((i): i is StreamItem => i !== null);
-if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 const type = filter === "all" ? null : filter;
 const title = type ? t(SECTION_KEY[type]) : t("stream.label");
 const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDescription", { name: siteName });
@@ -28,14 +24,14 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
 <Base
   locale={locale}
   title={title}
-  noindex={false}
+  noindex={!res.data || !!start}
   current="feed"
   media
   feed={type ? `/feed/${typeSlug(type)}.xml` : "/feed.xml"}
 >
   <Fragment slot="head">
     <meta name="description" content={description} />
-    {origin && <link rel="canonical" href={`${origin}${FILTER_PATH[filter]}`} />}
+    {origin && !start && res.data && <link rel="canonical" href={`${origin}${FILTER_PATH[filter]}`} />}
   </Fragment>
   {
     res.data ? (

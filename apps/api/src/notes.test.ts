@@ -33,6 +33,19 @@ describe("normalizeNote", () => {
     for (const bad of ["a\0b", "a\tb", "a\u001bb", "a\u0085b", "a b", "a‮b"])
       expect(normalizeNote(bad), JSON.stringify(bad)).toBeNull();
   });
+
+  it("NFC, mindestens ein sichtbares Zeichen, Tag-Zeichen nur in Flaggen", () => {
+    expect(normalizeNote("e\u0301")).toBe("\u00e9");
+    expect(normalizeNote("e" + "\u0301".repeat(300))).toBeNull(); // kombinierende Zeichen zählen als Codepunkte
+    for (const bad of ["\u200b", "\u200d", "\u3164", " \u200b\u2060 ", "\u{e0001}", "a\u{e0041}"])
+      expect(normalizeNote(bad), JSON.stringify(bad)).toBeNull();
+    expect(normalizeNote("👨‍👩‍👧")).not.toBeNull(); // ZWJ zwischen Emoji bleibt
+    expect(
+      normalizeNote("🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}"),
+    ).not.toBeNull();
+    expect(normalizeNote("😀".repeat(200))).not.toBeNull();
+    expect(normalizeNote("😀".repeat(201))).toBeNull();
+  });
 });
 
 describe("Kurzbeiträge: Verwaltung", () => {

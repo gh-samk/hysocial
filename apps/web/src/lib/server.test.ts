@@ -6,6 +6,7 @@ import {
   getMe,
   publicDetail,
   publicSearch,
+  loadFeed,
   publicStream,
   siteOrigin,
   siteInfo,
@@ -67,6 +68,7 @@ describe("siteInfo", () => {
       theme: undefined,
       notesEnabled: false,
       autoplay: true,
+      down: true,
     });
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
     expect(await siteInfo(new Request("http://x/4"))).toEqual({
@@ -74,6 +76,7 @@ describe("siteInfo", () => {
       theme: undefined,
       notesEnabled: false,
       autoplay: true,
+      down: true,
     });
   });
 
@@ -236,36 +239,63 @@ describe("countView", () => {
 });
 
 describe("publicStream", () => {
-  const pages = (calls: string[]) =>
+  const record = (calls: string[]) =>
     vi.stubGlobal("fetch", async (u: URL) => {
       calls.push(u.search);
-      const cursor = u.searchParams.get("cursor");
-      const n = cursor ? Number(cursor) : 1;
-      return Response.json({
-        items: [{ publicId: `p${n}` }],
-        nextCursor: n < 3 ? String(n + 1) : null,
-      });
+      return Response.json({ items: [{ publicId: "p1" }], nextCursor: null });
     });
 
-  it("ohne Startbeitrag genau eine Seite", async () => {
+  it("ohne Startbeitrag genau ein Abruf ohne around", async () => {
     const calls: string[] = [];
-    pages(calls);
-    const res = await publicStream("all", null, null);
-    expect(res.data?.items).toHaveLength(1);
-    expect(calls).toHaveLength(1);
+    record(calls);
+    await publicStream("all", null, null);
+    expect(calls).toEqual([""]);
   });
 
-  it("lädt Seiten nach, bis der Startbeitrag dabei ist, und hängt sie an", async () => {
-    pages([]);
-    const res = await publicStream("all", null, "p2");
-    expect(res.data?.items.map((i) => i.publicId)).toEqual(["p1", "p2"]);
-    expect(res.data?.nextCursor).toBe("3");
+  it("mit Startbeitrag genau ein Abruf mit around (keine Schleife); mit Cursor ohne around", async () => {
+    const calls: string[] = [];
+    record(calls);
+    await publicStream("video", null, "p2");
+    await publicStream("video", "c1", "p2");
+    expect(calls).toEqual(["?types=video&around=p2", "?types=video&cursor=c1"]);
   });
 
-  it("unbekannter Startbeitrag: bis zum Ende geladen, Fehler der API bleibt ein Fehler", async () => {
-    pages([]);
-    expect((await publicStream("all", null, "nirgends")).data?.nextCursor).toBeNull();
+  it("Fehler der API bleibt ein Fehler", async () => {
     reply(503);
     expect((await publicStream("all", null, "p1")).data).toBeNull();
+  });
+});
+
+describe("loadFeed", () => {
+  const page = (qs: string) => ({
+    url: new URL(`http://x/feed${qs}`),
+    response: { status: 200, headers: new Headers() },
+  });
+
+  it("ok: 200, ?start= ist noindex, normaler Aufruf nicht", async () => {
+    reply(200, { items: [], nextCursor: null });
+    const a = page("");
+    await loadFeed(a, "all");
+    expect(a.response.status).toBe(200);
+    expect(a.response.headers.get("x-robots-tag")).toBeNull();
+    const b = page("?start=abc");
+    expect((await loadFeed(b, "all")).start).toBe("abc");
+    expect(b.response.headers.get("x-robots-tag")).toBe("noindex");
+  });
+
+  it("ungültiger Cursor 400, API-Ausfall 503, beide noindex", async () => {
+    reply(400);
+    const a = page("?cursor=zzz");
+    await loadFeed(a, "all");
+    expect(a.response.status).toBe(400);
+    expect(a.response.headers.get("x-robots-tag")).toBe("noindex");
+    reply(503);
+    const b = page("");
+    await loadFeed(b, "all");
+    expect(b.response.status).toBe(503);
+    vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
+    const c = page("");
+    await loadFeed(c, "all");
+    expect(c.response.status).toBe(503);
   });
 });
