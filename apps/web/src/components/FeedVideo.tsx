@@ -158,7 +158,10 @@ export default function FeedVideo(p: VideoProps) {
         playsInline
         tabIndex={-1}
         aria-hidden="true"
-        onPlay={() => setState("playing")}
+        onPlay={(e) => {
+          if (!e.currentTarget.muted) document.querySelectorAll("audio").forEach((a) => a.pause());
+          setState("playing");
+        }}
         onPause={(e) => !e.currentTarget.ended && setState((s) => (s === "playing" ? "paused" : s))}
         onEnded={() => {
           setState("ended");

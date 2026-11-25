@@ -14,7 +14,7 @@ const query = z.object({
 });
 const FILE_VARIANTS = ["thumb", "display", "poster", "cover", "web"] as const;
 
-/** Gemischter, rein chronologischer Feed aus Medien (public + ready) und Kurzbeiträgen (public, Bereich an). */
+/** Erlaubte `types` (kommagetrennt): image, reel, video, podcast, note. Gemischter, rein chronologischer Feed aus Medien (public + ready) und Kurzbeiträgen (public, Bereich an). */
 export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
   const r = new Hono();
   const { fileUrl, previews, publicView } = mediaViews(env, db);
