@@ -13,9 +13,11 @@ import {
   job,
   media,
   mediaTag,
+  note,
   type Db,
 } from "@hysocial/db";
 import { publicId as newPublicId } from "../media/domain.ts";
+import { normalizeNote } from "../notes-domain.ts";
 import { parseTheme } from "./domain.ts";
 import { CATEGORIES } from "../share/profile.ts";
 import { normalizeTags, parseEmbedOrigins } from "../share/domain.ts";
@@ -27,8 +29,9 @@ export type ImportReport = {
   media: number;
   skipped: number;
   collections: number;
+  notes: number;
   settingsApplied: boolean;
-  /** Medien/Sammlungen, deren publicId schon vergeben war und neu gewürfelt wurde. */
+  /** Medien/Sammlungen/Kurzbeiträge, deren publicId schon vergeben war und neu gewürfelt wurde. */
   renamed: number;
 };
 
@@ -51,7 +54,9 @@ function prepare(m: Manifest) {
   if (m.settings && !origins) throw new ArchiveError("manifest", "Ungültige Einbettungs-Ursprünge");
   if (m.settings?.theme !== undefined && !parseTheme(m.settings.theme))
     throw new ArchiveError("manifest", "Ungültiges Theme");
-  return { tags: tags as string[][], origins: origins ?? [] };
+  const notes = m.notes.map((n) => normalizeNote(n.body));
+  if (notes.includes(null)) throw new ArchiveError("manifest", "Ungültiger Kurzbeitrag");
+  return { notes: notes as string[], tags: tags as string[][], origins: origins ?? [] };
 }
 
 /**
@@ -193,6 +198,23 @@ export async function importArchive(
             )
             .run();
       }
+      m.notes.forEach((n, i) => {
+        const at = new Date(n.createdAt);
+        tx.insert(note)
+          .values({
+            id: randomUUID(),
+            ownerId: o.ownerId,
+            publicId: pick(
+              n.publicId,
+              (p) => !!tx.select({ id: note.id }).from(note).where(eq(note.publicId, p)).get(),
+            ),
+            body: prepared.notes[i]!,
+            visibility: n.visibility,
+            createdAt: at,
+            updatedAt: now,
+          })
+          .run();
+      });
       const s = o.applySettings ? m.settings : null;
       if (s) {
         const cover =
@@ -208,6 +230,8 @@ export async function importArchive(
           embedPolicy: s.embedPolicy,
           theme: parseTheme(s.theme) ?? "standard",
           statsEnabled: s.statsEnabled ?? true,
+          notesEnabled: s.notesEnabled ?? false,
+          autoplay: s.autoplay ?? true,
           embedOrigins: JSON.stringify(prepared.origins),
           updatedAt: now,
         };
@@ -220,6 +244,7 @@ export async function importArchive(
         media: m.media.length,
         skipped: m.skipped.length,
         collections: m.collections.length,
+        notes: m.notes.length,
         settingsApplied: !!s,
         renamed,
       };

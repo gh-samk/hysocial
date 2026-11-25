@@ -195,6 +195,8 @@ export const instanceProfile = sqliteTable("instance_profile", {
   embedOrigins: text("embed_origins").notNull().default("[]"),
   theme: text("theme", { enum: themes }).notNull().default("standard"),
   statsEnabled: integer("stats_enabled", { mode: "boolean" }).notNull().default(true),
+  notesEnabled: integer("notes_enabled", { mode: "boolean" }).notNull().default(false),
+  autoplay: integer("autoplay", { mode: "boolean" }).notNull().default(true),
   updatedAt: ts("updated_at").notNull(),
 });
 
@@ -260,4 +262,23 @@ export const statDaily = sqliteTable(
     plays: integer("plays").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.mediaId, t.day] }), index("stat_daily_day_idx").on(t.day)],
+);
+
+export const noteVisibilities = ["public", "unlisted", "private"] as const;
+
+// Kurzbeitrag ("Gedanke"): nur Text, eigene Tabelle, nicht in Suche, Tags, Sammlungen und Statistik.
+export const note = sqliteTable(
+  "note",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => owner.id, { onDelete: "cascade" }),
+    publicId: text("public_id").notNull().unique(),
+    body: text("body").notNull(),
+    visibility: text("visibility", { enum: noteVisibilities }).notNull().default("public"),
+    createdAt: ts("created_at").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [index("note_list_idx").on(t.ownerId, t.visibility, t.createdAt)],
 );

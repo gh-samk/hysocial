@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   ArchiveError,
   manifestEntry,
+  manifestSchema,
   readArchive,
   readEntries,
   writeArchive,
@@ -74,6 +75,7 @@ function manifestFor(files: Buffer[]): Manifest {
     version: 1,
     exportedAt: "2026-01-01T00:00:00.000Z",
     appVersion: "0.4.0",
+    notes: [],
     media: files.map((d, i) => {
       const pid = ID.slice(0, 15) + "abcdefg"[i % 7];
       return {
@@ -402,6 +404,26 @@ describe("Archiv", () => {
       if (it.kind === "manifest") expect(JSON.stringify(it.manifest)).not.toContain("geheim");
       else await collect(it.body);
     }
+  });
+});
+
+describe("Kurzbeiträge im Manifest", () => {
+  const note = {
+    publicId: ID,
+    body: "😀".repeat(200),
+    visibility: "public",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+  const parse = (m: unknown) => manifestSchema.safeParse(m);
+
+  it("alte Archive ohne notes: Standard leer; 200 Unicode-Zeichen ok, 201 und leer abgelehnt", () => {
+    const old: Partial<Manifest> = manifestFor([]);
+    delete old.notes;
+    expect(parse(old)).toMatchObject({ success: true, data: { notes: [] } });
+    expect(parse({ ...old, notes: [note] }).success).toBe(true);
+    expect(parse({ ...old, notes: [{ ...note, body: "😀".repeat(201) }] }).success).toBe(false);
+    expect(parse({ ...old, notes: [{ ...note, body: "" }] }).success).toBe(false);
+    expect(parse({ ...old, notes: [note, note] }).success).toBe(false);
   });
 });
 

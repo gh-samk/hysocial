@@ -9,11 +9,12 @@ import { formatDate, formatDuration } from "../../lib/format.ts";
 import { relUrl } from "../../lib/media.ts";
 import { SECTION_KEY, SECTION_PATH, playerSources, tagPath } from "../../lib/public.ts";
 import { canonicalUrl, jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
-import { appOrigin, countView, localeOf, publicDetail, siteOrigin } from "../../lib/server.ts";
+import { appOrigin, countView, localeOf, publicDetail, siteOrigin, siteInfo } from "../../lib/server.ts";
 import { embedSite } from "../../lib/site.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 const id = Astro.params.id ?? "";
 const res = await publicDetail(Astro.request, id);
 const m = res.data;
@@ -30,7 +31,7 @@ if (!m) {
 const back = m ? `${SECTION_PATH[m.type]}?lang=${locale}` : `/?lang=${locale}`;
 const title = m?.title?.trim() || t("media.untitled");
 const origin = siteOrigin();
-const ctx = { origin: origin ?? "", t, siteName: t("app.name") };
+const ctx = { origin: origin ?? "", t, siteName };
 const tags = m && origin ? ogTags(m, ctx) : [];
 const canonical = m && origin ? canonicalUrl(m, ctx) : null;
 const ld = m && origin ? jsonLd(m, ctx) : null;

@@ -8,8 +8,6 @@ import {
   canRetryProcessing,
   errorKey,
   mergeFirstPage,
-  ratioVar,
-  relUrl,
   shouldPoll,
   typeKey,
   statusKey,
@@ -20,7 +18,7 @@ import {
 } from "../lib/media.ts";
 import { messageFor } from "../lib/outcome.ts";
 import { usePoll } from "../lib/usePoll.ts";
-import { Chip, DeleteDialog } from "./MediaParts.tsx";
+import { Chip, DeleteDialog, MediaThumb } from "./MediaParts.tsx";
 import { Icon, Notice, Spinner } from "./ui.tsx";
 
 type Props = {
@@ -270,11 +268,7 @@ export default function MediaList({ locale, csrf, initial, deleted }: Props) {
               <tr key={i.id} role="row">
                 <td role="cell">
                   <div className="media-title-row">
-                    <span className="media-thumb" style={{ aspectRatio: ratioVar(i.type) }}>
-                      {i.previewUrl && (
-                        <img src={relUrl(i.previewUrl)} alt="" loading="lazy" decoding="async" />
-                      )}
-                    </span>
+                    <MediaThumb type={i.type} previewUrl={i.previewUrl} />
                     <div>
                       <a
                         id={`edit-${i.id}`}

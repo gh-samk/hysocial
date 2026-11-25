@@ -1,0 +1,128 @@
+import { and, desc, eq, inArray, lt, or, type Column } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { media, mediaFile, mediaTypes, note, type Db } from "@hysocial/db";
+import { bad } from "./http.ts";
+import type { MediaRoutesEnv } from "./media/routes.ts";
+import { decodeCursor, encodeCursor, mediaViews, PAGE } from "./media/shared.ts";
+import { loadSite } from "./share/profile.ts";
+
+const KINDS = [...mediaTypes, "note"] as const;
+const query = z.object({
+  cursor: z.string().max(100).optional(),
+  types: z.string().max(100).optional(),
+});
+const FILE_VARIANTS = ["thumb", "display", "poster", "cover", "web"] as const;
+
+/** Gemischter, rein chronologischer Feed aus Medien (public + ready) und Kurzbeiträgen (public, Bereich an). */
+export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
+  const r = new Hono();
+  const { fileUrl, previews, publicView } = mediaViews(env, db);
+
+  r.get("/public/feed", (c) => {
+    const q = query.safeParse(c.req.query());
+    if (!q.success) return bad(c);
+    let kinds: readonly (typeof KINDS)[number][] = KINDS;
+    if (q.data.types !== undefined) {
+      const parts = q.data.types.split(",");
+      if (
+        !parts.every((p): p is (typeof KINDS)[number] => (KINDS as readonly string[]).includes(p))
+      )
+        return bad(c);
+      kinds = parts;
+    }
+    const cur = q.data.cursor === undefined ? undefined : decodeCursor(q.data.cursor);
+    if (cur === null) return bad(c);
+
+    const types = mediaTypes.filter((t) => kinds.includes(t));
+    const withNotes = kinds.includes("note") && loadSite(db).notesEnabled;
+    const after = (at: Column, id: Column) =>
+      cur ? or(lt(at, cur.at), and(eq(at, cur.at), lt(id, cur.id))) : undefined;
+
+    const mediaRows = types.length
+      ? db
+          .select()
+          .from(media)
+          .where(
+            and(
+              eq(media.visibility, "public"),
+              eq(media.status, "ready"),
+              inArray(media.type, types),
+              after(media.createdAt, media.id),
+            ),
+          )
+          .orderBy(desc(media.createdAt), desc(media.id))
+          .limit(PAGE + 1)
+          .all()
+      : [];
+    const noteRows = withNotes
+      ? db
+          .select()
+          .from(note)
+          .where(and(eq(note.visibility, "public"), after(note.createdAt, note.id)))
+          .orderBy(desc(note.createdAt), desc(note.id))
+          .limit(PAGE + 1)
+          .all()
+      : [];
+
+    // Beide Quellen sind je (created_at, id) absteigend sortiert; die ersten PAGE+1 der Mischung liegen in den ersten PAGE+1 jeder Quelle.
+    const merged = [
+      ...mediaRows.map((m) => ({ kind: "media" as const, row: m })),
+      ...noteRows.map((n) => ({ kind: "note" as const, row: n })),
+    ].sort(
+      (a, b) =>
+        b.row.createdAt.getTime() - a.row.createdAt.getTime() ||
+        (a.row.id < b.row.id ? 1 : a.row.id > b.row.id ? -1 : 0),
+    );
+    const items = merged.slice(0, PAGE);
+
+    const picked = items.flatMap((i) => (i.kind === "media" ? [i.row] : []));
+    const prev = previews(picked);
+    const files = picked.length
+      ? db
+          .select({ mediaId: mediaFile.mediaId, variant: mediaFile.variant })
+          .from(mediaFile)
+          .where(
+            and(
+              inArray(
+                mediaFile.mediaId,
+                picked.map((m) => m.id),
+              ),
+              inArray(mediaFile.variant, [...FILE_VARIANTS]),
+            ),
+          )
+          .all()
+      : [];
+    // Nur Varianten, die es gibt; nie original, nie Storage-Keys. Links nur aus APP_URL (fileUrl).
+    const urlsOf = (m: (typeof picked)[number]) => {
+      const have = new Set(files.filter((f) => f.mediaId === m.id).map((f) => f.variant));
+      const want =
+        m.type === "image"
+          ? (["thumb", "display"] as const)
+          : m.type === "podcast"
+            ? (["cover", "web"] as const)
+            : (["poster", "web"] as const);
+      return Object.fromEntries(
+        want
+          .filter((v) => have.has(v))
+          .map((v) => [v === "web" ? "play" : v, fileUrl(m.publicId, v, false)]),
+      );
+    };
+
+    return c.json({
+      items: items.map((i) =>
+        i.kind === "media"
+          ? { kind: "media", ...publicView(i.row, prev.get(i.row.id) ?? null), urls: urlsOf(i.row) }
+          : {
+              kind: "note",
+              publicId: i.row.publicId,
+              body: i.row.body,
+              createdAt: i.row.createdAt,
+            },
+      ),
+      nextCursor: merged.length > PAGE ? encodeCursor(items[PAGE - 1]!.row) : null,
+    });
+  });
+
+  return r;
+}

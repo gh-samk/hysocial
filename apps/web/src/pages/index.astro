@@ -4,10 +4,11 @@ import MediaGrid from "../components/MediaGrid.tsx";
 import Base from "../layouts/Base.astro";
 import { MEDIA_TYPES } from "../lib/media.ts";
 import { SECTION_KEY, SECTION_PATH, toGridItem } from "../lib/public.ts";
-import { localeOf, publicList, siteOrigin } from "../lib/server.ts";
+import { localeOf, publicList, siteOrigin, siteInfo } from "../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 const origin = siteOrigin();
 const lists = await Promise.all(MEDIA_TYPES.map((type) => publicList(type)));
 const sections = MEDIA_TYPES.map((type, i) => ({
@@ -17,15 +18,15 @@ const sections = MEDIA_TYPES.map((type, i) => ({
 })).filter((s) => s.items.length > 0);
 ---
 
-<Base locale={locale} title={sections.length ? t("app.name") : t("home.title")} noindex={false} typeNav>
+<Base locale={locale} title={sections.length ? siteName : t("home.title")} noindex={false} typeNav>
   <Fragment slot="head">
-    <meta name="description" content={t("seo.siteDescription", { name: t("app.name") })} />
+    <meta name="description" content={t("seo.siteDescription", { name: siteName })} />
     {origin && <link rel="canonical" href={`${origin}/`} />}
   </Fragment>
   {
     sections.length ? (
       <div class="public">
-        <h1 class="visually-hidden">{t("app.name")}</h1>
+        <h1 class="visually-hidden">{siteName}</h1>
         {sections.map((s) => (
           <section class="home-section" aria-labelledby={`home-${s.type}`}>
             <div class="home-section-head">

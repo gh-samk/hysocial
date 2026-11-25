@@ -2,6 +2,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import MediaGrid from "./MediaGrid.tsx";
+import { MediaThumb } from "./MediaParts.tsx";
 import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareDialog from "./ShareDialog.tsx";
@@ -227,5 +228,18 @@ describe("ShareDialog", () => {
     expect(off).not.toContain("embed/abcdefghijklmnop");
     expect(off).not.toContain("Einbettungscode");
     expect(dlg({ embedPolicy: "list" })).toContain("nur bestimmte Seiten einbetten");
+  });
+
+  it("MediaThumb: Bild mit previewUrl, sonst Typ-Symbol statt leerem Rahmen", () => {
+    const withUrl = renderToStaticMarkup(
+      createElement(MediaThumb, { type: "image", previewUrl: "http://x/api/files/abc/thumb" }),
+    );
+    expect(withUrl).toContain('<img src="/api/files/abc/thumb"');
+    for (const type of ["image", "video", "reel", "podcast"] as const) {
+      const html = renderToStaticMarkup(createElement(MediaThumb, { type, previewUrl: null }));
+      expect(html).not.toContain("<img");
+      expect(html).toContain("media-thumb-empty");
+      expect(html).toContain("<svg");
+    }
   });
 });

@@ -40,6 +40,7 @@ describe("Instanzprofil", () => {
     expect(Object.keys(pub).sort()).toEqual(
       [
         "author",
+        "autoplay",
         "category",
         "coverUrl",
         "description",
@@ -47,6 +48,7 @@ describe("Instanzprofil", () => {
         "embedPolicy",
         "explicit",
         "language",
+        "notesEnabled",
         "theme",
         "title",
       ].sort(),

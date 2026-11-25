@@ -218,9 +218,26 @@ export const publicTag = (tag: string, cursor?: string | null) =>
 
 export const publicSite = () => apiJson<FeedSite>("/api/public/site");
 
-/** Farbwelt der Instanz für `data-skin` am Wurzelelement; undefined, wenn die API nicht antwortet (dann gilt der Standard ohne Attribut). */
-export async function siteTheme(): Promise<Theme | undefined> {
-  return parseTheme((await apiJson<{ theme?: unknown }>("/api/public/site")).data?.theme);
+export type SiteInfo = { title?: string; theme?: Theme };
+
+/** Kopf-Daten aus /api/public/site: leerer Titel und unbekannte Farbwelt fallen weg (dann gelten Rückfälle). */
+export const parseSiteInfo = (d: { title?: unknown; theme?: unknown } | null): SiteInfo => ({
+  title: typeof d?.title === "string" && d.title.trim() ? d.title.trim() : undefined,
+  theme: parseTheme(d?.theme),
+});
+
+const siteInfos = new WeakMap<Request, Promise<SiteInfo>>();
+
+/** Titel und Farbwelt der Instanz; ein Abruf je Seitenaufruf (Layouts und Seite teilen ihn). API-Ausfall: leer. */
+export function siteInfo(request: Request): Promise<SiteInfo> {
+  let p = siteInfos.get(request);
+  if (!p) {
+    p = apiJson<{ title?: unknown; theme?: unknown }>("/api/public/site").then((r) =>
+      parseSiteInfo(r.data),
+    );
+    siteInfos.set(request, p);
+  }
+  return p;
 }
 
 /** Feed-Einträge (public + ready, höchstens 50); status 404 bei unbekannter oder nicht öffentlicher Sammlung. */

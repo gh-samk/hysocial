@@ -15,6 +15,7 @@ import {
   media,
   mediaFile,
   mediaTag,
+  note,
   owner,
 } from "@hysocial/db";
 import { localStorage, storageKey } from "@hysocial/storage";
@@ -599,6 +600,93 @@ describe("Import", () => {
       theme: "warm",
       statsEnabled: false,
     });
+  });
+
+  it("Kurzbeiträge: Rundlauf inkl. Kollision, Einstellungen nur mit Häkchen, altes Archiv ohne notes", async () => {
+    const s = await instance();
+    const at = new Date("2026-03-01T10:00:00Z");
+    const mk = (body: string, visibility: "public" | "unlisted" | "private", pid = publicId()) => {
+      s.db
+        .insert(note)
+        .values({
+          id: randomUUID(),
+          ownerId: s.ownerId,
+          publicId: pid,
+          body,
+          visibility,
+          createdAt: at,
+          updatedAt: at,
+        })
+        .run();
+      return pid;
+    };
+    const first = mk("Grüße 😀\nzwei", "public");
+    mk("heimlich", "private");
+    s.db
+      .insert(instanceProfile)
+      .values({
+        id: 1,
+        ownerId: s.ownerId,
+        title: "T",
+        notesEnabled: true,
+        autoplay: false,
+        updatedAt: at,
+      })
+      .run();
+    const tar = await s.archive();
+    expect(tar.toString("utf8")).not.toContain("original.mp4"); // Notizen erzeugen keinen TAR-Eintrag
+
+    const plain = await instance();
+    const res = await post(plain, tar);
+    expect(await res.json()).toMatchObject({ notes: 2, renamed: 0, settingsApplied: false });
+    const rows = plain.db.select().from(note).all();
+    expect(rows.find((n) => n.publicId === first)).toMatchObject({
+      body: "Grüße 😀\nzwei",
+      visibility: "public",
+      ownerId: plain.ownerId,
+    });
+    expect(rows.find((n) => n.body === "heimlich")!.visibility).toBe("private");
+    expect(rows[0]!.createdAt.getTime()).toBe(at.getTime());
+    expect(plain.db.select().from(instanceProfile).all()).toHaveLength(0);
+
+    // Zweiter Import in dieselbe Instanz: publicId-Kollision wird neu gewürfelt, nichts geht verloren.
+    const again = await post(plain, tar, {}, "?settings=1");
+    expect(await again.json()).toMatchObject({ notes: 2, renamed: 2, settingsApplied: true });
+    expect(plain.db.select().from(note).all()).toHaveLength(4);
+    expect(
+      new Set(
+        plain.db
+          .select()
+          .from(note)
+          .all()
+          .map((n) => n.publicId),
+      ).size,
+    ).toBe(4);
+    expect(plain.db.select().from(instanceProfile).get()).toMatchObject({
+      notesEnabled: true,
+      autoplay: false,
+    });
+
+    // Altes Archiv ohne notes und ohne die neuen Einstellungsfelder.
+    const old = await instance();
+    const ok = await post(old, await rawArchive(baseManifest()), {}, "?settings=1");
+    expect(await ok.json()).toMatchObject({ notes: 0 });
+    expect(old.db.select().from(note).all()).toHaveLength(0);
+
+    // Ungültiger Text im Manifest: 400, nichts geschrieben.
+    const note201 = {
+      publicId: publicId(),
+      body: "x".repeat(201),
+      visibility: "public",
+      createdAt: at.toISOString(),
+    };
+    const ctrl = { ...note201, body: "a\u0000b" };
+    for (const n of [note201, ctrl]) {
+      const bad = await instance();
+      const r = await post(bad, await rawArchive(baseManifest({ notes: [n] } as never)));
+      expect(r.status).toBe(400);
+      expect(bad.db.select().from(note).all()).toHaveLength(0);
+    }
   });
 
   it("Einstellungen: Archiv ohne theme/statsEnabled bleibt importierbar (Standard), ungültiges Theme ist 400", async () => {

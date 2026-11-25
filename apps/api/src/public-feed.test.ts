@@ -1,0 +1,139 @@
+import { mediaFile, note } from "@hysocial/db";
+import { describe, expect, it } from "vitest";
+import { fixture } from "./media/test-fixture.ts";
+import { publicId } from "./media/domain.ts";
+
+type Item = { kind: string; publicId: string; urls?: Record<string, string>; [k: string]: unknown };
+type Feed = { items: Item[]; nextCursor: string | null };
+
+async function setupFeed(notesEnabled = true) {
+  const f = await fixture();
+  if (notesEnabled) await f.req("PATCH", "/api/settings/site", { notesEnabled: true }, true);
+  const addNote = (
+    at: number,
+    body = "gedanke",
+    visibility: "public" | "unlisted" | "private" = "public",
+    id = crypto.randomUUID(),
+  ) => {
+    const pid = publicId();
+    f.db
+      .insert(note)
+      .values({
+        id,
+        ownerId: f.ownerId,
+        publicId: pid,
+        body,
+        visibility,
+        createdAt: new Date(at),
+        updatedAt: new Date(at),
+      })
+      .run();
+    return pid;
+  };
+  const addMedia = (
+    at: number,
+    variants: string[] = [],
+    over: Parameters<typeof f.add>[0] = {},
+  ) => {
+    const id = f.add({ visibility: "public", createdAt: new Date(at), ...over });
+    const pid = f.db.$client.prepare("select public_id p from media where id = ?").get(id) as {
+      p: string;
+    };
+    for (const v of ["original", ...variants])
+      f.db
+        .insert(mediaFile)
+        .values({
+          id: crypto.randomUUID(),
+          ownerId: f.ownerId,
+          mediaId: id,
+          variant: v as "web",
+          storageKey: `geheim/${id}/${v}`,
+          mime: "x/y",
+          sizeBytes: 1,
+        })
+        .run();
+    return pid.p;
+  };
+  const get = async (q = "") =>
+    (await f.req("GET", `/api/public/feed${q}`)).json() as Promise<Feed>;
+  return { ...f, addNote, addMedia, get };
+}
+
+describe("Gemischter Feed", () => {
+  it("mischt Medien und Notizen, neueste zuerst, nur Sichtbares, kein Original/Storage-Key", async () => {
+    const f = await setupFeed();
+    const img = f.addMedia(1000, ["thumb", "display"]);
+    const reel = f.addMedia(3000, ["poster", "web"], {
+      type: "reel",
+      width: 1080,
+      height: 1920,
+      durationMs: 9000,
+    });
+    const n = f.addNote(2000);
+    f.addNote(2500, "unlisted", "unlisted");
+    f.addNote(2600, "privat", "private");
+    f.addMedia(2700, [], { visibility: "private" });
+    f.addMedia(2800, [], { status: "processing" });
+    f.addMedia(2900, [], { visibility: "unlisted" });
+    const res = await f.req("GET", "/api/public/feed");
+    const text = await res.text();
+    expect(text).not.toMatch(/geheim|original|unlisted|privat/);
+    const feed = JSON.parse(text) as Feed;
+    expect(feed.items.map((i) => [i.kind, i.publicId])).toEqual([
+      ["media", reel],
+      ["note", n],
+      ["media", img],
+    ]);
+    const [r, , i] = feed.items;
+    expect(r).toMatchObject({ type: "reel", width: 1080, height: 1920, durationMs: 9000 });
+    expect(Object.keys(r!.urls!).sort()).toEqual(["play", "poster"]);
+    expect(r!.urls!.play).toBe(`https://hy.example.com/api/files/${reel}/web`);
+    expect(Object.keys(i!.urls!).sort()).toEqual(["display", "thumb"]);
+    expect(feed.nextCursor).toBeNull();
+  });
+
+  it("types filtert; ungültig 400; note nur mit Schalter", async () => {
+    const f = await setupFeed();
+    f.addMedia(1000, [], { type: "reel" });
+    f.addMedia(2000, [], { type: "image" });
+    f.addNote(3000);
+    const kinds = async (q: string) =>
+      (await f.get(q)).items.map((i) =>
+        i.kind === "note" ? "note" : (i as unknown as { type: string }).type,
+      );
+    expect(await kinds("?types=note")).toEqual(["note"]);
+    expect(await kinds("?types=reel,image")).toEqual(["image", "reel"]);
+    expect(await kinds("?types=reel,note")).toEqual(["note", "reel"]);
+    for (const bad of ["?types=", "?types=foo", "?types=reel,,note", "?cursor=kaputt"])
+      expect((await f.req("GET", `/api/public/feed${bad}`)).status, bad).toBe(400);
+    await f.req("PATCH", "/api/settings/site", { notesEnabled: false }, true);
+    expect(await kinds("")).toEqual(["image", "reel"]);
+    expect(await kinds("?types=note")).toEqual([]);
+  });
+
+  it("Cursor: stabil über Seiten bei gleichen Zeitstempeln, keine Duplikate, keine Lücken", async () => {
+    const f = await setupFeed();
+    const want: string[] = [];
+    for (let i = 0; i < 40; i++)
+      want.push(i % 2 ? f.addMedia(5000 + (i >> 2)) : f.addNote(5000 + (i >> 2)));
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const feed: Feed = await f.get(cursor ? `?cursor=${cursor}` : "");
+      seen.push(...feed.items.map((i) => i.publicId));
+      cursor = feed.nextCursor;
+      pages++;
+    } while (cursor && pages < 10);
+    expect(pages).toBe(2);
+    expect(seen).toHaveLength(40);
+    expect(new Set(seen)).toEqual(new Set(want));
+    // Reihenfolge entspricht (created_at, id) absteigend, quellenübergreifend
+    const order = f.db.$client
+      .prepare(
+        "select public_id p from (select public_id, created_at, id from media union all select public_id, created_at, id from note) order by created_at desc, id desc",
+      )
+      .all() as { p: string }[];
+    expect(seen).toEqual(order.map((o) => o.p));
+  });
+});

@@ -4,7 +4,7 @@ import "../styles/app.css";
 import { createT, type Locale } from "@hysocial/i18n";
 import Switchers from "../components/Switchers.astro";
 import TypeNav, { type NavCurrent } from "../components/TypeNav.astro";
-import { SOURCE_URL, siteOrigin, siteTheme } from "../lib/server.ts";
+import { SOURCE_URL, siteInfo, siteOrigin } from "../lib/server.ts";
 import type { Theme } from "../lib/settings.ts";
 
 interface Props {
@@ -22,9 +22,12 @@ interface Props {
   skin?: Theme;
 }
 const { locale, title, chrome = true, noindex = true, typeNav = false, current, feed = "/feed.xml", skin } = Astro.props;
-const dataSkin = skin ?? (await siteTheme());
-const origin = siteOrigin();
 const t = createT(locale);
+// Mit festem skin (500-Seite) kein API-Abruf.
+const site = skin ? {} : await siteInfo(Astro.request);
+const dataSkin = skin ?? site.theme;
+const siteName = site.title ?? t("app.name");
+const origin = siteOrigin();
 ---
 
 <html lang={locale} data-skin={dataSkin}>
@@ -34,7 +37,7 @@ const t = createT(locale);
     <meta name="color-scheme" content="light dark" />
     {noindex && <meta name="robots" content="noindex,nofollow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>{title === t("app.name") ? title : `${title} · ${t("app.name")}`}</title>
+    <title>{title === siteName ? title : `${title} · ${siteName}`}</title>
     {!noindex && feed && origin && <link rel="alternate" type="application/rss+xml" title={title} href={`${origin}${feed}`} />}
     <slot name="head" />
     <!-- Vor dem ersten Paint: gespeicherte Darstellung anwenden; gespeicherte Sprache über ?lang= einmal nachziehen. -->
@@ -61,7 +64,7 @@ const t = createT(locale);
           <header class="site-header">
             <div class="wrap">
               <a class="wordmark" href={`/?lang=${locale}`}>
-                {t("app.name")}
+                {siteName}
               </a>
               {typeNav && <TypeNav locale={locale} current={current} />}
               <Switchers locale={locale} />

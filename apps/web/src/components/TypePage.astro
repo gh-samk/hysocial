@@ -4,7 +4,7 @@ import Base from "../layouts/Base.astro";
 import type { MediaType } from "../lib/media.ts";
 import { typeSlug } from "../lib/feed.ts";
 import { DESC_KEY, SECTION_KEY, SECTION_PATH, toGridItem, toReel } from "../lib/public.ts";
-import { localeOf, publicList, siteOrigin } from "../lib/server.ts";
+import { localeOf, publicList, siteOrigin, siteInfo } from "../lib/server.ts";
 import FeedHint from "./FeedHint.astro";
 import MediaGrid from "./MediaGrid.tsx";
 import ReelViewer from "./ReelViewer.tsx";
@@ -13,6 +13,7 @@ import { Notice } from "./ui.tsx";
 const { type } = Astro.props as { type: MediaType };
 const locale = localeOf(Astro);
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 const section = t(SECTION_KEY[type]);
 const cursor = Astro.url.searchParams.get("cursor");
 const res = await publicList(type, cursor);
@@ -24,7 +25,7 @@ if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 
 <Base locale={locale} title={section} noindex={false} typeNav current={type} feed={`/feed/${typeSlug(type)}.xml`}>
   <Fragment slot="head">
-    <meta name="description" content={t(DESC_KEY[type], { site: t("app.name") })} />
+    <meta name="description" content={t(DESC_KEY[type], { site: siteName })} />
     {origin && <link rel="canonical" href={`${origin}${SECTION_PATH[type]}`} />}
   </Fragment>
   <div class="public">

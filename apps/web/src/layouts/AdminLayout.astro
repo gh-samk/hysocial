@@ -2,7 +2,7 @@
 import { createT, type Key, type Locale } from "@hysocial/i18n";
 import Switchers from "../components/Switchers.astro";
 import Base from "./Base.astro";
-import type { Me } from "../lib/server.ts";
+import { siteInfo, type Me } from "../lib/server.ts";
 
 interface Props {
   locale: Locale;
@@ -12,6 +12,7 @@ interface Props {
 }
 const { locale, me, current, title } = Astro.props;
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 const nav = [
   ["overview", "/admin", "admin.navOverview"],
   ["media", "/admin/media", "admin.navMedia"],
@@ -31,12 +32,12 @@ const nav = [
           <path d="M4 7h16M4 12h16M4 17h16"></path>
         </svg>
       </button>
-      <a class="wordmark" href={`/admin?lang=${locale}`}>{t("app.name")}</a>
+      <a class="wordmark" href={`/admin?lang=${locale}`}>{siteName}</a>
     </header>
     <div class="scrim" id="scrim" hidden></div>
     <aside class="drawer" id="drawer">
       <div class="drawer-head">
-        <a class="wordmark" href={`/admin?lang=${locale}`}>{t("app.name")}</a>
+        <a class="wordmark" href={`/admin?lang=${locale}`}>{siteName}</a>
         <button type="button" id="close-btn" class="icon-btn" aria-label={t("admin.menuClose")}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18"></path>

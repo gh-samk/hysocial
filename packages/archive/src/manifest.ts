@@ -44,6 +44,14 @@ const collectionSchema = z.object({
   items: z.array(publicId).max(10_000),
 });
 
+const noteSchema = z.object({
+  publicId,
+  body: z.string().refine((s) => [...s].length >= 1 && [...s].length <= 200), // Unicode-Zeichen, nicht UTF-16
+  visibility: z.enum(["public", "unlisted", "private"]),
+  createdAt: iso,
+  publishedAt: iso.optional(),
+});
+
 const settingsSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(5000),
@@ -57,6 +65,8 @@ const settingsSchema = z.object({
   // Optional: Archive vor M3 haben beide Felder nicht. Der Import prüft theme gegen die Themenliste der API.
   theme: z.string().max(40).optional(),
   statsEnabled: z.boolean().optional(),
+  notesEnabled: z.boolean().optional(),
+  autoplay: z.boolean().optional(),
 });
 
 // Unbekannte Felder (z. B. ein fremdes password_hash) werden verworfen, nicht übernommen.
@@ -72,6 +82,8 @@ export const manifestSchema = z
       .max(100_000)
       .default([]),
     collections: z.array(collectionSchema).max(10_000),
+    // Fehlt in Archiven vor den Kurzbeiträgen; Version bleibt 1, ältere Instanzen verwerfen das Feld still.
+    notes: z.array(noteSchema).max(100_000).default([]),
     settings: settingsSchema.nullable(),
   })
   .superRefine((m, ctx) => {
@@ -86,6 +98,8 @@ export const manifestSchema = z
     for (const c of m.collections)
       if (c.items.some((i) => !ids.has(i)) || new Set(c.items).size !== c.items.length)
         bad("Sammlung verweist auf unbekannte oder doppelte Medien");
+    if (new Set(m.notes.map((n) => n.publicId)).size !== m.notes.length)
+      bad("doppelte publicId bei Kurzbeiträgen");
     if (m.settings?.coverPublicId && !ids.has(m.settings.coverPublicId))
       bad("Cover verweist auf unbekanntes Medium");
   });

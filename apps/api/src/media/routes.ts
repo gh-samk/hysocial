@@ -28,7 +28,7 @@ import { hashSecret, verifySecret } from "../password.ts";
 import { clearFailures, recordFailure } from "../rate-limit.ts";
 import type { SessionEnv } from "../session.ts";
 import { assertTransition, canView, PUBLIC_ID } from "./domain.ts";
-import { mediaViews, UUID, type Vars } from "./shared.ts";
+import { decodeCursor, encodeCursor, mediaViews, PAGE, UUID, type Vars } from "./shared.ts";
 import { signUnlock, UNLOCK_TTL_SEC, unlockCookieName, verifyUnlock } from "./signing.ts";
 import { uploadDir } from "../uploads.ts";
 
@@ -36,18 +36,10 @@ export type MediaRoutesEnv = SessionEnv & Pick<Env, "APP_URL" | "DATA_DIR">;
 
 type Media = typeof media.$inferSelect;
 
-const PAGE = 24;
 const UNLOCK_IP_MAX = 5; // Fehlversuche je IP + Medium (Fenster siehe rate-limit.ts)
 const UNLOCK_MEDIA_MAX = 50; // Fehlversuche je Medium über alle IPs
 const SEARCH_IP_MAX = 30; // Suchanfragen je IP und Minute
 const SEARCH_WINDOW_MS = 60_000;
-
-const encodeCursor = (m: Pick<Media, "createdAt" | "id">) =>
-  Buffer.from(`${m.createdAt.getTime()}_${m.id}`).toString("base64url");
-function decodeCursor(s: string) {
-  const m = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(Buffer.from(s, "base64url").toString());
-  return m && UUID.test(m[2]!) ? { at: new Date(Number(m[1])), id: m[2]! } : null;
-}
 
 const patchBody = z.strictObject({
   title: z.string().trim().max(200).optional(),

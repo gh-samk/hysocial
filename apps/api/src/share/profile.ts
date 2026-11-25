@@ -50,6 +50,8 @@ export type Site = {
   embedOrigins: string[];
   theme: (typeof themes)[number];
   statsEnabled: boolean;
+  notesEnabled: boolean;
+  autoplay: boolean;
 };
 
 /** Gespeicherte Einstellungen oder Standardwerte (Titel = Besitzername, Einbetten überall erlaubt). */
@@ -68,6 +70,8 @@ export function loadSite(db: Db): Site {
       embedOrigins: [],
       theme: "standard",
       statsEnabled: true,
+      notesEnabled: false,
+      autoplay: true,
     };
   let origins: unknown = [];
   try {
@@ -87,6 +91,8 @@ export function loadSite(db: Db): Site {
     embedOrigins: parseEmbedOrigins(origins) ?? [],
     theme: row.theme,
     statsEnabled: row.statsEnabled,
+    notesEnabled: row.notesEnabled,
+    autoplay: row.autoplay,
   };
 }
 
@@ -115,6 +121,8 @@ const patchBody = z
     language: z.enum(["de", "en"]),
     theme: z.enum(themes),
     statsEnabled: z.boolean(),
+    notesEnabled: z.boolean(),
+    autoplay: z.boolean(),
   })
   .partial()
   .refine((b) => Object.keys(b).length > 0);
@@ -197,6 +205,8 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
       embedPolicy: s.embedPolicy,
       embedOrigins: s.embedOrigins,
       theme: s.theme, // Farbwelt ist kein Geheimnis: Base.astro setzt sie serverseitig
+      notesEnabled: s.notesEnabled,
+      autoplay: s.autoplay,
     });
   });
 
