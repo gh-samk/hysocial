@@ -20,6 +20,8 @@ interface Props {
   nav?: boolean;
   /** Inhalt ohne seitlichen Rand (Mosaik der Startseite); die Seite setzt ihn selbst. */
   bleed?: boolean;
+  /** Feed: dunkle Medienfläche mit angepasster Navigation; der Inhalt füllt die Fläche selbst (position: fixed). */
+  media?: boolean;
   /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
   feed?: string | null;
   /** Farbwelt; ohne Angabe aus /api/public/site (Ausfall: kein Attribut = Standard). Die 500-Seite setzt sie fest und ruft die API nicht auf. */
@@ -33,12 +35,13 @@ const {
   current,
   nav = true,
   bleed = false,
+  media = false,
   feed = "/feed.xml",
   skin,
 } = Astro.props;
 const t = createT(locale);
 // Mit festem skin (500-Seite) kein API-Abruf.
-const site: SiteInfo = skin ? { notesEnabled: false } : await siteInfo(Astro.request);
+const site: SiteInfo = skin ? { notesEnabled: false, autoplay: true } : await siteInfo(Astro.request);
 const collections = chrome && nav && !skin ? ((await publicCollections()).data?.items ?? []) : [];
 const dataSkin = skin ?? site.theme;
 const siteName = site.title ?? t("app.name");
@@ -77,7 +80,7 @@ const origin = siteOrigin();
       chrome ? (
         <div class={nav ? "app" : "app app-bare"}>
           {nav ? (
-            <AppNav locale={locale} current={current} notesEnabled={site.notesEnabled} siteName={siteName} />
+            <AppNav locale={locale} current={current} notesEnabled={site.notesEnabled} siteName={siteName} onMedia={media} />
           ) : (
             <header class="bare-head">
               <a class="wordmark" href={`/?lang=${locale}`}>
@@ -86,10 +89,10 @@ const origin = siteOrigin();
               <Switchers locale={locale} />
             </header>
           )}
-          <main id="main" class={bleed ? "main main-bleed" : "main"} tabindex="-1">
+          <main id="main" class:list={["main", { "main-bleed": bleed || media, "main-feed": media }]} tabindex="-1">
             <slot />
           </main>
-          {nav && <AppAside locale={locale} about={site.description} collections={collections} />}
+          {nav && <AppAside locale={locale} about={site.description} collections={collections} onMedia={media} />}
         </div>
       ) : (
         <slot />

@@ -32,6 +32,10 @@ const describeFocus = () => {
       r.left < innerWidth,
     ring:
       (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) ||
+      // Ring an der Pille (Filter-Chips): der Knopf ist größer als die sichtbare Pille, der Ring sitzt am ::before
+      [getComputedStyle(e, "::before")].some(
+        (b) => b.outlineStyle !== "none" && parseFloat(b.outlineWidth) > 0,
+      ) ||
       s.boxShadow !== "none" ||
       // Ring am Behälter (z. B. Tag-Eingabe mit :focus-within) zählt als Fokusindikator
       [e.parentElement, e.parentElement?.parentElement].some((p) => {

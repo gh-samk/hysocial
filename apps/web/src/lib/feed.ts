@@ -117,7 +117,12 @@ export function channelFor(
 
 const bool = (b: boolean) => (b ? "true" : "false");
 
-function itemXml(origin: string, i: FeedItem, untitled: string, podcast: boolean): string {
+function itemXml(
+  origin: string,
+  i: FeedItem,
+  untitled: string,
+  podcast: Channel["podcast"],
+): string {
   const url = `${origin}/p/${i.publicId}`;
   return el(
     "item",
@@ -140,9 +145,12 @@ function itemXml(origin: string, i: FeedItem, untitled: string, podcast: boolean
             tag("itunes:season", i.season),
             tag("itunes:episodeType", "full"),
             tag("itunes:explicit", bool(i.explicit)),
+            // Folge ohne eigenes Cover: das Podcast-Cover des Kanals.
             i.hasFeedImage
               ? el("itunes:image", { href: `${origin}/api/files/${i.publicId}/feed` })
-              : "",
+              : podcast.imageUrl
+                ? el("itunes:image", { href: podcast.imageUrl })
+                : "",
           ]
         : []),
     ].join(""),
@@ -171,7 +179,7 @@ export function rssXml(origin: string, channel: Channel, items: FeedItem[]): str
           tag("podcast:medium", "podcast"),
         ]
       : []),
-    ...items.map((i) => itemXml(origin, i, untitled, !!p)),
+    ...items.map((i) => itemXml(origin, i, untitled, p)),
   ].join("");
   const ns: Record<string, string> = p
     ? { "xmlns:itunes": NS_ITUNES, "xmlns:podcast": NS_PODCAST }

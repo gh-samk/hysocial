@@ -1,5 +1,6 @@
 ---
-import TypePage from "../components/TypePage.astro";
----
+import { localeOf } from "../lib/server.ts";
 
-<TypePage type="podcast" />
+// Die Typ-Adresse bleibt für Links und den Feed bestehen; die Seite ist die Podcast-Seite (Spezifikation 12.8).
+return Astro.redirect(`/podcast?lang=${localeOf(Astro)}`, 301);
+---

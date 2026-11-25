@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray, lt, or, type Column } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { media, mediaFile, mediaTypes, note, type Db } from "@hysocial/db";
+import { media, mediaFile, mediaTag, mediaTypes, note, type Db } from "@hysocial/db";
 import { bad } from "./http.ts";
 import type { MediaRoutesEnv } from "./media/routes.ts";
 import { decodeCursor, encodeCursor, mediaViews, PAGE } from "./media/shared.ts";
-import { loadSite } from "./share/profile.ts";
+import { loadSite, siteCover } from "./share/profile.ts";
 
 const KINDS = [...mediaTypes, "note"] as const;
 const query = z.object({
@@ -78,6 +78,23 @@ export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
 
     const picked = items.flatMap((i) => (i.kind === "media" ? [i.row] : []));
     const prev = previews(picked);
+    const tags = picked.length
+      ? db
+          .select({ mediaId: mediaTag.mediaId, tag: mediaTag.tag })
+          .from(mediaTag)
+          .where(
+            inArray(
+              mediaTag.mediaId,
+              picked.map((m) => m.id),
+            ),
+          )
+          .orderBy(mediaTag.tag)
+          .all()
+      : [];
+    // Folge ohne eigenes Cover zeigt das Podcast-Cover der Instanz (serverseitig aufgelöst, kein Client baut die Regel nach).
+    const fallbackCover = picked.some((m) => m.type === "podcast")
+      ? siteCover(db, fileUrl, "thumb")
+      : null;
     const files = picked.length
       ? db
           .select({ mediaId: mediaFile.mediaId, variant: mediaFile.variant })
@@ -110,16 +127,30 @@ export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
     };
 
     return c.json({
-      items: items.map((i) =>
-        i.kind === "media"
-          ? { kind: "media", ...publicView(i.row, prev.get(i.row.id) ?? null), urls: urlsOf(i.row) }
-          : {
-              kind: "note",
-              publicId: i.row.publicId,
-              body: i.row.body,
-              createdAt: i.row.createdAt,
-            },
-      ),
+      items: items.map((i) => {
+        if (i.kind === "note")
+          return {
+            kind: "note",
+            publicId: i.row.publicId,
+            body: i.row.body,
+            createdAt: i.row.createdAt,
+          };
+        const urls = urlsOf(i.row);
+        const own = i.row.type === "podcast" ? (urls.cover ?? null) : null;
+        const cover = own ?? fallbackCover;
+        const view = publicView(i.row, prev.get(i.row.id) ?? null);
+        return {
+          kind: "media",
+          ...view,
+          ...(i.row.type === "podcast" && {
+            previewUrl: cover,
+            coverUrl: cover,
+            coverIsFallback: own === null && cover !== null,
+          }),
+          tags: tags.filter((t) => t.mediaId === i.row.id).map((t) => t.tag),
+          urls,
+        };
+      }),
       nextCursor: merged.length > PAGE ? encodeCursor(items[PAGE - 1]!.row) : null,
     });
   });

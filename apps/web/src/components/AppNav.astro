@@ -3,11 +3,13 @@ import { createT, type Key, type Locale } from "@hysocial/i18n";
 import { Icon } from "./ui.tsx";
 
 export type NavCurrent = "home" | "feed" | "notes" | "more";
-const { locale, current, notesEnabled, siteName } = Astro.props as {
+const { locale, current, notesEnabled, siteName, onMedia = false } = Astro.props as {
   locale: Locale;
   current?: NavCurrent;
   notesEnabled: boolean;
   siteName: string;
+  /** Feed: dunkle Variante, nahtlos zur Medienfläche. */
+  onMedia?: boolean;
 };
 const t = createT(locale);
 const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "play" | "note" | "menu" }[] = [
@@ -18,7 +20,7 @@ const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "play" |
 ];
 ---
 
-<nav class="app-nav" aria-label={t("shell.navLabel")}>
+<nav class:list={["app-nav", { "on-media": onMedia }]} aria-label={t("shell.navLabel")}>
   <div class="nav-brand">{siteName}</div>
   {
     tabs.map((tab) => (

@@ -148,6 +148,16 @@ describe("rssXml", () => {
       expect(xml).not.toContain("original");
     });
 
+    it("Folge ohne eigenes Cover nutzt das Podcast-Cover als itunes:image, mit Cover das eigene", () => {
+      const xml = podcast(show, [
+        episode({ hasFeedImage: false }),
+        episode({ publicId: "bbbbbbbbbbbbbbbb" }),
+      ]);
+      const [bare, own] = xml.split("<item>").slice(1) as [string, string];
+      expect(bare).toContain(`<itunes:image href="${ORIGIN}/api/files/cccccccccccccccc/feed"/>`);
+      expect(own).toContain(`<itunes:image href="${ORIGIN}/api/files/bbbbbbbbbbbbbbbb/feed"/>`);
+    });
+
     it("Reihenfolge bleibt wie geliefert", () => {
       const xml = podcast(show, [episode({ title: "Neu" }), episode({ title: "Alt" })]);
       expect(xml.indexOf("Neu")).toBeLessThan(xml.indexOf("Alt"));

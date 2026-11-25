@@ -6,6 +6,7 @@ import {
   getMe,
   publicDetail,
   publicSearch,
+  publicStream,
   siteOrigin,
   siteInfo,
   visitorIp,
@@ -51,24 +52,28 @@ describe("siteInfo", () => {
       title: "Mein Kanal",
       theme: "kontrast",
       notesEnabled: false,
+      autoplay: true,
     });
     reply(200, { title: "  ", theme: "neon" });
     expect(await siteInfo(new Request("http://x/2"))).toEqual({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
+      autoplay: true,
     });
     reply(503);
     expect(await siteInfo(new Request("http://x/3"))).toEqual({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
+      autoplay: true,
     });
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
     expect(await siteInfo(new Request("http://x/4"))).toEqual({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
+      autoplay: true,
     });
   });
 
@@ -88,7 +93,15 @@ describe("siteInfo", () => {
     expect(await siteInfo(new Request("http://x/7"))).toMatchObject({
       coverUrl: undefined,
       notesEnabled: false,
+      autoplay: true,
     });
+  });
+
+  it("Autoplay-Schalter: Standard an, nur ein ausdrückliches false schaltet ab", async () => {
+    reply(200, { autoplay: false });
+    expect((await siteInfo(new Request("http://x/8"))).autoplay).toBe(false);
+    reply(200, { autoplay: "nein" });
+    expect((await siteInfo(new Request("http://x/9"))).autoplay).toBe(true);
   });
 
   it("ruft die API je Anfrage nur einmal ab", async () => {
@@ -219,5 +232,40 @@ describe("countView", () => {
     vi.stubGlobal("fetch", () => Promise.reject(new Error("down")));
     expect(() => countView(visit({ "user-agent": "Mozilla" }), "x")).not.toThrow();
     await new Promise((r) => setTimeout(r));
+  });
+});
+
+describe("publicStream", () => {
+  const pages = (calls: string[]) =>
+    vi.stubGlobal("fetch", async (u: URL) => {
+      calls.push(u.search);
+      const cursor = u.searchParams.get("cursor");
+      const n = cursor ? Number(cursor) : 1;
+      return Response.json({
+        items: [{ publicId: `p${n}` }],
+        nextCursor: n < 3 ? String(n + 1) : null,
+      });
+    });
+
+  it("ohne Startbeitrag genau eine Seite", async () => {
+    const calls: string[] = [];
+    pages(calls);
+    const res = await publicStream("all", null, null);
+    expect(res.data?.items).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("lädt Seiten nach, bis der Startbeitrag dabei ist, und hängt sie an", async () => {
+    pages([]);
+    const res = await publicStream("all", null, "p2");
+    expect(res.data?.items.map((i) => i.publicId)).toEqual(["p1", "p2"]);
+    expect(res.data?.nextCursor).toBe("3");
+  });
+
+  it("unbekannter Startbeitrag: bis zum Ende geladen, Fehler der API bleibt ein Fehler", async () => {
+    pages([]);
+    expect((await publicStream("all", null, "nirgends")).data?.nextCursor).toBeNull();
+    reply(503);
+    expect((await publicStream("all", null, "p1")).data).toBeNull();
   });
 });

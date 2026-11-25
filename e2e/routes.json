@@ -26,6 +26,11 @@
       "auth": false
     },
     {
+      "name": "feed",
+      "path": "/feed",
+      "auth": false
+    },
+    {
       "name": "bilder",
       "path": "/images",
       "auth": false
@@ -41,8 +46,13 @@
       "auth": false
     },
     {
-      "name": "podcasts",
-      "path": "/podcasts",
+      "name": "podcast",
+      "path": "/podcast",
+      "auth": false
+    },
+    {
+      "name": "podcast-folge",
+      "path": "/podcast/{postPodcast}",
       "auth": false
     },
     {

@@ -3,15 +3,7 @@ import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
 import { formatDuration } from "../lib/format.ts";
 import { ratioVar, typeKey, type MediaType } from "../lib/media.ts";
-import {
-  REELS_EVENT,
-  listUrl,
-  toGridItem,
-  toReel,
-  withCursor,
-  type GridItem,
-  type PublicPage,
-} from "../lib/public.ts";
+import { listUrl, toGridItem, withCursor, type GridItem, type PublicPage } from "../lib/public.ts";
 import type { T } from "./ui.tsx";
 import { Notice, Spinner } from "./ui.tsx";
 
@@ -135,8 +127,6 @@ export default function MediaGrid({
     setCursor(r.data.nextCursor);
     setAnnounce(t("grid.loadedAnnounce", { count: add.length }));
     setFocusId(add[0]?.publicId ?? null);
-    if (type === "reel")
-      window.dispatchEvent(new CustomEvent(REELS_EVENT, { detail: add.map(toReel) }));
   }
 
   return (
