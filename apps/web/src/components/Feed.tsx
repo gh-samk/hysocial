@@ -165,7 +165,7 @@ export default function Feed(props: Props) {
   useEffect(() => {
     if (!activeId) return;
     setAnchorId(activeId);
-    history.replaceState(null, "", `/p/${activeId}`); // Deep-Link ohne neuen Verlaufseintrag
+    history.replaceState(null, "", `/p/${activeId}?lang=${locale}`); // Deep-Link ohne neuen Verlaufseintrag
     const item = videos.find((v) => v.id === activeId);
     if (!item) return;
     setSay(
@@ -185,9 +185,12 @@ export default function Feed(props: Props) {
     if (!text) return;
     hinted.current = true;
     setHint({ id: activeId, text });
+  }, [activeId]);
+  useEffect(() => {
+    if (!hint) return;
     const id = window.setTimeout(() => setHint(null), 3500);
     return () => clearTimeout(id);
-  }, [activeId]);
+  }, [hint]);
   useEffect(() => {
     if (!flash) return;
     const id = window.setTimeout(() => setFlash(null), 650);

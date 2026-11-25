@@ -70,6 +70,8 @@ export function SpeedSheet({
 }) {
   const t = createT(locale);
   const box = useRef<HTMLFieldSetElement>(null);
+  const closing = useRef(0);
+  useEffect(() => () => clearTimeout(closing.current), []);
   const [said, setSaid] = useState("");
   useEffect(() => box.current?.querySelector<HTMLInputElement>("input:checked")?.focus(), []);
   return (
@@ -94,7 +96,7 @@ export function SpeedSheet({
               onClick={(e) => {
                 // detail 0 = Tastatur: nur ausprobieren, nicht schließen
                 const d = e.currentTarget.closest("dialog");
-                if (e.detail > 0) window.setTimeout(() => d?.close(), 180);
+                if (e.detail > 0) closing.current = window.setTimeout(() => d?.close(), 180);
               }}
             />
             {t("player.speedValue", { rate: formatRate(r, locale) })}

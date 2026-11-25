@@ -98,7 +98,9 @@ export default function AudioPlayer({
         }}
         onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
         onPlay={(e) => {
-          document.querySelectorAll("audio").forEach((x) => x !== e.currentTarget && x.pause());
+          document
+            .querySelectorAll<HTMLMediaElement>("audio,video")
+            .forEach((x) => x !== e.currentTarget && x.pause());
           setState(e.currentTarget.readyState >= 3 ? "playing" : "loading");
         }}
         onPlaying={() => say("playing")}
