@@ -13,6 +13,7 @@ import {
   foreignHost,
   label,
   login,
+  openUpload,
   PNG,
   scenario,
   setSite,
@@ -83,6 +84,7 @@ test("Verwaltung: Upload mit Abbruch und Fortsetzen nach Reload", async ({ page,
   writeFileSync(file, big);
   page.on("dialog", (d) => void d.accept()); // beforeunload bei unfertigem Upload
   await page.goto("/admin/media?lang=de");
+  await openUpload(page);
   await page
     .getByRole("radio", { name: t("media.typeVideo") })
     .first()
@@ -109,6 +111,7 @@ test("Verwaltung: Upload mit Abbruch und Fortsetzen nach Reload", async ({ page,
   await expect(page.getByText(t("upload.paused")).first()).toBeVisible();
   // Reload: Hinweis auf den unterbrochenen Upload, gleiche Datei erneut wählen setzt fort
   await page.reload();
+  await openUpload(page);
   await expect(page.getByText(t("upload.resumeHint", { name: "resume.mp4" }))).toBeVisible();
   await page
     .getByRole("radio", { name: t("media.typeVideo") })
@@ -143,6 +146,7 @@ test("Verwaltung: Abbrechen mit Rückfrage, Eintrag verschwindet", async ({ page
   const big = Buffer.concat([fixture("reel.mp4"), Buffer.alloc(30 * 1024 * 1024)]);
   page.on("dialog", (d) => void d.accept());
   await page.goto("/admin/media?lang=de");
+  await openUpload(page);
   await page
     .getByRole("radio", { name: t("media.typeVideo") })
     .first()

@@ -111,7 +111,10 @@ async function skipLink(page, problems, where) {
       Boolean(document.activeElement?.closest("main,#main")) ||
       document.activeElement?.id === "main" ||
       (globalThis.location.hash === "#main" &&
-        !document.querySelector(`main :is(${sel}), #main :is(${sel})`)),
+        // nur sichtbare, aktive Elemente zählen (leerer Feed: gesperrte Pfeil-Knöpfe sind kein Fokusziel)
+        ![...document.querySelectorAll(`main :is(${sel}), #main :is(${sel})`)].some(
+          (n) => !n.disabled && n.checkVisibility({ visibilityProperty: true }),
+        )),
     TABBABLE,
   );
   if (!inMain) problems.push(`${where}: Skip-Link bringt den Fokus nicht in #main`);

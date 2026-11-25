@@ -18,7 +18,15 @@ import {
 } from "../lib/uploadState.ts";
 import { Icon, Notice, type T } from "./ui.tsx";
 
-type Props = { locale: Locale; csrf: string; maxBytes: number };
+type Props = {
+  locale: Locale;
+  csrf: string;
+  maxBytes: number;
+  /** Vorgewählter Typ (Standard: Bild), z. B. Podcast aus dem "+"-Sheet. */
+  initialType?: MediaType;
+  /** Im Sheet gibt dessen Titel den Namen; keine zweite Überschrift. */
+  inSheet?: boolean;
+};
 
 type Item = {
   id: string;
@@ -84,10 +92,16 @@ const STATUS_KEYS: Partial<Record<UploadStatus, Key>> = {
   done: "upload.done",
 };
 
-export default function UploadPanel({ locale, csrf, maxBytes }: Props) {
+export default function UploadPanel({
+  locale,
+  csrf,
+  maxBytes,
+  initialType = "image",
+  inSheet,
+}: Props) {
   const t = createT(locale);
   const [items, dispatch] = useReducer(reduce, []);
-  const [type, setType] = useState<MediaType>("image");
+  const [type, setType] = useState<MediaType>(initialType);
   const [drag, setDrag] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [stored, setStored] = useState<string | null>(null);
@@ -209,8 +223,11 @@ export default function UploadPanel({ locale, csrf, maxBytes }: Props) {
   const hasDone = items.some((i) => i.status === "done");
 
   return (
-    <section aria-labelledby="upload-title" className="upload-panel">
-      <h2 id="upload-title">{t("upload.title")}</h2>
+    <section
+      {...(inSheet ? { "aria-label": t("upload.title") } : { "aria-labelledby": "upload-title" })}
+      className="upload-panel"
+    >
+      {!inSheet && <h2 id="upload-title">{t("upload.title")}</h2>}
 
       {stored && (
         <div className="notice">

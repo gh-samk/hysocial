@@ -1,7 +1,7 @@
 // Ausführbarer Hauptpfad gegen BASE_URL: Setup → Login → Upload → Beitrag → Sichtbarkeit → Embed → Suche → Sammlung → Export/Import.
 // Braucht Instanz mit laufendem Worker. Frische Instanz: SETUP_TOKEN setzen, sonst wird das Setup übersprungen.
 import { expect, test } from "playwright/test";
-import { api, cfg, countMedia, foreignHost, label, login, PNG, t } from "./helpers.ts";
+import { api, cfg, countMedia, foreignHost, label, login, openUpload, PNG, t } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
@@ -36,6 +36,7 @@ test("Login", async ({ page }) => {
 test("Upload eines Bildes, Verarbeitung bis fertig", async ({ page }) => {
   await login(page);
   await page.goto("/admin/media?lang=de");
+  await openUpload(page);
   await page
     .getByRole("radio", { name: t("media.typeImage") })
     .first()

@@ -47,7 +47,10 @@ function Tile({ tile, t, locale }: { tile: MosaicTile; t: T; locale: Locale }) {
           />
         )}
         {tile.type !== "note" && !showThumb && (
-          <span className="tile-none">{t("media.noThumb")}</span>
+          // Symbol statt Text: sichtbarer Text müsste vor der Dauer im Namen stehen (WCAG 2.5.3)
+          <span className="tile-none" aria-hidden="true">
+            <Icon name={tile.type} size={32} />
+          </span>
         )}
         {duration && tile.type !== "image" && (
           <span className="dur" aria-hidden="true">

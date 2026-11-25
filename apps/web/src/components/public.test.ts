@@ -7,7 +7,9 @@ import FilterChips from "./FilterChips.tsx";
 import PodcastPage from "./PodcastPage.tsx";
 import InstanceSettings from "./InstanceSettings.tsx";
 import MediaGrid from "./MediaGrid.tsx";
+import MediaList from "./MediaList.tsx";
 import { MediaThumb } from "./MediaParts.tsx";
+import NewSheet from "./NewSheet.tsx";
 import Mosaic from "./Mosaic.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import NotesList from "./NotesList.tsx";
@@ -236,6 +238,77 @@ describe("ShareDialog", () => {
   });
 });
 
+describe("Verwaltung", () => {
+  const item = (type: string, over: Record<string, unknown> = {}) => ({
+    id: `id-${type}`,
+    publicId: `pub-${type}`,
+    type,
+    title: `T ${type}`,
+    description: null,
+    width: null,
+    height: null,
+    durationMs: null,
+    sizeBytes: null,
+    visibility: "private",
+    hasPassword: false,
+    status: "ready",
+    error: null,
+    previewUrl: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    publishedAt: null,
+    season: null,
+    episode: null,
+    explicit: false,
+    ...over,
+  });
+  const list = (items: unknown[]) =>
+    renderToStaticMarkup(
+      createElement(MediaList, {
+        locale: "de",
+        csrf: "x",
+        initial: { items, nextCursor: null } as never,
+      }),
+    );
+
+  it("Medienliste: Kachel-Raster mit Statuschips, Vorschau je Typ, 44-px-Aktionen als Links und Knöpfe", () => {
+    const html = list([
+      item("reel"),
+      item("video", { status: "failed", error: "corrupt" }),
+      item("image", { status: "processing" }),
+    ]);
+    expect(html).not.toContain("<table");
+    expect(html.match(/class="media-tile"/g)).toHaveLength(3);
+    for (const type of ["reel", "video", "image"]) expect(html).toContain(`data-type="${type}"`);
+    expect(html).toContain("chip-ready");
+    expect(html).toContain("chip-failed");
+    expect(html).toContain("chip-processing");
+    expect(html).toContain("aspect-ratio:var(--ratio-reel)");
+    expect(html).toContain("aspect-ratio:var(--ratio-video)");
+    expect(html).toContain("aspect-ratio:1 / 1");
+    expect(html).toContain("Bearbeiten");
+  });
+
+  it("Medienliste: leer zeigt Hinweis und Neu-erstellen statt Raster; Ladefehler zeigt Wiederholen", () => {
+    const empty = list([]);
+    expect(empty).toContain("Noch keine Medien");
+    expect(empty).toContain("Neu erstellen");
+    expect(empty).not.toContain("media-grid");
+    const failed = renderToStaticMarkup(
+      createElement(MediaList, { locale: "de", csrf: "x", initial: null }),
+    );
+    expect(failed).toContain("Erneut versuchen");
+  });
+
+  it('"+" der Admin-Leiste: Knopf mit Namen, Sheet erst nach dem Öffnen', () => {
+    const html = renderToStaticMarkup(
+      createElement(NewSheet, { locale: "de", csrf: "x", notesEnabled: false, maxBytes: 1024 }),
+    );
+    expect(html).toContain("Neu erstellen");
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain("<dialog");
+  });
+});
+
 describe("Mosaik und Filter-Chips", () => {
   const tile = (type: MosaicTile["type"], over: Partial<MosaicTile> = {}): MosaicTile => ({
     id: `id-${type}`,
@@ -268,7 +341,7 @@ describe("Mosaik und Filter-Chips", () => {
     expect(html).toContain('aria-label="Titel, Reel, Dauer 1:05"');
     expect(html).toContain('aria-label="Titel, Podcast-Folge, Dauer 1:05"');
     expect(html).toContain('aria-label="Gedanke: Ein Gedanke"');
-    expect(html).toContain("Keine Vorschau");
+    expect(html).toContain("tile-none");
     expect(html.match(/class="dur"/g)).toHaveLength(3);
     expect(html).toContain('alt=""');
   });

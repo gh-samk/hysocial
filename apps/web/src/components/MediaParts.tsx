@@ -152,7 +152,11 @@ export function DeleteDialog({
 export function MediaThumb({ type, previewUrl }: { type: MediaType; previewUrl: string | null }) {
   const [broken, setBroken] = useState(false);
   return (
-    <span className="media-thumb" style={{ aspectRatio: ratioVar(type) }}>
+    <span
+      className="media-thumb"
+      style={{ aspectRatio: type === "image" ? "1 / 1" : ratioVar(type) }}
+      data-type={type}
+    >
       {previewUrl && !broken ? (
         <img
           src={relUrl(previewUrl)}
