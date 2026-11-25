@@ -96,6 +96,30 @@ export function loadSite(db: Db): Site {
   };
 }
 
+/** Podcast-Cover der Instanz (öffentliches, fertiges Bild) in der gewünschten Variante; null ohne Cover oder ohne Variante. */
+export function siteCover(
+  db: Db,
+  fileUrl: (publicId: string, variant: string, signed: boolean) => string,
+  variant: "feed" | "thumb",
+): string | null {
+  const id = loadSite(db).coverMediaId;
+  const cover = id
+    ? db
+        .select()
+        .from(media)
+        .where(and(eq(media.id, id), eq(media.visibility, "public"), eq(media.status, "ready")))
+        .get()
+    : undefined;
+  const has =
+    cover &&
+    db
+      .select({ id: mediaFile.id })
+      .from(mediaFile)
+      .where(and(eq(mediaFile.mediaId, cover.id), eq(mediaFile.variant, variant)))
+      .get();
+  return cover && has ? fileUrl(cover.publicId, variant, false) : null;
+}
+
 const putBody = z.strictObject({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(5000).default(""),
@@ -172,19 +196,6 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
 
   r.get("/public/site", (c) => {
     const s = loadSite(db);
-    const cover = s.coverMediaId
-      ? db
-          .select()
-          .from(media)
-          .where(
-            and(
-              eq(media.id, s.coverMediaId),
-              eq(media.visibility, "public"),
-              eq(media.status, "ready"),
-            ),
-          )
-          .get()
-      : undefined;
     return c.json({
       title: s.title,
       description: s.description,
@@ -193,15 +204,7 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db) {
       category: s.category,
       explicit: s.explicit,
       // JPEG-Variante für Podcast-Verzeichnisse (Apple akzeptiert kein WebP); ohne sie kein Cover im Feed.
-      coverUrl:
-        cover &&
-        db
-          .select({ id: mediaFile.id })
-          .from(mediaFile)
-          .where(and(eq(mediaFile.mediaId, cover.id), eq(mediaFile.variant, "feed")))
-          .get()
-          ? fileUrl(cover.publicId, "feed", false)
-          : null,
+      coverUrl: siteCover(db, fileUrl, "feed"),
       embedPolicy: s.embedPolicy,
       embedOrigins: s.embedOrigins,
       theme: s.theme, // Farbwelt ist kein Geheimnis: Base.astro setzt sie serverseitig

@@ -7,10 +7,12 @@ export default function ShareButton({
   locale,
   url,
   title,
+  className = "icon-btn icon-btn-quiet",
 }: {
   locale: Locale;
   url: string;
   title: string;
+  className?: string;
 }) {
   const t = createT(locale);
   const [msg, setMsg] = useState("");
@@ -33,12 +35,7 @@ export default function ShareButton({
   }
   return (
     <>
-      <button
-        type="button"
-        className="icon-btn icon-btn-quiet"
-        aria-label={t("stream.share")}
-        onClick={share}
-      >
+      <button type="button" className={className} aria-label={t("stream.share")} onClick={share}>
         <Icon name="share" size={24} />
       </button>
       <span className={msg ? "share-msg" : "visually-hidden"} role="status">

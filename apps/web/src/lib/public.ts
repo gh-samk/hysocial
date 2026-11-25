@@ -38,12 +38,6 @@ export type GridItem = Pick<PublicItem, "publicId" | "type" | "title" | "duratio
   width: number | null;
   height: number | null;
 };
-export type ReelItem = {
-  publicId: string;
-  title: string | null;
-  src: string;
-  poster: string | null;
-};
 
 export const SECTION_PATH = {
   image: "/images",
@@ -64,9 +58,6 @@ export const DESC_KEY = {
   podcast: "seo.descPodcasts",
 } as const satisfies Record<MediaType, Key>;
 
-/** Ereignis, mit dem das Raster dem Vollbild nachgeladene Reels meldet. */
-export const REELS_EVENT = "hysocial:reels-added";
-
 export const toGridItem = (m: PublicItem): GridItem => ({
   publicId: m.publicId,
   type: m.type,
@@ -76,26 +67,6 @@ export const toGridItem = (m: PublicItem): GridItem => ({
   height: m.height,
   thumbUrl: m.previewUrl && relUrl(m.previewUrl),
 });
-
-/** Öffentliche Reels sind ohne Signatur abrufbar (Datei-Route prüft Rechte); das Poster ist die Vorschau der Liste. */
-export const toReel = (g: GridItem): ReelItem => ({
-  publicId: g.publicId,
-  title: g.title,
-  src: `/api/files/${g.publicId}/web`,
-  poster: g.thumbUrl,
-});
-
-/** Nächster Eintrag im Vollbild: kein Umbruch, am Rand bleibt der Index und edge benennt den Rand. */
-export function reelStep(
-  index: number,
-  dir: -1 | 1,
-  total: number,
-): { index: number; edge: "first" | "last" | null } {
-  const next = index + dir;
-  if (next < 0) return { index: 0, edge: "first" };
-  if (next >= total) return { index: Math.max(total - 1, 0), edge: "last" };
-  return { index: next, edge: null };
-}
 
 /** Quelle und Vorschaubild für den Player je Typ (Bilder haben keinen Player). */
 export function playerSources(

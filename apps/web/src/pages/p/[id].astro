@@ -1,5 +1,6 @@
 ---
 import { createT } from "@hysocial/i18n";
+import PodcastEpisode from "../../components/PodcastEpisode.tsx";
 import Player from "../../components/Player.tsx";
 import ShareDialog from "../../components/ShareDialog.tsx";
 import UnlockForm from "../../components/UnlockForm.tsx";
@@ -88,7 +89,15 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
             )}
           </figure>
         )}
-        {m.type !== "image" && media && (
+        {m.type === "podcast" && media && (
+          <div class="player player-podcast">
+            {media.poster && (
+              <img class="pod-cover-lg" src={media.poster} alt={t("player.coverAlt", { title })} width="288" height="288" decoding="async" />
+            )}
+            <PodcastEpisode client:visible locale={locale} title={title} src={media.src} durationMs={m.durationMs} />
+          </div>
+        )}
+        {(m.type === "video" || m.type === "reel") && media && (
           <Player
             client:visible
             locale={locale}

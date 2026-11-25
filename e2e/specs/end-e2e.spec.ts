@@ -191,72 +191,88 @@ test("Öffentliche Seiten: Typ-Bereiche und Tags", async ({ page, browser }) => 
   });
   const anon = await browser.newPage({ baseURL: cfg().base });
   for (const [path, card] of [
-    ["/images", ".media-grid"],
-    ["/reels", ".media-grid"],
-    ["/videos", ".media-grid"],
-    ["/podcasts", ".media-grid"],
-    ["/tag/e2e-tag", ".media-grid"],
+    ["/feed", ".feed [data-step]"],
+    ["/images", ".feed .fcard"],
+    ["/reels", ".feed .slide"],
+    ["/videos", ".feed .vcard"],
+    ["/podcast", ".eps .ep"],
+    ["/tag/e2e-tag", ".media-grid a"],
   ] as const) {
     const res = await anon.goto(`${path}?lang=de`);
     expect(res?.status(), path).toBe(200);
     await expect(anon.locator("main h1"), path).toHaveCount(1);
-    await expect(anon.locator(`${card} a`).first(), path).toBeVisible();
+    await expect(anon.locator(card).first(), path).toBeVisible();
   }
   await expect(anon.getByText(m.title).first()).toBeVisible();
+  // Die alte Typ-Adresse leitet zur Podcast-Seite
+  await anon.goto("/podcasts?lang=de");
+  expect(new URL(anon.url()).pathname).toBe("/podcast");
   await anon.close();
 });
 
-test("Mehr laden im Raster", async ({ page, browser }) => {
+test("Mehr laden im Bilder-Feed", async ({ page, browser }) => {
   await login(page);
   await ensurePublic(await api(page), "image", 25);
   const anon = await browser.newPage({ baseURL: cfg().base });
   await anon.goto("/images?lang=de");
-  const cards = anon.locator(".media-grid > li");
+  const cards = anon.locator(".feed .fcard");
   await expect(cards).toHaveCount(24);
-  const more = anon.getByRole("button", { name: t("grid.loadMore") });
-  await more.click();
+  // Nachladen beim Scrollen, ohne Knopf; Link-Fallback ohne JS: ?cursor=
+  await anon.locator(".feed").evaluate((f) => f.scrollTo({ top: f.scrollHeight }));
   await expect.poll(() => cards.count()).toBeGreaterThan(24);
-  await expect(anon.getByText(/geladen|hinzu/i).first()).toBeAttached();
   await anon.close();
 });
 
-test("Reel-Vollbild: Pfeiltasten, Escape, Fokus zurück, kein Autoplay, kein Loop", async ({
+test("Reel-Feed: Snap, stummer Autoplay, Ton per Tippen, Tastatur, kein Loop", async ({
   page,
   browser,
 }) => {
   await login(page);
   await ensurePublic(await api(page), "reel", 3);
-  const anon = await browser.newPage({ baseURL: cfg().base });
+  const anon = await browser.newPage({
+    baseURL: cfg().base,
+    viewport: { width: 390, height: 844 },
+  });
   await anon.goto("/reels?lang=de");
-  const open = anon.getByRole("button", { name: t("reel.open") });
-  await open.focus();
-  await anon.keyboard.press("Enter");
-  const dialog = anon.locator("dialog.reel-dialog[open]");
-  await expect(dialog).toBeVisible();
-  const pos = dialog.locator(".reel-pos");
-  await expect(pos).toContainText(t("reel.position", { current: 1, total: 3 }).replace(/3$/, ""));
-  const video = dialog.locator("video");
-  // kein Autoplay, kein Loop, kein autoplay-Attribut
+  const slides = anon.locator(".feed .slide");
+  await expect(slides.first()).toHaveClass(/is-active/);
+  const video = slides.first().locator("video");
+  expect(await anon.locator(".feed").evaluate((f) => getComputedStyle(f).scrollSnapType)).toMatch(
+    /y mandatory/,
+  );
+  // Autoplay stumm, ohne Loop
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.loop, v.muted])).toEqual([false, true]);
+  // Ton per Rail-Knopf
+  await slides
+    .first()
+    .locator(".rail")
+    .getByRole("button", { name: t("reel.unmute") })
+    .click();
+  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
+  // Tastatur im Feed: nächste Folie, Tempo, kein Wraparound am Anfang
+  await anon.locator(".feed").focus();
+  await anon.keyboard.press("ArrowDown");
+  await expect(slides.nth(1)).toHaveClass(/is-active/);
+  await expect(slides.first().locator("video")).toHaveJSProperty("paused", true);
+  await anon.keyboard.press(">");
   expect(
-    await video.evaluate((v: HTMLVideoElement) => [v.paused, v.loop, v.autoplay, v.muted]),
-  ).toEqual([true, false, false, false]);
-  await anon.keyboard.press("ArrowRight");
-  await expect(pos).toContainText(/Reel 2 von/);
-  await anon.keyboard.press("ArrowLeft");
-  await expect(pos).toContainText(/Reel 1 von/);
-  await anon.keyboard.press("ArrowLeft");
-  await expect(dialog.getByText(t("reel.first"))).toBeAttached();
-  await anon.waitForTimeout(1200);
-  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  // Nach dem Ende bleibt es stehen: kein Loop, kein automatisches nächstes Reel
-  await video.evaluate((v: HTMLVideoElement) => v.play());
-  await expect(dialog.getByText(t("reel.ended"))).toBeVisible({ timeout: 20_000 });
+    await slides
+      .nth(1)
+      .locator("video")
+      .evaluate((v: HTMLVideoElement) => v.playbackRate),
+  ).toBe(1.25);
+  await anon.keyboard.press("ArrowUp");
+  await anon.keyboard.press("ArrowUp");
+  await expect(slides.first()).toHaveClass(/is-active/);
+  // Nach dem Ende: Pause mit Replay, kein Loop, kein Wechsel zum nächsten Beitrag
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.currentTime = Math.max(0, v.duration - 0.3);
+  });
+  await expect(slides.first()).toHaveAttribute("data-state", "ended", { timeout: 20_000 });
   expect(await video.evaluate((v: HTMLVideoElement) => [v.ended, v.loop])).toEqual([true, false]);
-  await expect(pos).toContainText(/Reel 1 von/);
-  expect(await axeSerious(anon, "dialog.reel-dialog[open]")).toEqual([]);
-  await anon.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(open).toBeFocused();
+  await expect(slides.first()).toHaveClass(/is-active/);
+  expect(await axeSerious(anon, ".feed-view")).toEqual([]);
   await anon.close();
 });
 
@@ -272,12 +288,14 @@ test("Player auf Beitragsseiten: kein Autoplay, kein Loop", async ({ page, brows
   ] as const) {
     await anon.goto(`/p/${await publicFirst(page, type)}?lang=de`);
     const el = anon.locator(tag).first();
-    await expect(el).toBeVisible();
+    // Audio hat einen eigenen Player (keine nativen Controls), das Video die nativen
+    if (type === "video") await expect(el).toBeVisible();
+    else await expect(anon.getByRole("button", { name: t("reel.play") })).toBeVisible();
     await anon.waitForTimeout(1200);
     expect(
       await el.evaluate((v: HTMLMediaElement) => [v.autoplay, v.loop, v.paused, v.controls]),
       type,
-    ).toEqual([false, false, true, true]);
+    ).toEqual([false, false, true, type === "video"]);
   }
   await anon.close();
 });
@@ -476,7 +494,6 @@ test("Offene STATUS-Punkte: Überschrift 768 px, Kopf-Navigation 1024 px, Sammlu
   await p.setViewportSize({ width: 768, height: 1024 });
   for (const path of [
     "/",
-    "/images",
     "/c",
     `/c/${col.publicId}`,
     `/p/${post}`,

@@ -1,0 +1,58 @@
+---
+import { createT } from "@hysocial/i18n";
+import FeedHint from "../../components/FeedHint.astro";
+import PodcastPage from "../../components/PodcastPage.tsx";
+import { Notice } from "../../components/ui.tsx";
+import Base from "../../layouts/Base.astro";
+import { toStream, type PodcastItem } from "../../lib/stream.ts";
+import { appOrigin, localeOf, publicStream, siteInfo, siteOrigin } from "../../lib/server.ts";
+
+/** /podcast und /podcast/<id>: Podcast-Seite mit Folgenliste; mit Kennung ist diese Folge geöffnet (ohne zu starten). */
+const locale = localeOf(Astro);
+const t = createT(locale);
+const site = await siteInfo(Astro.request);
+const siteName = site.title ?? t("app.name");
+const origin = siteOrigin();
+const id = Astro.params.id ?? null;
+if (id !== null && !/^[\w-]{1,64}$/.test(id)) return new Response(null, { status: 404 });
+const res = await publicStream("podcast", Astro.url.searchParams.get("cursor"), id);
+const episodes = (res.data?.items ?? []).map(toStream).filter((i): i is PodcastItem => i?.type === "podcast");
+if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
+// Unbekannte Folge: die Seite zeigt den Podcast ohne geöffnete Folge.
+const open = id && episodes.some((e) => e.id === id) ? id : null;
+const base = appOrigin(Astro.url);
+---
+
+<Base locale={locale} title={t("media.typePodcasts")} noindex={false} current="home" feed="/feed/podcasts.xml">
+  <Fragment slot="head">
+    <meta name="description" content={t("seo.descPodcasts", { site: siteName })} />
+    {origin && <link rel="canonical" href={`${origin}/podcast`} />}
+  </Fragment>
+  {
+    res.data ? (
+      <>
+        <PodcastPage
+          client:load
+          locale={locale}
+          title={siteName}
+          description={site.description ?? null}
+          coverUrl={site.coverUrl ?? null}
+          episodes={episodes}
+          nextCursor={res.data.nextCursor}
+          openId={open}
+          shareUrl={`${base}/podcast`}
+        />
+        <div class="narrow">
+          <FeedHint locale={locale} href="/feed/podcasts.xml" label="feed.subscribePodcasts" hint="feed.podcastHint" />
+        </div>
+      </>
+    ) : (
+      <Notice kind="danger">
+        <p>{t("mosaic.error")}</p>
+        <a class="text-link" href={`${Astro.url.pathname}?lang=${locale}`}>
+          {t("app.retry")}
+        </a>
+      </Notice>
+    )
+  }
+</Base>

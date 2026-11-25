@@ -3,6 +3,7 @@ import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
 import { relUrl, type MediaType } from "./media.ts";
 import { feedApiUrl, type FeedPage, type MosaicFilter } from "./mosaic.ts";
+import type { StreamPage } from "./stream.ts";
 import {
   listUrl,
   searchApiUrl,
@@ -226,6 +227,8 @@ export type SiteInfo = {
   /** Pfad des Profilbilds (Podcast-Cover der Instanz), ohne Ursprung. */
   coverUrl?: string;
   notesEnabled: boolean;
+  /** Instanz-Schalter: Videos im Feed starten stumm von selbst (Standard an). */
+  autoplay: boolean;
 };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -238,6 +241,7 @@ export const parseSiteInfo = (
     description?: unknown;
     coverUrl?: unknown;
     notesEnabled?: unknown;
+    autoplay?: unknown;
   } | null,
 ): SiteInfo => {
   const cover = text(d?.coverUrl);
@@ -247,6 +251,7 @@ export const parseSiteInfo = (
     description: text(d?.description),
     coverUrl: cover && relUrl(cover),
     notesEnabled: d?.notesEnabled === true,
+    autoplay: d?.autoplay !== false,
   };
 };
 
@@ -271,3 +276,28 @@ export const publicFeedItems = (params: { type?: MediaType; collection?: string 
 /** Eine Seite des gemischten Feeds für das Mosaik (Medien, bei aktivem Bereich auch Gedanken). */
 export const publicFeedPage = (filter: MosaicFilter, cursor?: string | null) =>
   apiJson<FeedPage>(feedApiUrl(filter, cursor));
+
+/** Höchstens so viele Seiten lädt der Server, um einen Startbeitrag zu finden (Kachel-Link ?start=). */
+const START_PAGES = 20;
+
+/**
+ * Eine Seite des Feeds; mit `start` werden weitere Seiten angehängt, bis der Beitrag dabei ist (oder die Obergrenze
+ * oder das Ende erreicht ist). So kann der Feed an der Stelle einer Kachel beginnen, auch wenn sie weit hinten liegt.
+ */
+export async function publicStream(
+  filter: MosaicFilter,
+  cursor?: string | null,
+  start?: string | null,
+): Promise<Got<StreamPage>> {
+  let res = await apiJson<StreamPage>(feedApiUrl(filter, cursor));
+  for (let i = 1; start && res.data && i < START_PAGES; i++) {
+    if (res.data.items.some((e) => e.publicId === start) || !res.data.nextCursor) break;
+    const more = await apiJson<StreamPage>(feedApiUrl(filter, res.data.nextCursor));
+    if (!more.data) break;
+    res = {
+      status: 200,
+      data: { items: [...res.data.items, ...more.data.items], nextCursor: more.data.nextCursor },
+    };
+  }
+  return res;
+}

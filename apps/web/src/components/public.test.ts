@@ -1,17 +1,19 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import AudioPlayer from "./AudioPlayer.tsx";
+import Feed from "./Feed.tsx";
 import FilterChips from "./FilterChips.tsx";
+import PodcastPage from "./PodcastPage.tsx";
 import MediaGrid from "./MediaGrid.tsx";
 import { MediaThumb } from "./MediaParts.tsx";
 import Mosaic from "./Mosaic.tsx";
 import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareDialog from "./ShareDialog.tsx";
-import { ReelStage } from "./ReelViewer.tsx";
-import { createT } from "@hysocial/i18n";
 import type { GridItem } from "../lib/public.ts";
 import type { MosaicTile } from "../lib/mosaic.ts";
+import type { PodcastItem, StreamItem } from "../lib/stream.ts";
 
 const grid = (type: GridItem["type"], over: Partial<GridItem> = {}): GridItem => ({
   publicId: "abcdefghijklmnop",
@@ -29,7 +31,7 @@ const bad = (html: string) =>
 
 describe("gerenderte Komponenten", () => {
   it("Player: nativ, preload none, nie autoplay/loop/muted", () => {
-    for (const type of ["video", "reel", "podcast"] as const) {
+    for (const type of ["video", "reel"] as const) {
       const html = renderToStaticMarkup(
         createElement(Player, {
           locale: "de",
@@ -41,24 +43,11 @@ describe("gerenderte Komponenten", () => {
           height: 200,
         }),
       );
-      expect(html).toContain(type === "podcast" ? "<audio" : "<video");
+      expect(html).toContain("<video");
       expect(html).toContain('controls=""');
       expect(html).toContain('preload="none"');
       expect(bad(html)).toBe(false);
     }
-  });
-
-  it("ReelStage: nativ, preload none, nie autoplay/loop/muted", () => {
-    const html = renderToStaticMarkup(
-      createElement(ReelStage, {
-        t: createT("de"),
-        item: { publicId: "x", title: null, src: "/f/web", poster: null },
-        fade: false,
-      }),
-    );
-    expect(html).toContain('preload="none"');
-    expect(bad(html)).toBe(false);
-    expect(html).toContain("Zum Starten tippen");
   });
 
   it("MediaGrid: Raster und Titel ohne JS, Mehr-laden als Link mit Cursor, kein autoplay", () => {
@@ -306,5 +295,172 @@ describe("Mosaik und Filter-Chips", () => {
     );
     expect(feed).toContain('class="filter-chips on-media"');
     expect(feed).toContain('aria-label="Feed filtern"');
+  });
+});
+
+describe("Feed und Podcast-Player", () => {
+  const date = "2026-01-01T00:00:00.000Z";
+  const items: StreamItem[] = [
+    {
+      id: "reel1",
+      date,
+      type: "reel",
+      title: "Mein Reel",
+      description: "Text",
+      tags: ["a"],
+      src: "/f/web",
+      poster: "/f/poster",
+      durationMs: 9000,
+    },
+    {
+      id: "vid1",
+      date,
+      type: "video",
+      title: "Mein Video",
+      description: null,
+      tags: [],
+      src: "/g/web",
+      poster: null,
+      durationMs: 61_000,
+    },
+    {
+      id: "pod1",
+      date,
+      type: "podcast",
+      title: "Folge",
+      src: "/h/web",
+      coverUrl: null,
+      durationMs: 220_000,
+    },
+    { id: "note1", date, type: "note", text: "Ein Gedanke" },
+  ];
+  const feed = (over: Partial<ComponentProps<typeof Feed>> = {}) =>
+    renderToStaticMarkup(
+      createElement(Feed, {
+        locale: "de",
+        filter: "all",
+        items,
+        nextCursor: null,
+        startId: null,
+        autoplay: true,
+        origin: "https://hy.example.org",
+        siteName: "Hy",
+        avatarUrl: null,
+        ...over,
+      }),
+    );
+
+  it("Reel-Folie 9:16 mit Rail, Videokarte 16:9 mit Steuerzeile, Gedanke ohne Link, nie autoplay oder loop", () => {
+    const html = feed();
+    expect(html).toContain('aria-roledescription="Feed"');
+    expect(html).toContain('class="rail"');
+    expect(html).toContain('class="vframe"');
+    expect(html).toContain('class="vctl"');
+    expect(html).toContain("Ein Gedanke");
+    expect(html).not.toContain("/n/note1");
+    expect(html).toContain('poster="/f/poster"');
+    expect(bad(html)).toBe(false);
+  });
+
+  it("Tempo-Knopf zeigt 1× und nennt den Wert; Teilen und Info haben einen Namen", () => {
+    const html = feed();
+    expect(html).toContain('aria-label="Geschwindigkeit ändern, aktuell 1×"');
+    expect(html).toContain('aria-label="Teilen"');
+    expect(html).toContain('aria-label="Info"');
+  });
+
+  it("Chips nur auf Alles, Reels, Videos; im Bilder-Feed keine", () => {
+    expect(feed()).toContain('aria-label="Reels"');
+    expect(feed({ filter: "image", items: [] })).not.toContain("filter-chips");
+  });
+
+  it("Ende: ohne weitere Seite das Ende, mit weiterer Seite Link mit Cursor für den Weg ohne JS", () => {
+    expect(feed()).toContain("Du bist am Ende.");
+    const more = feed({ nextCursor: "abc def" });
+    expect(more).not.toContain("Du bist am Ende.");
+    expect(more).toContain("/feed?cursor=abc%20def&amp;lang=de");
+  });
+
+  it("leerer Feed zeigt den Leerzustand", () => {
+    expect(feed({ items: [] })).toContain("Im Feed ist noch nichts");
+  });
+
+  it("AudioPlayer: Start mit Namen, Stopp aus, kein autoplay, Zeitleiste mit Wert", () => {
+    const html = renderToStaticMarkup(
+      createElement(AudioPlayer, {
+        locale: "de",
+        title: "Folge",
+        src: "/f/web",
+        durationMs: 220_000,
+        rate: 1.5,
+        onRate: () => {},
+      }),
+    );
+    expect(html).toContain('data-state="idle"');
+    expect(html).toContain('aria-label="Abspielen"');
+    expect(html).toMatch(/aria-label="Stopp, zurück an den Anfang"[^>]*disabled/);
+    expect(html).toContain('aria-label="15 Sekunden zurück"');
+    expect(html).toContain('aria-label="30 Sekunden vor"');
+    expect(html).toContain("1,5×");
+    expect(html).toContain('aria-valuetext="0:00 von 3:40"');
+    expect(html).toContain("3:40");
+    expect(bad(html)).toBe(false);
+  });
+});
+
+describe("PodcastPage", () => {
+  const ep = (id: string, coverUrl: string | null): PodcastItem => ({
+    id,
+    date: "2026-01-01T00:00:00.000Z",
+    type: "podcast",
+    title: `Folge ${id}`,
+    src: `/api/files/${id}/web`,
+    coverUrl,
+    durationMs: 65_000,
+  });
+  const page = (over: Partial<ComponentProps<typeof PodcastPage>> = {}) =>
+    renderToStaticMarkup(
+      createElement(PodcastPage, {
+        locale: "de",
+        title: "Mein Podcast",
+        description: "Worum es geht",
+        coverUrl: "/api/files/c/feed",
+        episodes: [ep("a", "/api/files/a/cover"), ep("b", "/api/files/c/thumb")],
+        nextCursor: null,
+        openId: null,
+        shareUrl: "https://hy.example.org/podcast",
+        ...over,
+      }),
+    );
+
+  it("Podcast-Cover und Folgenliste mit Cover je Folge, Start je Folge, noch kein Player", () => {
+    const html = page();
+    expect(html).toContain('class="pod-cover-lg"');
+    expect(html).toContain('alt="Cover von Mein Podcast"');
+    expect(html).toContain('src="/api/files/a/cover"');
+    expect(html).toContain('src="/api/files/c/thumb"');
+    expect(html).toContain('aria-label="Folge abspielen: Folge a"');
+    expect(html).toContain("Das sind alle Folgen.");
+    expect(html).not.toContain("aplayer");
+    expect(bad(html)).toBe(false);
+  });
+
+  it("geöffnete Folge zeigt den Player, ohne zu starten; mehr Seiten: Link mit Cursor", () => {
+    const html = page({ openId: "b", nextCursor: "x y" });
+    expect(html.match(/class="aplayer"/g)).toHaveLength(1);
+    expect(html).toContain('data-open="true"');
+    expect(html).toContain("?cursor=x%20y&amp;lang=de");
+    expect(html).not.toContain("Das sind alle Folgen.");
+  });
+
+  it("ohne Folgen der Leerzustand, ohne Podcast-Cover kein Titelbild", () => {
+    const html = page({ episodes: [], coverUrl: null });
+    expect(html).toContain("Noch keine Folgen");
+    expect(html).not.toContain("pod-cover-lg");
+  });
+
+  it("Folge ohne jedes Cover zeigt einen ruhigen Platzhalter statt eines Bildes", () => {
+    const html = page({ episodes: [ep("z", null)], coverUrl: null });
+    expect(html).toContain("ep-cover ep-cover-none");
   });
 });

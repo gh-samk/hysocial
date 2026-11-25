@@ -1,0 +1,68 @@
+---
+import { createT } from "@hysocial/i18n";
+import Base from "../layouts/Base.astro";
+import { typeSlug } from "../lib/feed.ts";
+import { DESC_KEY, SECTION_KEY } from "../lib/public.ts";
+import { FILTER_PATH, toStream, type StreamFilter, type StreamItem } from "../lib/stream.ts";
+import { appOrigin, localeOf, publicStream, siteInfo, siteOrigin } from "../lib/server.ts";
+import Feed from "./Feed.tsx";
+import { Notice } from "./ui.tsx";
+
+/** Feed-Seite: gemischt (/feed), nur Reels, nur Videos oder nur Bilder. ?start=<id> beginnt an dieser Stelle, ?cursor= ist der Weg ohne JS. */
+const { filter } = Astro.props as { filter: StreamFilter };
+const locale = localeOf(Astro);
+const t = createT(locale);
+const site = await siteInfo(Astro.request);
+const siteName = site.title ?? t("app.name");
+const origin = siteOrigin();
+const param = (name: string) => Astro.url.searchParams.get(name);
+const start = /^[\w-]{1,64}$/.test(param("start") ?? "") ? param("start") : null;
+const res = await publicStream(filter, param("cursor"), start);
+const items = (res.data?.items ?? []).map(toStream).filter((i): i is StreamItem => i !== null);
+if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
+const type = filter === "all" ? null : filter;
+const title = type ? t(SECTION_KEY[type]) : t("stream.label");
+const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDescription", { name: siteName });
+---
+
+<Base
+  locale={locale}
+  title={title}
+  noindex={false}
+  current="feed"
+  media
+  feed={type ? `/feed/${typeSlug(type)}.xml` : "/feed.xml"}
+>
+  <Fragment slot="head">
+    <meta name="description" content={description} />
+    {origin && <link rel="canonical" href={`${origin}${FILTER_PATH[filter]}`} />}
+  </Fragment>
+  {
+    res.data ? (
+      <Feed
+        client:load
+        locale={locale}
+        filter={filter}
+        items={items}
+        nextCursor={res.data.nextCursor}
+        startId={start}
+        autoplay={site.autoplay}
+        origin={appOrigin(Astro.url)}
+        siteName={siteName}
+        avatarUrl={site.coverUrl ?? null}
+      />
+    ) : (
+      <div class="feed-view on-media">
+        <h1 class="visually-hidden">{title}</h1>
+        <div class="feed-end">
+          <Notice kind="danger">
+            <p>{t("stream.error")}</p>
+            <a class="btn" href={`${Astro.url.pathname}?lang=${locale}`}>
+              {t("app.retry")}
+            </a>
+          </Notice>
+        </div>
+      </div>
+    )
+  }
+</Base>

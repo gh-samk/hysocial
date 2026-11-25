@@ -1,4 +1,4 @@
-import { mediaFile, note } from "@hysocial/db";
+import { mediaFile, mediaTag, note } from "@hysocial/db";
 import { describe, expect, it } from "vitest";
 import { fixture } from "./media/test-fixture.ts";
 import { publicId } from "./media/domain.ts";
@@ -135,5 +135,61 @@ describe("Gemischter Feed", () => {
       )
       .all() as { p: string }[];
     expect(seen).toEqual(order.map((o) => o.p));
+  });
+});
+
+describe("Feed: Tags und Podcast-Cover", () => {
+  it("liefert Tags je Medium, sortiert", async () => {
+    const f = await setupFeed();
+    const pid = f.addMedia(1000, ["poster", "web"], { type: "video" });
+    const id = (
+      f.db.$client.prepare("select id from media where public_id = ?").get(pid) as { id: string }
+    ).id;
+    for (const tag of ["zeta", "alpha"])
+      f.db.insert(mediaTag).values({ mediaId: id, ownerId: f.ownerId, tag }).run();
+    f.addMedia(900, [], { type: "image" });
+    const [video, image] = (await f.get()).items;
+    expect(video!.tags).toEqual(["alpha", "zeta"]);
+    expect(image!.tags).toEqual([]);
+  });
+
+  it("Folge ohne eigenes Cover erbt das Podcast-Cover der Instanz, mit eigenem Cover bleibt es", async () => {
+    const f = await setupFeed();
+    const own = f.addMedia(3000, ["cover", "web"], { type: "podcast" });
+    const bare = f.addMedia(2000, ["web"], { type: "podcast" });
+    const img = f.add({ type: "image", visibility: "public" });
+    const imgPid = (
+      f.db.$client.prepare("select public_id p from media where id = ?").get(img) as { p: string }
+    ).p;
+    f.db
+      .insert(mediaFile)
+      .values({
+        id: crypto.randomUUID(),
+        ownerId: f.ownerId,
+        mediaId: img,
+        variant: "thumb",
+        storageKey: `geheim/${img}/thumb`,
+        mime: "image/webp",
+        sizeBytes: 1,
+      })
+      .run();
+    // ohne gesetztes Instanz-Cover: kein Cover, kein Fallback
+    expect((await f.get("?types=podcast")).items[1]).toMatchObject({
+      coverUrl: null,
+      coverIsFallback: false,
+      previewUrl: null,
+    });
+    await f.req("PUT", "/api/settings/site", { title: "Hy", coverMediaId: img }, true);
+    const items = (await f.get("?types=podcast")).items;
+    expect(items.map((i) => i.publicId)).toEqual([own, bare]);
+    expect(items[0]).toMatchObject({
+      coverUrl: `https://hy.example.com/api/files/${own}/cover`,
+      coverIsFallback: false,
+    });
+    expect(items[1]).toMatchObject({
+      coverUrl: `https://hy.example.com/api/files/${imgPid}/thumb`,
+      coverIsFallback: true,
+      previewUrl: `https://hy.example.com/api/files/${imgPid}/thumb`,
+    });
   });
 });

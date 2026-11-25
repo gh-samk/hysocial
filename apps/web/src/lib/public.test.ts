@@ -13,9 +13,7 @@ import {
   searchState,
   tagPath,
   withCursor,
-  reelStep,
   toGridItem,
-  toReel,
   type PublicItem,
 } from "./public.ts";
 
@@ -47,18 +45,6 @@ describe("Raster-Seitenverhältnisse", () => {
   });
 });
 
-describe("reelStep", () => {
-  it("wechselt in beide Richtungen", () => {
-    expect(reelStep(1, 1, 3)).toEqual({ index: 2, edge: null });
-    expect(reelStep(1, -1, 3)).toEqual({ index: 0, edge: null });
-  });
-  it("bricht am Rand nicht um", () => {
-    expect(reelStep(0, -1, 3)).toEqual({ index: 0, edge: "first" });
-    expect(reelStep(2, 1, 3)).toEqual({ index: 2, edge: "last" });
-    expect(reelStep(0, 1, 1)).toEqual({ index: 0, edge: "last" });
-  });
-});
-
 describe("playerSources", () => {
   const files = [
     { variant: "web", url: "https://hy.example.org/api/files/x/web?exp=1&sig=a" },
@@ -81,15 +67,9 @@ describe("playerSources", () => {
 });
 
 describe("Listen-Abbildung", () => {
-  it("Vorschau als Pfad, Reels über die öffentliche Datei-Route", () => {
+  it("Vorschau als Pfad", () => {
     const g = toGridItem(item({ type: "reel" }));
     expect(g.thumbUrl).toBe("/api/files/abcdefghijklmnop/thumb");
-    expect(toReel(g)).toEqual({
-      publicId: "abcdefghijklmnop",
-      title: "Titel",
-      src: "/api/files/abcdefghijklmnop/web",
-      poster: "/api/files/abcdefghijklmnop/thumb",
-    });
     expect(toGridItem(item({ previewUrl: null })).thumbUrl).toBeNull();
   });
   it("listUrl kodiert den Cursor", () => {
