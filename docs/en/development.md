@@ -45,4 +45,4 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ## Docker locally
 
-`docker compose build` builds the image from the `Dockerfile` (build with pnpm, runtime on `node:22-bookworm-slim` with ffmpeg). The build and start on a real target machine have not yet been checked, see [Status](../../README.md#status-and-known-limits).
+`docker compose build` builds the image from the `Dockerfile` (build with pnpm, runtime on `node:22-bookworm-slim` with ffmpeg). The build and start on a real target machine have not yet been checked, see [Status](../../README.en.md#status-and-known-limits).

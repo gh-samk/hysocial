@@ -16,7 +16,7 @@ Public posts only, newest 50:
 
 The addresses are listed in the admin area under "Share" and in the page head (autodiscovery).
 
-**Podcast app:** enter `/feed/podcasts.xml` as the feed address. For directories such as Apple Podcasts the instance needs a name, description and a public cover of at least 1400 pixels under "Share". Whether the feed passes the directories' checks has not yet been verified with their validators (see [Status](../../README.md#status-and-known-limits)).
+**Podcast app:** enter `/feed/podcasts.xml` as the feed address. For directories such as Apple Podcasts the instance needs a name, description and a public cover of at least 1400 pixels under "Share". Whether the feed passes the directories' checks has not yet been verified with their validators (see [Status](../../README.en.md#status-and-known-limits)).
 
 ## Embedding
 

@@ -6,3 +6,5 @@ dist/
 *.tsbuildinfo
 .playwright-mcp/
 .claude/
+demo/.data/
+demo/.run/

@@ -69,4 +69,4 @@ Signing in later: `/login`, with a recovery code `/login/recovery`.
 
 ## Status and known limits
 
-See the section "Status and known limits" in the [README](../../README.md#status-and-known-limits).
+See the section "Status and known limits" in the [README](../../README.en.md#status-and-known-limits).

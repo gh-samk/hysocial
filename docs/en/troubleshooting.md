@@ -50,7 +50,7 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 
 - Passkeys are bound to the domain from `APP_URL` (the hostname only). If the domain changes or you open the instance under another hostname, existing passkeys do not work; sign in with password or recovery code and create new ones.
 - Passkeys need HTTPS (exception: `localhost`) and a supported browser or a device with a screen lock.
-- Errors while creating one in the browser: device, password manager or browser setting. The flow has not yet been checked with a real device, see [Status](../../README.md#status-and-known-limits).
+- Errors while creating one in the browser: device, password manager or browser setting. The flow has not yet been checked with a real device, see [Status](../../README.en.md#status-and-known-limits).
 - Passkeys require user verification (PIN, fingerprint or face, `userVerification: required`). A device without a screen lock cannot create a passkey. Not yet checked with a real device.
 - Too many attempts: the instance briefly blocks after failed attempts (`429`), per IP address (and per IP and account for passwords). The window expires after 15 minutes. Failed attempts from other addresses do not lock you out; passkey and recovery code stay usable regardless of the account counter.
 

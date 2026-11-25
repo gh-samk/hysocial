@@ -1,0 +1,41 @@
+# Demo-Instanz
+
+Eine lokale HySocial-Instanz „Stille Stunde“ mit Beispielinhalten, zum Ansehen im Browser und für Screenshots (README, Doku). Sie läuft ohne Docker direkt aus dem Repo: API, Worker, Web (Astro-Build) und ein kleiner Reverse-Proxy in Node als Ersatz für Caddy.
+
+## Befehle
+
+```sh
+pnpm demo:start            # baut bei Bedarf, startet alles, legt beim ersten Start die Demo-Daten an
+pnpm demo:stop             # beendet alle vier Prozesse, die Daten bleiben
+pnpm demo:reset --yes      # löscht demo/.data und startet frisch (ohne --yes passiert nichts)
+node demo/run.mjs status   # zeigt Prozesse, Ports und die Adresse
+```
+
+Adresse: <http://localhost:4300> (API 4301, Web 4302). Ist ein Port belegt, nimmt das Skript den nächsten freien aus 4300 bis 4399 und zeigt ihn an. Der Proxy und der Web-Prozess hören nur auf 127.0.0.1. Die API selbst bindet an alle Schnittstellen (Port 4301); Zugriff ohne Anmeldung gibt es dort nur auf Öffentliches.
+
+## Zugangsdaten
+
+`demo/.data/credentials.txt` (Rechte 0600, nicht im Git): E-Mail, Passwort, Passwort des geschützten Beitrags und die Wiederherstellungscodes. Die Werte entstehen beim ersten Start zufällig und stehen nirgends sonst. Anmelden unter `/login`.
+
+## Was gezeigt wird
+
+- Profil „Stille Stunde“ mit deutscher Beschreibung, Autorin, Kategorie, Sprache Deutsch und Titelbild; Theme `standard`.
+- 7 öffentliche Bilder, 3 Reels, 2 Videos, 2 Podcast-Folgen (Staffel 1, Folge 1 und 2, nicht explizit) mit Titeln, Beschreibungen und Tags (natur, stadt, herbst, kaffee, ruhe, ...). Alles läuft durch den echten tus-Upload und den Worker.
+- Alle vier Sichtbarkeitsstufen: öffentlich, nur per Link (ein Bild), Passwort (ein Bild), privat (ein Entwurf).
+- Drei Sammlungen: „Ruhige Momente“ (öffentlich, gemischte Typen, eigene Reihenfolge), eine öffentliche Podcast-Sammlung und eine Sammlung nur per Link.
+- Statistik über 30 Tage mit Wochenrhythmus (Besuche und Wiedergaben, bei Bildern nur Besuche) und ein Backup. Die Zähler werden direkt in die Demo-Datenbank geschrieben, sie sind keine echten Besuche.
+
+## Hinweise
+
+- Alle Bilder, Videos und Audiodateien in `demo/media/` sind KI-generiert (Higgsfield) und gelten nur für Demozwecke. Nicht für andere Zwecke weiterverwenden.
+- Die Demo ist nur für localhost gedacht: `COOKIE_SECURE=false`, kein SMTP, Geheimnisse in `demo/.data/env` (0600).
+- Logs und PID-Dateien liegen in `demo/.run/` (`logs/api.log`, `worker.log`, `web.log`, `proxy.log`).
+
+## Aufräumen
+
+```sh
+pnpm demo:stop
+rm -rf demo/.data demo/.run
+```
+
+`demo/media/` gehört zum Repo und bleibt.

@@ -10,6 +10,8 @@ export default tseslint.config(
       "**/dist/",
       "**/.astro/",
       "data/",
+      "demo/.data/",
+      "demo/.run/",
       "packages/db/drizzle/",
     ],
   },
@@ -25,6 +27,20 @@ export default tseslint.config(
         getComputedStyle: "readonly",
         innerHeight: "readonly",
         innerWidth: "readonly",
+      },
+    },
+  },
+  {
+    // Demo-Skripte laufen unter Node.
+    files: ["demo/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        AbortSignal: "readonly",
+        Buffer: "readonly",
+        document: "readonly",
+        URL: "readonly",
+        fetch: "readonly",
+        setTimeout: "readonly",
       },
     },
   },

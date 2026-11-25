@@ -7,3 +7,5 @@ packages/db/drizzle
 docs
 .playwright-mcp/
 .claude/
+demo/.data
+demo/.run
