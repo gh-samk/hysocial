@@ -17,7 +17,11 @@
     "a11y": "pnpm --filter @hysocial/e2e a11y",
     "e2e:install": "pnpm --filter @hysocial/e2e e2e:install",
     "e2e": "pnpm --filter @hysocial/e2e e2e",
-    "db:generate": "pnpm --filter @hysocial/db generate"
+    "demo:start": "node demo/run.mjs start",
+    "demo:stop": "node demo/run.mjs stop",
+    "demo:reset": "node demo/run.mjs reset",
+    "db:generate": "pnpm --filter @hysocial/db generate",
+    "demo:screenshots": "node demo/screenshots.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

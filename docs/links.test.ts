@@ -58,8 +58,8 @@ export function brokenLinks(files: string[]): string[] {
 }
 
 describe("Dokumentation: Links", () => {
-  it("README und docs/**/*.md haben keine kaputten relativen Links oder Anker", () => {
-    const files = [join(root, "README.md"), ...markdownFiles(join(root, "docs"))];
+  it("README, README.en und docs/**/*.md haben keine kaputten relativen Links oder Anker", () => {
+    const files = [join(root, "README.md"), join(root, "README.en.md"), ...markdownFiles(join(root, "docs"))];
     expect(files.length).toBeGreaterThan(10);
     expect(brokenLinks(files)).toEqual([]);
   });
