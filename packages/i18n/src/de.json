@@ -140,14 +140,11 @@
     "footerSource": "Quellcode (AGPL-3.0)"
   },
   "admin": {
-    "navLabel": "Hauptnavigation",
-    "menu": "Menü",
     "navOverview": "Übersicht",
     "navMedia": "Medien",
     "navCollections": "Sammlungen",
     "navSettings": "Einstellungen",
     "navSoon": "Folgt bald",
-    "menuClose": "Menü schließen",
     "account": "Konto",
     "logout": "Abmelden",
     "loggingOut": "Wird abgemeldet …",
@@ -1042,7 +1039,8 @@
     "collections": "Sammlungen",
     "new": "Neu erstellen",
     "share": "Teilen",
-    "more": "Mehr"
+    "more": "Mehr",
+    "toSite": "Zur Seite"
   },
   "newSheet": {
     "title": "Neu erstellen",

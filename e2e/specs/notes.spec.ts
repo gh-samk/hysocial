@@ -35,7 +35,7 @@ test("Gedanken einschalten: Tab und Verwaltungs-Eintrag erscheinen", async ({ pa
       name: t("shell.tabNotes"),
     }),
   ).toBeVisible();
-  await page.goto("/admin?lang=de");
+  await page.goto("/admin/more?lang=de");
   await expect(page.getByRole("link", { name: t("notes.title"), exact: true })).toBeVisible();
 });
 
@@ -65,7 +65,8 @@ test("Schreiben: 200 Zeichen gehen, 201 nicht (auch Emoji je Codepunkt)", async 
   await expect(publish).toBeEnabled();
   await publish.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(text200)).toBeVisible();
+  // der Text steht auch im noch nicht ausgehängten Editor (Textfeld): nur die Liste zählt
+  await expect(page.locator(".note-text", { hasText: text200 }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: t("composer.placeholder") })).toBeFocused();
 });
 

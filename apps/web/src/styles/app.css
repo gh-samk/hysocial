@@ -38,6 +38,14 @@ html {
   font-family: var(--font-sans);
   font-size: 100%; /* respektiert Nutzer-Schriftgröße */
   -webkit-text-size-adjust: 100%;
+  scroll-padding-bottom: calc(
+    var(--tabbar-h) + var(--safe-bottom)
+  ); /* Fokus verschwindet nicht unter der Tab-Leiste */
+}
+@media (min-width: 48em) {
+  html {
+    scroll-padding-bottom: 0;
+  }
 }
 body {
   margin: 0;
@@ -487,10 +495,6 @@ kbd,
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   cursor: pointer;
-}
-.shell-bar .icon-btn,
-.drawer-head .icon-btn {
-  border-color: transparent;
 }
 
 .btn {
@@ -1144,155 +1148,140 @@ kbd,
   margin: 0;
 }
 
-/* ---------- Verwaltung ---------- */
-.shell {
-  --sidebar-w: 15rem;
-  min-height: 100dvh;
+/* ---------- Verwaltung: AdminBar (.app-nav), Kopf, "+" und Sheet ---------- */
+.app-admin:not(.app-bare) {
+  --r: 0px; /* keine rechte Spalte */
 }
-.shell-bar {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-nav);
+.admin-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) max(var(--gutter), env(safe-area-inset-right)) var(--space-2)
-    max(var(--gutter), env(safe-area-inset-left));
-  background: var(--bg);
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  padding-top: var(--space-2);
   border-bottom: 1px solid var(--border);
 }
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  z-index: var(--z-overlay);
+.admin-body {
+  max-width: var(--container-wide);
+  padding-top: var(--space-5);
 }
-.scrim[hidden] {
-  display: none;
-}
-.drawer {
-  position: fixed;
-  inset-block: 0;
-  inset-inline-start: 0;
-  z-index: calc(var(--z-overlay) + 1);
-  width: min(var(--sidebar-w), 85vw);
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-  transform: translateX(-100%);
-  visibility: hidden;
-  overflow-y: auto;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.drawer[data-open] {
-  transform: none;
-  visibility: visible;
-}
-.shell.anim .drawer {
-  transition:
-    transform var(--dur-base) var(--ease-out),
-    visibility 0s linear var(--dur-base);
-}
-.shell.anim .drawer[data-open] {
-  transition:
-    transform var(--dur-slow) var(--ease-out),
-    visibility 0s;
-}
-.drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-}
-.nav {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.nav a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding-inline: var(--space-4) var(--space-3);
-  border-inline-start: 3px solid transparent;
-  color: var(--text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.nav a[aria-current="page"] {
-  border-inline-start-color: var(--accent);
-  font-weight: var(--weight-strong);
-  background: var(--sunken);
-}
-@media (hover: hover) {
-  .nav a:hover {
-    background: var(--sunken);
-  }
-}
-.account {
-  margin-top: auto;
-  padding: var(--space-5) var(--space-4) var(--space-4);
-  border-top: 1px solid var(--border);
-  display: grid;
-  gap: var(--space-3);
-}
-.account > * {
-  margin: 0;
-}
-.account-label {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+.admin-body > :not(.notice):not(.media-admin) {
+  max-width: var(--container-text);
 }
 .account-name {
+  margin: 0 0 var(--space-3);
   font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
-.shell-main {
-  padding: var(--space-6) max(var(--gutter), env(safe-area-inset-right)) var(--space-7)
-    max(var(--gutter), env(safe-area-inset-left));
-  max-width: var(--container-wide);
+.nav-plus {
+  flex: 0 0 var(--tabbar-h); /* schmal, damit "Sammlungen" daneben nicht abgeschnitten wird */
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
-.shell-main:focus {
-  outline: none;
+.nav-plus .nav-ic,
+.nav-plus:hover .nav-ic {
+  width: 3rem;
+  height: 3rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow-2);
 }
-.shell-main > :not(.notice) {
-  max-width: var(--container-text);
+.app-admin .nav-item {
+  letter-spacing: 0; /* "Sammlungen" bleibt bei 360 px ungekürzt */
+}
+.plus-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @media (min-width: 64em) {
-  .shell {
-    display: grid;
-    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  .nav-plus,
+  .nav-plus:hover {
+    flex: none;
+    justify-content: center;
+    margin-block: var(--space-2);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: var(--weight-medium);
   }
-  .shell-bar,
-  .scrim,
-  .drawer-head .icon-btn {
-    display: none;
-  }
-  .drawer {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    transform: none;
-    visibility: visible;
+  .nav-plus .nav-ic,
+  .nav-plus:hover .nav-ic {
+    width: 1.5rem;
+    height: 1.5rem;
+    background: none;
+    color: inherit;
     box-shadow: none;
-    border-inline-end: 1px solid var(--border);
   }
-  .drawer-head {
-    padding-block: var(--space-3);
+  .plus-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .admin-head .wordmark {
+    display: none; /* die Textleiste trägt den Instanznamen */
+  }
+  .admin-head {
+    justify-content: flex-end;
+  }
+}
+.sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sheet-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 4rem; /* 64 */
+  padding: var(--space-2) var(--space-3);
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-radius: var(--radius-md);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sheet-opt b {
+  display: block;
+  font-weight: var(--weight-strong);
+}
+.sheet-opt small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.sheet-opt-ic {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--sunken);
+}
+.sheet-opt[aria-disabled="true"] {
+  cursor: default;
+  color: var(--text-muted);
+}
+@media (hover: hover) {
+  .sheet-opt:not([aria-disabled="true"]):hover {
+    background: var(--sunken);
   }
 }
 
 /* ---------- Medien (M1): Verwaltung. Nur Tokens, keine Magic Numbers. ---------- */
-.shell-main > .media-admin {
-  max-width: var(--container-wide);
+.media-admin {
   display: grid;
-  gap: var(--space-7);
-}
-.media-admin h2 {
-  margin-top: 0;
+  gap: var(--space-5);
 }
 .field select,
 .field textarea {
@@ -1486,6 +1475,72 @@ kbd,
     color: var(--text-muted);
     font-weight: var(--weight-medium);
     border-bottom: 1px solid var(--border-strong);
+  }
+}
+
+/* Kachel-Raster der Medienliste: einheitliche 1:1-Bühne, die Vorschau behält ihr Format (Reel 9:16, Video 16:9, Bild und Podcast 1:1) */
+.media-grid {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+}
+.media-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.media-tile-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--sunken);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.media-tile .media-thumb {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.media-tile .media-thumb[data-type="reel"] {
+  width: calc(100% * 9 / 16); /* Höhe der Bühne bei Seitenverhältnis 9:16 */
+}
+.media-tile-body {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.media-tile-body > * {
+  margin: 0;
+}
+.media-tile-body h2 {
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+.media-tile-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.media-tile .chip {
+  white-space: normal;
+}
+.media-tile .row-actions {
+  margin-top: auto;
+  gap: 0 var(--space-4);
+}
+@media (min-width: 48em) {
+  .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--space-4);
   }
 }
 
@@ -2662,6 +2717,9 @@ body:has(dialog[open]) {
 .data-section,
 .stats {
   margin-bottom: var(--space-7);
+}
+form + .stats {
+  margin-top: var(--space-7);
 }
 .data-section ul:not(.backup-cards) {
   padding-inline-start: var(--space-5);

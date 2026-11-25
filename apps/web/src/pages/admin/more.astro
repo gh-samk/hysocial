@@ -1,0 +1,39 @@
+---
+import { createT, type Key } from "@hysocial/i18n";
+import Switchers from "../../components/Switchers.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminGuard, siteInfo } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const site = await siteInfo(Astro.request);
+const q = `?lang=${g.locale}`;
+const links: [string, Key][] = [
+  ["/admin", "admin.navOverview"],
+  ...(site.notesEnabled ? [["/admin/notes", "notes.title"] as [string, Key]] : []),
+  ["/admin/settings", "admin.navSettings"],
+  ["/admin/data", "data.nav"],
+  ["/", "adminBar.toSite"],
+];
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="more" title="adminBar.more">
+  <h1>{t("adminBar.more")}</h1>
+  <ul class="more-list">
+    {links.map(([href, key]) => (
+      <li>
+        <a href={`${href}${q}`}>{t(key)}</a>
+      </li>
+    ))}
+  </ul>
+
+  <h2 class="group-title">{t("shell.moreTheme")}</h2>
+  <Switchers locale={g.locale} />
+
+  <h2 class="group-title">{t("admin.account")}</h2>
+  {g.me && <p class="account-name">{g.me.name}</p>}
+  <button type="button" id="logout" class="btn btn-secondary btn-danger-outline" data-busy-label={t("admin.loggingOut")} disabled={!g.me}>
+    {t("admin.logout")}
+  </button>
+</AdminLayout>

@@ -229,14 +229,14 @@ export default function MediaList({ locale, csrf, initial, deleted }: Props) {
             </>
           ) : (
             <>
-              <h3>{t("media.emptyTitle")}</h3>
+              <h2>{t("media.emptyTitle")}</h2>
               <p>{t("media.emptyBody")}</p>
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => document.getElementById("upload-choose")?.focus()}
+                onClick={() => window.dispatchEvent(new Event("hysocial:new"))}
               >
-                {t("upload.choose")}
+                {t("adminBar.new")}
               </button>
             </>
           )}
@@ -244,110 +244,82 @@ export default function MediaList({ locale, csrf, initial, deleted }: Props) {
       )}
 
       {page.items.length > 0 && (
-        <table className="media-table" role="table">
-          <thead role="rowgroup" className="media-head">
-            <tr role="row">
-              {(
-                [
-                  "colTitle",
-                  "colType",
-                  "colStatus",
-                  "colVisibility",
-                  "colDate",
-                  "colActions",
-                ] as const
-              ).map((k) => (
-                <th key={k} role="columnheader" scope="col">
-                  {t(`media.${k}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {page.items.map((i) => (
-              <tr key={i.id} role="row">
-                <td role="cell">
-                  <div className="media-title-row">
-                    <MediaThumb type={i.type} previewUrl={i.previewUrl} />
-                    <div>
-                      <a
-                        id={`edit-${i.id}`}
-                        href={`/admin/media/${i.id}${q}`}
-                        className={i.title ? undefined : "muted"}
-                      >
-                        {titleOf(i)}
-                      </a>
-                      {i.status === "processing" && (
-                        <p className="help">{t("media.statusProcessingHint")}</p>
-                      )}
-                      {i.status === "failed" && (
-                        <p className="row-error">
-                          <Icon name="danger" />
-                          <span>{t(errorKey(i.error))}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td role="cell" data-label={t("media.colType")}>
-                  {t(typeKey(i.type))}
-                </td>
-                <td role="cell" data-label={t("media.colStatus")}>
-                  <Chip kind={i.status} t={t} />
-                </td>
-                <td role="cell" data-label={t("media.colVisibility")}>
-                  <Chip kind={i.visibility} t={t} />
-                </td>
-                <td role="cell" data-label={t("media.colDate")}>
+        <ul className="media-grid" aria-label={t("media.listLabel")}>
+          {page.items.map((i) => (
+            <li key={i.id} className="media-tile">
+              <a
+                className="media-tile-preview"
+                href={`/admin/media/${i.id}${q}`}
+                tabIndex={-1}
+                aria-hidden="true"
+              >
+                <MediaThumb type={i.type} previewUrl={i.previewUrl} />
+              </a>
+              <div className="media-tile-body">
+                <h2 className={i.title ? undefined : "muted"}>{titleOf(i)}</h2>
+                <p className="help">
+                  {t(typeKey(i.type))} ·{" "}
                   <time dateTime={i.createdAt} suppressHydrationWarning>
                     {formatDate(i.createdAt, locale)}
                   </time>
-                </td>
-                <td role="cell">
-                  <div className="row-actions">
-                    <a
-                      className="text-link"
-                      href={`/admin/media/${i.id}${q}`}
-                      aria-label={t("media.editAria", { title: titleOf(i) })}
-                    >
-                      {t("media.rowEdit")}
-                    </a>
-                    {i.status === "ready" && (
-                      <a
-                        className="text-link"
-                        href={`/p/${i.publicId}`}
-                        aria-label={t("media.viewAria", { title: titleOf(i) })}
-                      >
-                        {t("media.rowView")}
-                      </a>
-                    )}
-                    {i.status === "failed" && canRetryProcessing(i.error) && (
-                      <button
-                        type="button"
-                        className="link-btn"
-                        aria-busy={retrying === i.id || undefined}
-                        onClick={() => retrying === null && retry(i)}
-                      >
-                        {retrying === i.id ? t("media.retrying") : t("media.retry")}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="link-btn"
-                      aria-label={t("media.deleteAria", { title: titleOf(i) })}
-                      onClick={() => {
-                        setDeleteFailed(false);
-                        setTarget(i);
-                      }}
-                    >
-                      {t("media.rowDelete")}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </p>
+                <p className="media-tile-chips">
+                  <Chip kind={i.status} t={t} />
+                  <Chip kind={i.visibility} t={t} />
+                </p>
+                {i.status === "processing" && (
+                  <p className="help">{t("media.statusProcessingHint")}</p>
+                )}
+                {i.status === "failed" && (
+                  <p className="row-error">
+                    <Icon name="danger" />
+                    <span>{t(errorKey(i.error))}</span>
+                  </p>
+                )}
+              </div>
+              <div className="row-actions">
+                <a
+                  id={`edit-${i.id}`}
+                  className="text-link"
+                  href={`/admin/media/${i.id}${q}`}
+                  aria-label={t("media.editAria", { title: titleOf(i) })}
+                >
+                  {t("media.rowEdit")}
+                </a>
+                {i.status === "ready" && (
+                  <a
+                    className="text-link"
+                    href={`/p/${i.publicId}`}
+                    aria-label={t("media.viewAria", { title: titleOf(i) })}
+                  >
+                    {t("media.rowView")}
+                  </a>
+                )}
+                {i.status === "failed" && canRetryProcessing(i.error) && (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    aria-busy={retrying === i.id || undefined}
+                    onClick={() => retrying === null && retry(i)}
+                  >
+                    {retrying === i.id ? t("media.retrying") : t("media.retry")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="link-btn"
+                  aria-label={t("media.deleteAria", { title: titleOf(i) })}
+                  onClick={() => {
+                    setDeleteFailed(false);
+                    setTarget(i);
+                  }}
+                >
+                  {t("media.rowDelete")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
 
       {moreFailed && (

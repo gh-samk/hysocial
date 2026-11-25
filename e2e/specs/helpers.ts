@@ -18,6 +18,15 @@ export const cfg = () => ({
 
 export const login = (page: Page) => loginForm(page, cfg());
 
+/** Öffnet über "+" der Admin-Leiste das Upload-Sheet (Foto oder Video, bei type "podcast" die Podcast-Folge); danach ist #upload-input da. */
+export async function openUpload(page: Page, type: "media" | "podcast" = "media") {
+  await page
+    .getByRole("navigation", { name: t("adminBar.label") })
+    .getByRole("button", { name: t("adminBar.new") })
+    .click();
+  await page.getByRole("button", { name: t(`newSheet.${type}`) }).click();
+}
+
 /** 1x1-PNG: klein genug für jeden Lauf, groß genug für sharp. */
 export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",

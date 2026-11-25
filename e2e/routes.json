@@ -182,6 +182,11 @@
       "auth": true
     },
     {
+      "name": "admin-mehr",
+      "path": "/admin/more",
+      "auth": true
+    },
+    {
       "name": "admin-404",
       "path": "/admin/unbekannt",
       "auth": true
@@ -198,6 +203,10 @@
       {
         "route": "admin-daten",
         "trigger": "export.start"
+      },
+      {
+        "route": "admin-medien",
+        "trigger": "adminBar.new"
       }
     ]
   }
