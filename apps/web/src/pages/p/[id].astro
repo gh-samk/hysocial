@@ -54,8 +54,7 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
   locale={locale}
   title={m ? title : t("visibility.gateNeutralTitle")}
   noindex={noindex}
-  typeNav
-  current={m?.type}
+  current={m?.type === "reel" || m?.type === "video" ? "feed" : "home"}
 >
   <Fragment slot="head">
     {tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}

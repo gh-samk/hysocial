@@ -1,14 +1,17 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import FilterChips from "./FilterChips.tsx";
 import MediaGrid from "./MediaGrid.tsx";
 import { MediaThumb } from "./MediaParts.tsx";
+import Mosaic from "./Mosaic.tsx";
 import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareDialog from "./ShareDialog.tsx";
 import { ReelStage } from "./ReelViewer.tsx";
 import { createT } from "@hysocial/i18n";
 import type { GridItem } from "../lib/public.ts";
+import type { MosaicTile } from "../lib/mosaic.ts";
 
 const grid = (type: GridItem["type"], over: Partial<GridItem> = {}): GridItem => ({
   publicId: "abcdefghijklmnop",
@@ -78,7 +81,7 @@ describe("gerenderte Komponenten", () => {
     expect(bad(html)).toBe(false);
   });
 
-  it("MediaGrid: ohne weitere Seite steht das Ende, im Zeilenmodus nichts", () => {
+  it("MediaGrid: ohne weitere Seite steht das Ende", () => {
     const base = {
       locale: "de",
       type: "image",
@@ -87,9 +90,6 @@ describe("gerenderte Komponenten", () => {
       section: "Bilder",
     } satisfies ComponentProps<typeof MediaGrid>;
     expect(renderToStaticMarkup(createElement(MediaGrid, base))).toContain("Das ist alles.");
-    expect(renderToStaticMarkup(createElement(MediaGrid, { ...base, row: true }))).not.toContain(
-      "Das ist alles.",
-    );
   });
 
   it("MediaGrid gemischt und nummeriert: geordnete Liste, Typname, Zähler ab Offset, Link mit Quelle", () => {
@@ -241,5 +241,70 @@ describe("ShareDialog", () => {
       expect(html).toContain("media-thumb-empty");
       expect(html).toContain("<svg");
     }
+  });
+});
+
+describe("Mosaik und Filter-Chips", () => {
+  const tile = (type: MosaicTile["type"], over: Partial<MosaicTile> = {}): MosaicTile => ({
+    id: `id-${type}`,
+    type,
+    title: "Titel",
+    thumbUrl: "/api/files/x/thumb",
+    durationMs: 65_000,
+    text: null,
+    ...over,
+  });
+  const html = renderToStaticMarkup(
+    createElement(Mosaic, {
+      locale: "de",
+      items: [
+        tile("reel"),
+        tile("video"),
+        tile("image", { durationMs: null }),
+        tile("podcast", { thumbUrl: null }),
+        tile("note", { title: null, thumbUrl: null, durationMs: null, text: "Ein Gedanke" }),
+      ],
+      nextCursor: "c 1",
+      notesEnabled: true,
+    }),
+  );
+
+  it("Kacheln: Format als Variable, Link in den Feed, Name am Link, Dauer nur für Zuhören und Sehen", () => {
+    expect(html).toContain("--r:0.5625");
+    expect(html).toContain("--r:1.7778");
+    expect(html).toContain('href="/feed?start=id-reel&amp;lang=de"');
+    expect(html).toContain('aria-label="Titel, Reel, Dauer 1:05"');
+    expect(html).toContain('aria-label="Titel, Podcast-Folge, Dauer 1:05"');
+    expect(html).toContain('aria-label="Gedanke: Ein Gedanke"');
+    expect(html).toContain("Keine Vorschau");
+    expect(html.match(/class="dur"/g)).toHaveLength(3);
+    expect(html).toContain('alt=""');
+  });
+
+  it("ohne JS: Link mit Cursor als noscript, kein Autoplay", () => {
+    expect(html).toContain("<noscript>");
+    expect(html).toContain('href="?cursor=c%201&amp;lang=de"');
+    expect(bad(html)).toBe(false);
+  });
+
+  it("Chips: jeder mit aria-label, nur der aktive zeigt das Wort sichtbar, Tooltip-Element einmal", () => {
+    expect(html.match(/role="tooltip"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Alles" aria-pressed="true"');
+    expect(html).toContain('aria-label="Gedanken" aria-pressed="false"');
+    expect(html.match(/<button[^>]*class="filter-chip"/g)).toHaveLength(6);
+  });
+
+  it("Chip-Leiste ist auch einzeln nutzbar (Feed): Medienvariante", () => {
+    const feed = renderToStaticMarkup(
+      createElement(FilterChips, {
+        items: [{ key: "all", icon: "grid", label: "Alles" }],
+        value: "all",
+        onChange: () => {},
+        label: "Feed filtern",
+        onMedia: true,
+      }),
+    );
+    expect(feed).toContain('class="filter-chips on-media"');
+    expect(feed).toContain('aria-label="Feed filtern"');
   });
 });

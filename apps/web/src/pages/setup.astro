@@ -9,6 +9,6 @@ const t = createT(locale);
 const token = Astro.url.searchParams.get("token") ?? "";
 ---
 
-<Base locale={locale} title={t("setup.title")}>
+<Base locale={locale} title={t("setup.title")} nav={false}>
   <div class="card"><SetupWizard client:load locale={locale} token={token} /></div>
 </Base>

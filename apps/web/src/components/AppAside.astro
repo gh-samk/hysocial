@@ -1,0 +1,33 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { collectionPath } from "../lib/public.ts";
+
+/** Rechte Spalte ab 1024: Über und Sammlungen (eine Tag-Liste bietet die API nicht an). */
+const { locale, about, collections } = Astro.props as {
+  locale: Locale;
+  about?: string;
+  collections: { publicId: string; title: string }[];
+};
+const t = createT(locale);
+---
+
+<aside class="aside">
+  <section>
+    <h2>{t("shell.aboutHeading")}</h2>
+    <p>{about ?? t("shell.aboutEmpty")}</p>
+  </section>
+  {
+    collections.length > 0 && (
+      <section>
+        <h2>{t("shell.collectionsHeading")}</h2>
+        <ul>
+          {collections.map((c) => (
+            <li>
+              <a class="aside-link" href={`${collectionPath(c.publicId)}?lang=${locale}`}>{c.title}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</aside>

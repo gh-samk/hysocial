@@ -15,7 +15,7 @@ const origin = siteOrigin();
 const description = t("collection.seoListDescription", { site: siteName });
 ---
 
-<Base locale={locale} title={t("collection.publicTitle")} noindex={false} typeNav current="collections" feed="/feed.xml">
+<Base locale={locale} title={t("collection.publicTitle")} noindex={false} current="more" feed="/feed.xml">
   <Fragment slot="head">
     <meta name="description" content={description} />
     {origin && <link rel="canonical" href={`${origin}/c`} />}

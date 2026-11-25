@@ -23,7 +23,7 @@ const state = !res.data ? "error" : items.length === 0 ? "empty" : "list";
 if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 ---
 
-<Base locale={locale} title={section} noindex={false} typeNav current={type} feed={`/feed/${typeSlug(type)}.xml`}>
+<Base locale={locale} title={section} noindex={false} current={type === "reel" || type === "video" ? "feed" : "home"} feed={`/feed/${typeSlug(type)}.xml`}>
   <Fragment slot="head">
     <meta name="description" content={t(DESC_KEY[type], { site: siteName })} />
     {origin && <link rel="canonical" href={`${origin}${SECTION_PATH[type]}`} />}

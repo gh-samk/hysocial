@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
-import type { MediaType } from "./media.ts";
+import { relUrl, type MediaType } from "./media.ts";
+import { feedApiUrl, type FeedPage, type MosaicFilter } from "./mosaic.ts";
 import {
   listUrl,
   searchApiUrl,
@@ -218,13 +219,36 @@ export const publicTag = (tag: string, cursor?: string | null) =>
 
 export const publicSite = () => apiJson<FeedSite>("/api/public/site");
 
-export type SiteInfo = { title?: string; theme?: Theme };
+export type SiteInfo = {
+  title?: string;
+  theme?: Theme;
+  description?: string;
+  /** Pfad des Profilbilds (Podcast-Cover der Instanz), ohne Ursprung. */
+  coverUrl?: string;
+  notesEnabled: boolean;
+};
 
-/** Kopf-Daten aus /api/public/site: leerer Titel und unbekannte Farbwelt fallen weg (dann gelten Rückfälle). */
-export const parseSiteInfo = (d: { title?: unknown; theme?: unknown } | null): SiteInfo => ({
-  title: typeof d?.title === "string" && d.title.trim() ? d.title.trim() : undefined,
-  theme: parseTheme(d?.theme),
-});
+const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
+/** Kopf-Daten aus /api/public/site: leere Texte und unbekannte Farbwelt fallen weg (dann gelten Rückfälle). */
+export const parseSiteInfo = (
+  d: {
+    title?: unknown;
+    theme?: unknown;
+    description?: unknown;
+    coverUrl?: unknown;
+    notesEnabled?: unknown;
+  } | null,
+): SiteInfo => {
+  const cover = text(d?.coverUrl);
+  return {
+    title: text(d?.title),
+    theme: parseTheme(d?.theme),
+    description: text(d?.description),
+    coverUrl: cover && relUrl(cover),
+    notesEnabled: d?.notesEnabled === true,
+  };
+};
 
 const siteInfos = new WeakMap<Request, Promise<SiteInfo>>();
 
@@ -232,7 +256,7 @@ const siteInfos = new WeakMap<Request, Promise<SiteInfo>>();
 export function siteInfo(request: Request): Promise<SiteInfo> {
   let p = siteInfos.get(request);
   if (!p) {
-    p = apiJson<{ title?: unknown; theme?: unknown }>("/api/public/site").then((r) =>
+    p = apiJson<Parameters<typeof parseSiteInfo>[0]>("/api/public/site").then((r) =>
       parseSiteInfo(r.data),
     );
     siteInfos.set(request, p);
@@ -243,3 +267,7 @@ export function siteInfo(request: Request): Promise<SiteInfo> {
 /** Feed-Einträge (public + ready, höchstens 50); status 404 bei unbekannter oder nicht öffentlicher Sammlung. */
 export const publicFeedItems = (params: { type?: MediaType; collection?: string }) =>
   apiJson<FeedData>(`/api/public/feed-items?${new URLSearchParams(params)}`);
+
+/** Eine Seite des gemischten Feeds für das Mosaik (Medien, bei aktivem Bereich auch Gedanken). */
+export const publicFeedPage = (filter: MosaicFilter, cursor?: string | null) =>
+  apiJson<FeedPage>(feedApiUrl(filter, cursor));

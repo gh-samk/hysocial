@@ -8,6 +8,6 @@ const locale = localeOf(Astro);
 const t = createT(locale);
 ---
 
-<Base locale={locale} title={t("recovery.title")}>
+<Base locale={locale} title={t("recovery.title")} nav={false}>
   <div class="card"><RecoveryForm client:load locale={locale} /></div>
 </Base>

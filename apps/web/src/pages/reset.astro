@@ -10,7 +10,7 @@ const available = await resetAvailable();
 const token = Astro.url.searchParams.get("token") ?? undefined;
 ---
 
-<Base locale={locale} title={t("reset.requestTitle")}>
+<Base locale={locale} title={t("reset.requestTitle")} nav={false}>
   <div class="card">
     {
       available ? (
