@@ -75,13 +75,14 @@ export async function login(page, { base, email, password }) {
   });
 }
 
-/** Platzhalter {post}, {collection}, {adminMedia} aus der API; null, wenn die Instanz dafür nichts hat. */
+/** Platzhalter {post}, {collection}, {note}, {adminMedia} aus der API; null, wenn die Instanz dafür nichts hat. */
 const SOURCES = {
   post: ["/api/public/media", "publicId"],
   postReel: ["/api/public/media?type=reel", "publicId"],
   postVideo: ["/api/public/media?type=video", "publicId"],
   postPodcast: ["/api/public/media?type=podcast", "publicId"],
   collection: ["/api/public/collections", "publicId"],
+  note: ["/api/public/notes", "publicId"],
   adminMedia: ["/api/media", "id"],
 };
 export async function resolve(route, getJson) {

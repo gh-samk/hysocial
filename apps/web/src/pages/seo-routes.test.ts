@@ -26,6 +26,12 @@ describe("Sitemap und robots.txt", () => {
         return Response.json({
           items: [{ publicId: "cccccccccccccccc", title: "T", description: "" }],
         });
+      if (u.pathname === "/api/public/note-items")
+        return Response.json({
+          items: [
+            { publicId: "nnnnnnnnnnnnnnnn", body: "Hallo", createdAt: "2026-02-01T00:00:00.000Z" },
+          ],
+        });
       const first = !u.searchParams.has("cursor");
       return Response.json({
         items: [
@@ -44,11 +50,13 @@ describe("Sitemap und robots.txt", () => {
       "/api/public/media",
       "/api/public/media?cursor=c1",
       "/api/public/collections",
+      "/api/public/note-items",
     ]);
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
     expect(body).toContain("https://hy.example.org/c/cccccccccccccccc");
     expect(body).toContain("https://hy.example.org/p/aaaaaaaaaaaaaaaa");
     expect(body).toContain("https://hy.example.org/p/bbbbbbbbbbbbbbbb");
+    expect(body).toContain("https://hy.example.org/n/nnnnnnnnnnnnnnnn");
     expect(body).not.toContain("evil.example");
     expect(await (await robots(ctx("evil.example"))).text()).not.toContain("evil.example");
   });
@@ -59,6 +67,7 @@ describe("Sitemap und robots.txt", () => {
     let media = 0;
     vi.stubGlobal("fetch", async (u: URL) => {
       if (u.pathname === "/api/public/collections") return Response.json({ items: [] });
+      if (u.pathname === "/api/public/note-items") return new Response("{}", { status: 404 }); // Bereich aus
       media++;
       return Response.json({ items: [], nextCursor: null });
     });
@@ -78,5 +87,17 @@ describe("Sitemap und robots.txt", () => {
     vi.stubEnv("APP_URL", "https://hy.example.org");
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
     expect((await sitemap(ctx("x"))).status).toBe(503);
+  });
+
+  it("Gedanken: Bereich aus (404) lässt die Sitemap gültig, ohne /n/-Einträge", async () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubGlobal("fetch", async (u: URL) =>
+      u.pathname === "/api/public/note-items"
+        ? new Response("{}", { status: 404 })
+        : Response.json({ items: [], nextCursor: null }),
+    );
+    const res = await sitemap(ctx("x"));
+    expect(res.status).toBe(200);
+    expect(await res.text()).not.toContain("/n/");
   });
 });

@@ -13,6 +13,8 @@ export type InstanceValues = {
   language: "de" | "en";
   theme: Theme;
   statsEnabled: boolean;
+  notesEnabled: boolean;
+  autoplay: boolean;
 };
 
 export const validateName = (v: string): EditError | null =>

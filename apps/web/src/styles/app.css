@@ -3961,3 +3961,120 @@ body:has(dialog[open]) {
   display: flex;
   margin: var(--space-1) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
 }
+
+/* Gedanken: Seite, Liste, Einzelseite, Editor */
+.notes-page {
+  max-width: var(--container-text);
+  margin-inline: auto;
+}
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notes .note-row {
+  padding-inline: 0;
+}
+.compose-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-lg);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--sunken);
+  color: var(--text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.note-meta a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: inherit;
+  text-decoration: none;
+}
+.note-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.note-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.note-actions .btn {
+  min-height: var(--tap);
+}
+.notes-more,
+.notes-empty {
+  padding-block: var(--space-4);
+  text-align: center;
+}
+.note-page .back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.note-big {
+  margin: var(--space-4) 0;
+  font-size: var(--text-note);
+  line-height: var(--leading-snug, 1.35);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.composer textarea {
+  width: 100%;
+}
+.composer-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.composer-count p {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.composer-count .near {
+  color: var(--warning);
+}
+.composer-count .over {
+  color: var(--danger);
+}
+.meter {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--sunken);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+.composer-count:has(.over) .meter > span {
+  background: var(--danger);
+}
+.composer legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+.prefs {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  border: 0;
+}
+.prefs legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
+}

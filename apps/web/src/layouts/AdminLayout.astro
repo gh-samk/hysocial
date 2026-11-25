@@ -7,20 +7,22 @@ import { siteInfo, type Me } from "../lib/server.ts";
 interface Props {
   locale: Locale;
   me: Me | null;
-  current: "overview" | "media" | "collections" | "share" | "data" | "settings";
+  current: "overview" | "media" | "collections" | "notes" | "share" | "data" | "settings";
   title: Key;
 }
 const { locale, me, current, title } = Astro.props;
 const t = createT(locale);
-const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
-const nav = [
+const site = await siteInfo(Astro.request);
+const siteName = site.title ?? t("app.name");
+const nav: [string, string, Key][] = [
   ["overview", "/admin", "admin.navOverview"],
   ["media", "/admin/media", "admin.navMedia"],
   ["collections", "/admin/collections", "admin.navCollections"],
+  ...(site.notesEnabled ? [["notes", "/admin/notes", "notes.title"] as [string, string, Key]] : []),
   ["share", "/admin/share", "admin.navShare"],
   ["data", "/admin/data", "data.nav"],
   ["settings", "/admin/settings", "admin.navSettings"],
-] as const;
+];
 ---
 
 <Base locale={locale} title={t(title)} chrome={false}>

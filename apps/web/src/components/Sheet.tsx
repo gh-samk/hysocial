@@ -11,11 +11,14 @@ export function Sheet({
   locale,
   title,
   onClose,
+  guard,
   children,
 }: {
   locale: Locale;
   title: string;
   onClose: () => void;
+  /** Vor jedem Schließen durch Nutzer (Escape, Knopf, Tipp daneben): true = Schließen verhindert (z. B. Rückfrage). */
+  guard?: () => boolean;
   children: ReactNode;
 }) {
   const t = createT(locale);
@@ -25,13 +28,15 @@ export function Sheet({
     const d = ref.current;
     if (d && !d.open) d.showModal();
   }, []);
+  const close = () => guard?.() || ref.current?.close();
   return (
     <dialog
       ref={ref}
       className="sheet"
       aria-labelledby={id}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && ref.current.close()}
+      onCancel={(e) => guard?.() && e.preventDefault()}
+      onClick={(e) => e.target === ref.current && close()}
     >
       <div className="sheet-panel">
         <div className="sheet-head">
@@ -40,7 +45,7 @@ export function Sheet({
             type="button"
             className="icon-btn icon-btn-quiet"
             aria-label={t("reel.close")}
-            onClick={() => ref.current?.close()}
+            onClick={close}
           >
             <Icon name="close" size={24} />
           </button>

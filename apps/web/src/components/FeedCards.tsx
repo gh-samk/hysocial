@@ -1,5 +1,6 @@
 import { createT, type Locale } from "@hysocial/i18n";
 import { formatDate, formatDuration } from "../lib/format.ts";
+import { noteHref } from "../lib/notes.ts";
 import type { ImageItem, NoteItem, PodcastItem } from "../lib/stream.ts";
 import AudioPlayer from "./AudioPlayer.tsx";
 import ShareButton from "./ShareButton.tsx";
@@ -40,7 +41,7 @@ export function ImageCard({
   );
 }
 
-/** Gedanke im Stil von Threads. Das Datum ist noch kein Link, solange es die Einzelseite /n/<id> nicht gibt. */
+/** Gedanke im Stil von Threads; das Datum führt zur Einzelseite /n/<id>. */
 export function NoteCard({
   locale,
   item,
@@ -74,7 +75,9 @@ export function NoteCard({
         <div className="note-main">
           <div className="note-meta">
             <b>{name}</b>
-            <time dateTime={item.date}>{date}</time>
+            <a href={noteHref(item.id, locale)}>
+              <time dateTime={item.date}>{date}</time>
+            </a>
           </div>
           <p className="note-text">{item.text}</p>
           <div className="note-actions">

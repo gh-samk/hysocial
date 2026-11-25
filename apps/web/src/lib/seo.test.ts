@@ -5,6 +5,7 @@ import {
   canonicalUrl,
   collectionSeo,
   isoDuration,
+  noteSeo,
   jsonLd,
   ogTags,
   robotsMeta,
@@ -205,5 +206,44 @@ describe("Sammlungen im SEO", () => {
     const xml = sitemapXml("https://o", [], undefined, [{ publicId: "cccccccccccccccc" }])!;
     expect(xml).toContain("<url><loc>https://o/c/cccccccccccccccc</loc></url>");
     expect(xml).not.toContain("lastmod");
+  });
+});
+
+describe("Gedanken im SEO", () => {
+  const n = (visibility: "public" | "unlisted", body = "Hallo </script> Welt") => ({
+    publicId: "abcdefghijklmnop",
+    body,
+    createdAt: "2026-02-01T10:00:00.000Z",
+    visibility,
+  });
+  it("public: indexierbar, canonical und JSON-LD SocialMediaPosting ohne Ausbruch aus dem Script", () => {
+    const s = noteSeo(n("public"), ctx);
+    expect(s.noindex).toBe(false);
+    expect(s.canonical).toBe("https://hy.example.org/n/abcdefghijklmnop");
+    expect(s.jsonLd).toContain('"@type":"SocialMediaPosting"');
+    expect(s.jsonLd).not.toContain("</script>");
+    expect(JSON.parse(s.jsonLd!).articleBody).toBe("Hallo </script> Welt");
+  });
+  it("unlisted: noindex, kein canonical, kein JSON-LD, Vorschau bleibt", () => {
+    const s = noteSeo(n("unlisted"), ctx);
+    expect([s.noindex, s.canonical, s.jsonLd]).toEqual([true, null, null]);
+    expect(s.tags.some(([, k]) => k === "og:url")).toBe(true);
+  });
+  it("kürzt die Beschreibung auf 160 Zeichen nach Codepunkten", () => {
+    const d = noteSeo(n("public", "😀".repeat(200)), ctx).tags.find(
+      ([, k]) => k === "description",
+    )!;
+    expect([...d[2]].length).toBe(160);
+  });
+  it("Sitemap enthält Gedanken mit lastmod", () => {
+    const xml = sitemapXml(
+      "https://hy.example.org",
+      [],
+      undefined,
+      [],
+      [{ publicId: "nnnnnnnnnnnnnnnn", createdAt: "2026-02-01T10:00:00.000Z" }],
+    )!;
+    expect(xml).toContain("<loc>https://hy.example.org/n/nnnnnnnnnnnnnnnn</loc>");
+    expect(xml).toContain("<lastmod>2026-02-01T10:00:00.000Z</lastmod>");
   });
 });

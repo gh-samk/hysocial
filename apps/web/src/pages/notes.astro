@@ -1,0 +1,78 @@
+---
+import { createT } from "@hysocial/i18n";
+import NotesList from "../components/NotesList.tsx";
+import { Notice } from "../components/ui.tsx";
+import Base from "../layouts/Base.astro";
+import { adminNotes, appOrigin, getMe, localeOf, publicNotes, siteInfo, siteOrigin } from "../lib/server.ts";
+
+/** Gedanken-Liste. Nur bei aktivem Bereich (sonst 404); der angemeldete Besitzer sieht auch Link- und private Gedanken und kann schreiben. ?cursor= ist der Weg ohne JS. */
+const locale = localeOf(Astro);
+const t = createT(locale);
+const [site, me] = await Promise.all([siteInfo(Astro.request), getMe(Astro.request)]);
+const siteName = site.title ?? t("app.name");
+const origin = siteOrigin();
+const owner = typeof me === "object" ? me : null;
+const cursor = Astro.url.searchParams.get("cursor");
+const res = site.notesEnabled
+  ? await (owner ? adminNotes(Astro.request, cursor) : publicNotes(cursor))
+  : null;
+if (!site.notesEnabled) Astro.response.status = 404;
+else if (!res?.data) Astro.response.status = res?.status === 400 ? 400 : 503;
+if (owner) Astro.response.headers.set("cache-control", "private, no-store");
+---
+
+<Base
+  locale={locale}
+  title={site.notesEnabled ? t("notes.title") : t("notes.disabledTitle")}
+  noindex={!site.notesEnabled}
+  current="notes"
+  feed="/feed/notes.xml"
+>
+  <Fragment slot="head">
+    {site.notesEnabled && <meta name="description" content={t("seo.siteDescription", { name: siteName })} />}
+    {site.notesEnabled && origin && <link rel="canonical" href={`${origin}/notes`} />}
+  </Fragment>
+  <div class="notes-page">
+    {
+      !site.notesEnabled ? (
+        <div class="status-page">
+          <p class="status-code">{t("notFound.code")}</p>
+          <h1 tabindex="-1" data-focus-first>
+            {t("notes.disabledTitle")}
+          </h1>
+          <p>{t("notes.disabledBody")}</p>
+          <div class="status-actions">
+            <a class="btn btn-primary" href={`/?lang=${locale}`}>
+              {t("notFound.home")}
+            </a>
+          </div>
+        </div>
+      ) : (
+        <>
+          <h1>{t("notes.title")}</h1>
+          {res?.data ? (
+            <NotesList
+              client:load
+              locale={locale}
+              items={res.data.items}
+              nextCursor={res.data.nextCursor}
+              pagePath="/notes"
+              apiPath={owner ? "/api/notes" : "/api/public/notes"}
+              name={siteName}
+              avatarUrl={site.coverUrl ?? null}
+              origin={appOrigin(Astro.url)}
+              csrf={owner?.csrf}
+            />
+          ) : (
+            <Notice kind="danger">
+              <p>{t("notes.error")}</p>
+              <a class="btn" href={`/notes?lang=${locale}`}>
+                {t("app.retry")}
+              </a>
+            </Notice>
+          )}
+        </>
+      )
+    }
+  </div>
+</Base>

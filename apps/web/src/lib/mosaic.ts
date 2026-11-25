@@ -46,9 +46,11 @@ const RATIO = { reel: 9 / 16, video: 16 / 9, image: 1, podcast: 1 } as const;
 export const tileRatio = (t: Pick<MosaicTile, "type" | "text">): number =>
   t.type === "note" ? ([...(t.text ?? "")].length >= NOTE_WIDE_FROM ? 2 : 1) : RATIO[t.type];
 
-/** Kachel öffnet den Feed an ihrer Stelle; die Feed-Seite folgt in Schritt 6, bis dahin leitet /feed weiter. */
-export const tileHref = (t: Pick<MosaicTile, "id">, locale: string) =>
-  `/feed?${new URLSearchParams({ start: t.id, lang: locale })}`;
+/** Kachel öffnet den Feed an ihrer Stelle; ein Gedanke öffnet seine Einzelseite. */
+export const tileHref = (t: Pick<MosaicTile, "id" | "type">, locale: string) =>
+  t.type === "note"
+    ? `/n/${t.id}?lang=${locale}`
+    : `/feed?${new URLSearchParams({ start: t.id, lang: locale })}`;
 
 /** Filter → ?types= der API; "all" ohne Parameter (Medien und, falls aktiv, Gedanken). */
 export const feedApiUrl = (filter: MosaicFilter, cursor?: string | null) => {

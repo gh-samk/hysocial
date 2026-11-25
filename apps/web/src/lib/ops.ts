@@ -124,6 +124,8 @@ export type ManifestInfo = {
   media: number;
   byType: Record<MediaType, number>;
   collections: number;
+  /** Archive aus Versionen ohne Gedanken kennen das Feld nicht: dann 0. */
+  notes: number;
   settings: boolean;
 };
 
@@ -151,6 +153,7 @@ export function summarizeManifest(
     media: m.media.length,
     byType,
     collections: m.collections.length,
+    notes: Array.isArray(m.notes) ? m.notes.length : 0,
     settings: typeof m.settings === "object" && m.settings !== null,
   };
 }
@@ -212,6 +215,7 @@ export type ImportReport = {
   media: number;
   skipped: number;
   collections: number;
+  notes: number;
   settingsApplied: boolean;
   renamed: number;
 };

@@ -13,7 +13,7 @@ const t = createT(g.locale);
 const [creds, site] = g.me
   ? await Promise.all([
       adminGet<{ items: Credential[] }>(Astro.request, "/api/auth/credentials"),
-      adminGet<{ title: string; language: "de" | "en"; theme: string; statsEnabled: boolean }>(
+      adminGet<{ title: string; language: "de" | "en"; theme: string; statsEnabled: boolean; notesEnabled: boolean; autoplay: boolean }>(
         Astro.request,
         "/api/settings/site",
       ),
@@ -49,6 +49,8 @@ const loaded = creds?.data && site?.data ? { items: creds.data.items, site: site
                 language: loaded.site.language,
                 theme: parseTheme(loaded.site.theme) ?? "standard",
                 statsEnabled: loaded.site.statsEnabled,
+                notesEnabled: loaded.site.notesEnabled,
+                autoplay: loaded.site.autoplay,
               }}
             />
           </section>

@@ -144,7 +144,7 @@ export type EditValues = {
 };
 export type EditSaved = Pick<MediaItem, "visibility" | "hasPassword">;
 export type EditField = "title" | "description" | "password" | "season" | "episode";
-export type EditError = { key: Key; params?: { max: number } };
+export type EditError = { key: Key; params?: Record<string, number> };
 
 /** Passwortregel zur Sichtbarkeit: nur bei "password"; bereits gesetztes Passwort darf leer bleiben (behalten). */
 export function passwordProblem(v: EditValues, saved: EditSaved): Key | null {

@@ -1,5 +1,6 @@
 import { createT, type Locale } from "@hysocial/i18n";
 import { relUrl, type MediaType } from "./media.ts";
+import type { NoteData } from "./notes.ts";
 import { DESC_KEY, SECTION_KEY, SECTION_PATH } from "./public.ts";
 import { uuid5 } from "./uuid5.ts";
 import { el, tag } from "./xml.ts";
@@ -187,6 +188,38 @@ export function rssXml(origin: string, channel: Channel, items: FeedItem[]): str
   return `<?xml version="1.0" encoding="UTF-8"?>\n${el(
     "rss",
     { version: "2.0", "xmlns:atom": "http://www.w3.org/2005/Atom", ...ns },
+    el("channel", {}, body),
+  )}`;
+}
+
+/** RSS 2.0 der öffentlichen Gedanken: Text als Beschreibung, kein enclosure; Titel ist der gekürzte Anfang. */
+export function notesRssXml(origin: string, site: FeedSite, items: NoteData[]): string {
+  const t = createT(site.language);
+  const head = (s: string) => ([...s].length > 80 ? `${[...s].slice(0, 79).join("")}…` : s);
+  const body = [
+    tag("title", `${site.title} – ${t("notes.title")}`),
+    tag("link", `${origin}/notes`),
+    tag("description", site.description || t("seo.siteDescription", { name: site.title })),
+    tag("language", site.language),
+    el("atom:link", { href: `${origin}/feed/notes.xml`, rel: "self", type: "application/rss+xml" }),
+    ...items.map((n) => {
+      const url = `${origin}/n/${n.publicId}`;
+      return el(
+        "item",
+        {},
+        [
+          tag("title", head(n.body.replace(/\s+/g, " "))),
+          tag("link", url),
+          tag("description", n.body),
+          tag("guid", url, { isPermaLink: "true" }),
+          tag("pubDate", new Date(n.createdAt).toUTCString()),
+        ].join(""),
+      );
+    }),
+  ].join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${el(
+    "rss",
+    { version: "2.0", "xmlns:atom": "http://www.w3.org/2005/Atom" },
     el("channel", {}, body),
   )}`;
 }

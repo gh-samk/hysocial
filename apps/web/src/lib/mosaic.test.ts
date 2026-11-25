@@ -59,7 +59,8 @@ describe("Kacheln aus der Feed-Antwort", () => {
   });
 
   it("Kachel öffnet den Feed an ihrer Stelle", () => {
-    expect(tileHref({ id: "abc" }, "de")).toBe("/feed?start=abc&lang=de");
+    expect(tileHref({ id: "abc", type: "image" }, "de")).toBe("/feed?start=abc&lang=de");
+    expect(tileHref({ id: "abc", type: "note" }, "de")).toBe("/n/abc?lang=de");
   });
 });
 

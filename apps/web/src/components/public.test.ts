@@ -5,9 +5,12 @@ import AudioPlayer from "./AudioPlayer.tsx";
 import Feed from "./Feed.tsx";
 import FilterChips from "./FilterChips.tsx";
 import PodcastPage from "./PodcastPage.tsx";
+import InstanceSettings from "./InstanceSettings.tsx";
 import MediaGrid from "./MediaGrid.tsx";
 import { MediaThumb } from "./MediaParts.tsx";
 import Mosaic from "./Mosaic.tsx";
+import NoteComposer from "./NoteComposer.tsx";
+import NotesList from "./NotesList.tsx";
 import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareDialog from "./ShareDialog.tsx";
@@ -350,14 +353,14 @@ describe("Feed und Podcast-Player", () => {
       }),
     );
 
-  it("Reel-Folie 9:16 mit Rail, Videokarte 16:9 mit Steuerzeile, Gedanke ohne Link, nie autoplay oder loop", () => {
+  it("Reel-Folie 9:16 mit Rail, Videokarte 16:9 mit Steuerzeile, Gedanke mit Link zur Einzelseite, nie autoplay oder loop", () => {
     const html = feed();
     expect(html).toContain('aria-roledescription="Feed"');
     expect(html).toContain('class="rail"');
     expect(html).toContain('class="vframe"');
     expect(html).toContain('class="vctl"');
     expect(html).toContain("Ein Gedanke");
-    expect(html).not.toContain("/n/note1");
+    expect(html).toContain('href="/n/note1?lang=de"');
     expect(html).toContain('poster="/f/poster"');
     expect(bad(html)).toBe(false);
   });
@@ -462,5 +465,108 @@ describe("PodcastPage", () => {
   it("Folge ohne jedes Cover zeigt einen ruhigen Platzhalter statt eines Bildes", () => {
     const html = page({ episodes: [ep("z", null)], coverUrl: null });
     expect(html).toContain("ep-cover ep-cover-none");
+  });
+
+  describe("Gedanken", () => {
+    const list = (over: Partial<ComponentProps<typeof NotesList>> = {}) =>
+      renderToStaticMarkup(
+        createElement(NotesList, {
+          locale: "de",
+          items: [
+            {
+              publicId: "nnnnnnnnnnnnnnnn",
+              body: "Zeile 1\n<b>fett</b> https://example.org",
+              createdAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+          nextCursor: "c1",
+          pagePath: "/notes",
+          apiPath: "/api/public/notes",
+          name: "Hy",
+          avatarUrl: null,
+          origin: "https://hy.example.org",
+          ...over,
+        }),
+      );
+    it("Liste: Text nur escaped, keine Auto-Links, Datum als Link, Nachladen als Link ohne JS", () => {
+      const html = list();
+      expect(html).toContain("&lt;b&gt;fett&lt;/b&gt;");
+      expect(html).not.toContain("<b>fett");
+      expect(html).not.toMatch(/<a[^>]*href="https:\/\/example\.org/);
+      expect(html).toContain('href="/n/nnnnnnnnnnnnnnnn?lang=de"');
+      expect(html).toContain('href="/notes?cursor=c1&amp;lang=de"');
+      expect(html).not.toContain("compose-pill");
+    });
+    it("Besitzer: Schreiben-Zeile; Verwaltung mit Bearbeiten und Löschen; Gast ohne beides", () => {
+      const owner = list({ csrf: "x" });
+      expect(owner).toContain("compose-pill");
+      expect(owner).not.toContain(">Bearbeiten<");
+      const item = {
+        publicId: "nnnnnnnnnnnnnnnn",
+        id: "11111111-1111-4111-8111-111111111111",
+        body: "T",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        visibility: "unlisted" as const,
+      };
+      const admin = list({ csrf: "x", manage: true, items: [item] });
+      expect(admin).toContain(">Bearbeiten<");
+      expect(admin).toContain(">Löschen<");
+      expect(admin).toContain("Nur mit Link");
+    });
+    it("leer und am Ende", () => {
+      expect(list({ items: [], nextCursor: null })).toContain("Noch keine Gedanken");
+      expect(list({ nextCursor: null })).toContain("Das ist alles.");
+    });
+    it("Editor: Zähler, drei Sichtbarkeiten (Standard Öffentlich), Speichern beim Bearbeiten", () => {
+      const html = renderToStaticMarkup(
+        createElement(NoteComposer, {
+          locale: "de",
+          csrf: "x",
+          onSaved: () => {},
+          onClose: () => {},
+        }),
+      );
+      expect(html).toContain("0 von 200");
+      expect(html).toContain("Veröffentlichen");
+      expect(html).toMatch(/checked="" value="public"/);
+      for (const v of ["Öffentlich", "Nur mit Link", "Privat"]) expect(html).toContain(v);
+      expect(html).toContain("disabled");
+      const edit = renderToStaticMarkup(
+        createElement(NoteComposer, {
+          locale: "de",
+          csrf: "x",
+          note: {
+            publicId: "p",
+            id: "i",
+            body: "Alt",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            visibility: "private",
+          },
+          onSaved: () => {},
+          onClose: () => {},
+        }),
+      );
+      expect(edit).toContain("Gedanken bearbeiten");
+      expect(edit).toContain("3 von 200");
+      expect(edit).toMatch(/checked="" value="private"/);
+    });
+    it("Instanz-Einstellungen: Schalter Gedanken und Autoplay", () => {
+      const html = renderToStaticMarkup(
+        createElement(InstanceSettings, {
+          locale: "de",
+          csrf: "x",
+          profile: {
+            title: "Hy",
+            language: "de",
+            theme: "standard",
+            statsEnabled: true,
+            notesEnabled: true,
+            autoplay: false,
+          },
+        }),
+      );
+      expect(html).toContain("Gedanken anzeigen");
+      expect(html).toContain("Videos im Feed stumm automatisch abspielen");
+    });
   });
 });
