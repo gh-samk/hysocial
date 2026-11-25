@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MEDIA = join(ROOT, "demo/media");
-const DATA = join(ROOT, "demo/.data");
+const DATA = join(process.env.DEMO_DIR ?? join(ROOT, "demo"), ".data");
 const CREDS = join(DATA, "credentials.txt");
 const ENV_FILE = join(DATA, "env");
 const MEDIA_PASSWORD = "demo-passwort";
@@ -132,7 +132,7 @@ async function signIn() {
 const tmp = await mkdtemp(join(tmpdir(), "hysocial-demo-"));
 process.on("exit", () => void rm(tmp, { recursive: true, force: true }));
 
-/** Podcast-Dateien tragen kein Cover; der Worker liest es aus dem Tag, also eine Kopie mit Cover bauen. */
+/** Podcast-Dateien tragen kein Cover; der Worker liest es aus dem Tag, also eine Kopie mit Cover bauen (nur Folge 1, Folge 2 zeigt das Podcast-Cover als Ersatz). */
 async function mp3WithCover(name) {
   const out = join(tmp, name);
   try {
@@ -285,6 +285,38 @@ const EPISODES = [
   ],
 ];
 
+// Gedanken (Kurzbeiträge) in Anzeigereihenfolge, neueste zuerst; Länge, Zeilen und Sichtbarkeit bewusst gemischt.
+const NOTES = [
+  [
+    "public",
+    "Heute früh Nebel über dem See. Kein Plan, kein Termin, nur Kaffee und der Blick aufs Wasser.",
+  ],
+  ["public", "Regen. Endlich."],
+  [
+    "public",
+    "Drei Dinge für einen ruhigen Tag:\n1. Das Handy im Flur lassen.\n2. Zu Fuß gehen.\n3. Etwas Warmes trinken.",
+  ],
+  [
+    "public",
+    "Ich habe diese Woche versucht, nichts zu optimieren. Kein Tracker, keine Liste, kein Ziel, kein Plan. Am Ende des Tages war ich müde auf die gute Art, und das Abendessen hat endlich wieder geschmeckt.",
+  ],
+  ["public", "Später Zug,\nweiche Lichter,\nnichts muss heute noch passieren."],
+  [
+    "unlisted",
+    "Nur für Freunde: Die Herbstreise steht als Sammlung bereit, aber nicht auf der Startseite.",
+  ],
+  [
+    "public",
+    "Das Beste am Herbst: Man darf wieder drinnen sitzen und muss sich nicht schlecht dabei fühlen.",
+  ],
+  ["private", "Idee für Folge 3: Abendrituale. Noch nicht aufgenommen, deshalb nur für mich."],
+  ["public", "Notiz an mich: Langsamer ist meistens schneller."],
+  [
+    "public",
+    "Wer jeden Morgen zehn Minuten still sitzt, merkt nach einer Woche, wie laut der Rest des Tages vorher war.",
+  ],
+];
+
 const ids = {};
 const shown = []; // Zeilen für die Zusammenfassung
 
@@ -347,7 +379,7 @@ async function seedMedia() {
       description,
       tags,
       { season: 1, episode, explicit: false },
-      await mp3WithCover(f),
+      k === "folge1" ? await mp3WithCover(f) : undefined,
     );
   for (const [type, list] of [
     ["video", VIDEOS],
@@ -358,11 +390,23 @@ async function seedMedia() {
       add(k, f, type, title, description, tags);
 
   const labels = { image: "Bild", reel: "Reel", video: "Video", podcast: "Podcast" };
-  for (const it of items) {
+  const mixFrom = items.findIndex((it) => it.type === "video");
+  for (const [i, it] of items.entries()) {
+    if (i >= mixFrom && noteQueue.length) await nextNote();
     const id = await upload(it.file, it.type, it.data);
     await publish(it.key, id, it.patch, labels[it.type]);
     say(`  ${it.patch.title}`);
   }
+}
+
+// Gedanken laufen zwischen den Uploads der Videos, Reels und Bilder mit, damit die Startseite gemischt aussieht.
+const noteQueue = [...NOTES].reverse();
+async function nextNote() {
+  const [visibility, body] = noteQueue.shift();
+  await (
+    await call("POST", "/api/notes", { json: { body, visibility }, expect: 201 })
+  ).arrayBuffer();
+  await sleep(5); // eigener Zeitstempel je Gedanke, sonst wäre die Reihenfolge zufällig
 }
 
 async function seedProfile() {
@@ -381,7 +425,11 @@ async function seedProfile() {
     },
   });
   await put.arrayBuffer();
-  await (await call("PATCH", "/api/settings/site", { json: { theme: "standard" } })).arrayBuffer();
+  await (
+    await call("PATCH", "/api/settings/site", {
+      json: { theme: "standard", notesEnabled: true, autoplay: true },
+    })
+  ).arrayBuffer();
 }
 
 async function seedCollections() {
@@ -485,6 +533,8 @@ say("Lade Beiträge hoch und warte auf den Worker:");
 await seedMedia();
 await seedProfile();
 await seedCollections();
+while (noteQueue.length) await nextNote();
+shown.push(`Gedanken  ${NOTES.length} Kurzbeiträge`);
 seedStats();
 await (await call("POST", "/api/backup/run")).arrayBuffer();
 say("Backup angelegt.");

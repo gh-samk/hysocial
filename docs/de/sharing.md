@@ -13,6 +13,7 @@ Nur öffentliche Beiträge, die neuesten 50:
 | Alle Beiträge           | `/feed.xml`                                                                     |
 | Je Typ                  | `/feed/images.xml`, `/feed/reels.xml`, `/feed/videos.xml`, `/feed/podcasts.xml` |
 | Je öffentliche Sammlung | `/feed/c-<id>.xml`                                                              |
+| Gedanken | `/feed/notes.xml` (nur bei eingeschaltetem Bereich) |
 
 Die Adressen stehen in der Verwaltung unter "Teilen" und im Kopf der Seiten (Autodiscovery).
 

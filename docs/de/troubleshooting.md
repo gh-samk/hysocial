@@ -65,6 +65,12 @@ Der Worker schreibt alle 10 Sekunden `/data/worker.heartbeat`; der Check schläg
 
 Der Link gilt einmal. Ist die Instanz schon eingerichtet, zeigt er "bereits eingerichtet". Vor der Einrichtung: der `SETUP_TOKEN` aus der `.env` muss exakt im Link stehen (`/setup?token=...`).
 
+## Gedanken fehlen oder Videos starten nicht von selbst
+
+- Tab "Gedanken", `/notes`, `/n/<id>` und `/feed/notes.xml` antworten mit 404, wenn "Gedanken anzeigen" in den Einstellungen aus ist. Gedanken mit "Privat" sieht nur der Besitzer, solche mit "Nur mit Link" stehen in keiner Liste.
+- Ein Gedanke wird abgelehnt bei mehr als 200 Zeichen (gezählt als Unicode-Zeichen, ein Emoji zählt 1), mehr als 6 Zeilen oder Steuerzeichen.
+- Autoplay ist aus, wenn "Videos im Feed stumm automatisch abspielen" aus ist oder der Browser reduzierte Bewegung oder Datensparmodus meldet. Ton startet nie von selbst. Auf iOS und Safari ist das Verhalten noch nicht auf einem Gerät geprüft.
+
 ## Suche findet nichts
 
 Der Suchindex wird beim Start der API geprüft und bei Abweichung neu aufgebaut ("Suchindex neu aufgebaut" im Log). Ein Neustart von `app` genügt. Gefunden werden nur öffentliche, fertige Beiträge.

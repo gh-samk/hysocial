@@ -67,6 +67,13 @@ Prüfen: `docker compose ps` zeigt `app` und `worker` als `healthy`, und `curl h
 
 Anmeldung später: `/login`, mit Wiederherstellungscode `/login/recovery`.
 
+## Gedanken, Autoplay und Tempo
+
+- **Gedanken** sind Kurzbeiträge aus reinem Text: 1 bis 200 Zeichen, höchstens 6 Zeilen, ohne Bilder. Sichtbarkeit: öffentlich, nur mit Link oder privat. Sie erscheinen im Tab "Gedanken", gemischt auf der Startseite und im Feed "Alles", auf einer eigenen Seite `/n/<id>` und im Feed `/feed/notes.xml`. Geschrieben werden sie in der Verwaltung über das "+" ("Kurzbeitrag schreiben").
+- **Abschaltbar:** Unter "Einstellungen", "Feed und Gedanken", blendet "Gedanken anzeigen" den Bereich aus. Dann sind Tab, Seiten und Feed nicht erreichbar (404); die Texte bleiben gespeichert und sind nach dem Einschalten wieder da.
+- **Autoplay:** Videos und Reels im Feed starten stumm, sobald sie im Bild sind; der Ton bleibt aus, bis ein Besucher ihn einschaltet. Der Schalter "Videos im Feed stumm automatisch abspielen" in denselben Einstellungen schaltet das ab, dann startet ein Video erst nach einem Tippen. Besucher mit reduzierter Bewegung oder Datensparmodus sehen nie Autoplay. Podcast-Folgen starten nie von selbst.
+- **Tempo:** Der Podcast-Player und die Videos im Feed bieten Tempo 0,5 bis 2,0 (0,5, 0,75, 1, 1,25, 1,5, 1,75, 2). Die Wahl wird nicht gespeichert.
+
 ## Status und bekannte Grenzen
 
 Siehe den Abschnitt "Status und bekannte Grenzen" in der [README](../../README.md#status-und-bekannte-grenzen).

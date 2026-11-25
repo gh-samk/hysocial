@@ -19,8 +19,11 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DATA = join(ROOT, "demo/.data");
-const RUN = join(ROOT, "demo/.run");
+// DEMO_DIR und DEMO_PORT_BASE erlauben eine Wegwerf-Instanz neben der echten Demo (Tests, Screenshot-Probe).
+const DIR = process.env.DEMO_DIR ?? join(ROOT, "demo");
+const PORT_BASE = Number(process.env.DEMO_PORT_BASE ?? 4300);
+const DATA = join(DIR, ".data");
+const RUN = join(DIR, ".run");
 const LOGS = join(RUN, "logs");
 const ENV_FILE = join(DATA, "env");
 const CREDS = join(DATA, "credentials.txt");
@@ -118,15 +121,16 @@ function busy(port) {
   });
 }
 
-/** Drei freie Ports aus 4300 bis 4399; bevorzugt 4300, 4301, 4302. */
+/** Drei freie Ports aus PORT_BASE bis PORT_BASE+99 (Standard 4300 bis 4399); bevorzugt die ersten drei. */
 async function pickPorts() {
   const free = [];
-  for (let p = 4300; p < 4400 && free.length < 3; p++) if (!(await busy(p))) free.push(p);
-  if (free.length < 3) die("Keine drei freien Ports zwischen 4300 und 4399.");
+  for (let p = PORT_BASE; p < PORT_BASE + 100 && free.length < 3; p++)
+    if (!(await busy(p))) free.push(p);
+  if (free.length < 3) die(`Keine drei freien Ports zwischen ${PORT_BASE} und ${PORT_BASE + 99}.`);
   return { proxy: free[0], api: free[1], web: free[2] };
 }
 
-const PREFER = { proxy: 4300, api: 4301, web: 4302 };
+const PREFER = { proxy: PORT_BASE, api: PORT_BASE + 1, web: PORT_BASE + 2 };
 
 // ---------- Konfiguration ----------
 
@@ -178,7 +182,7 @@ function launch(name, cmd, args, cwd, env) {
 
 async function healthy(url, name) {
   for (let i = 0; i < 120; i++) {
-    if (!alive(name)) die(`${name} ist beendet. Siehe demo/.run/logs/${name}.log`);
+    if (!alive(name)) die(`${name} ist beendet. Siehe ${LOGS}/${name}.log`);
     try {
       if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok) return;
     } catch {
@@ -186,7 +190,7 @@ async function healthy(url, name) {
     }
     await sleep(500);
   }
-  die(`${url} antwortet nicht. Siehe demo/.run/logs/`);
+  die(`${url} antwortet nicht. Siehe ${LOGS}`);
 }
 
 // ---------- Befehle ----------

@@ -13,6 +13,7 @@ Public posts only, newest 50:
 | All posts             | `/feed.xml`                                                                     |
 | Per type              | `/feed/images.xml`, `/feed/reels.xml`, `/feed/videos.xml`, `/feed/podcasts.xml` |
 | Per public collection | `/feed/c-<id>.xml`                                                              |
+| Thoughts | `/feed/notes.xml` (only while the area is on) |
 
 The addresses are listed in the admin area under "Share" and in the page head (autodiscovery).
 
