@@ -1,5 +1,8 @@
 ---
 import FeedPage from "../components/FeedPage.astro";
+import { loadFeed } from "../lib/server.ts";
+
+const feed = await loadFeed(Astro, "image");
 ---
 
-<FeedPage filter="image" />
+<FeedPage filter="image" {...feed} />

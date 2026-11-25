@@ -70,6 +70,7 @@ describe("Filter", () => {
     expect(feedApiUrl("reel")).toBe("/api/public/feed?types=reel");
     expect(feedApiUrl("note", "a b")).toBe("/api/public/feed?types=note&cursor=a+b");
     expect(feedApiUrl("all", "x")).toBe("/api/public/feed?cursor=x");
+    expect(feedApiUrl("reel", null, "p1")).toBe("/api/public/feed?types=reel&around=p1");
   });
 
   it("Gedanken-Chip nur bei aktivem Bereich, Reihenfolge laut Spezifikation", () => {

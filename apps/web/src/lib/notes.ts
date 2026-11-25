@@ -16,9 +16,9 @@ export type NoteData = {
 };
 export type NotePage = { items: NoteData[]; nextCursor: string | null };
 
-const clean = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+const clean = (s: string) => s.replace(/\r\n?/g, "\n").normalize("NFC").trim();
 
-/** Unicode-Zeichen (Codepunkte, nicht UTF-16) des getrimmten Textes, wie der Server zählt. */
+/** Unicode-Zeichen (Codepunkte, nicht UTF-16) des NFC-normalisierten, getrimmten Textes, wie der Server zählt. */
 export const noteChars = (s: string) => [...clean(s)].length;
 
 /** Fehler des Textes; null = gültig. Die Prüfung der Steuerzeichen bleibt beim Server. */

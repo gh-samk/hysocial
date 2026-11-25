@@ -15,7 +15,11 @@ const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
 const id = Astro.params.id ?? null;
 if (id !== null && !/^[\w-]{1,64}$/.test(id)) return new Response(null, { status: 404 });
-const res = await publicStream("podcast", Astro.url.searchParams.get("cursor"), id);
+const cursor = Astro.url.searchParams.get("cursor");
+let res = await publicStream("podcast", cursor);
+// Liegt die Folge nicht auf der ersten Seite, beginnt die Liste bei ihr (zweiter Abruf, siehe publicStream).
+if (id && !cursor && res.data && !res.data.items.some((e) => e.publicId === id))
+  res = await publicStream("podcast", null, id);
 const episodes = (res.data?.items ?? []).map(toStream).filter((i): i is PodcastItem => i?.type === "podcast");
 if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 // Unbekannte Folge: die Seite zeigt den Podcast ohne geöffnete Folge.

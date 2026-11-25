@@ -6,6 +6,7 @@ describe("noteChars", () => {
     expect(noteChars("  abc \n")).toBe(3);
     expect(noteChars("😀".repeat(5))).toBe(5);
     expect(noteChars("a\r\nb")).toBe(3);
+    expect(noteChars("e\u0301")).toBe(1); // NFC wie der Server
   });
 });
 

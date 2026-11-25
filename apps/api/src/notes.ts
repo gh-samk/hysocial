@@ -122,7 +122,9 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
       .set({ ...body, updatedAt: new Date() })
       .where(eq(note.id, n.id))
       .run();
-    return c.json(adminView(db.select().from(note).where(eq(note.id, n.id)).get()!));
+    // Ein gleichzeitiges DELETE kann den Beitrag nach dem Lesen entfernt haben.
+    const row = db.select().from(note).where(eq(note.id, n.id)).get();
+    return row ? c.json(adminView(row)) : notFound(c);
   });
 
   r.delete("/notes/:id", authed, (c) => {

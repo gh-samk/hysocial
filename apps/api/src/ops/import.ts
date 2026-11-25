@@ -199,7 +199,8 @@ export async function importArchive(
             .run();
       }
       m.notes.forEach((n, i) => {
-        const at = new Date(n.createdAt);
+        // Wie bei Medien zählt kein fremdes Datum ungeprüft: 1970 bis jetzt (negative Zeitstempel bräche der Feed-Cursor).
+        const at = new Date(Math.min(Math.max(Date.parse(n.createdAt), 0), now.getTime()));
         tx.insert(note)
           .values({
             id: randomUUID(),

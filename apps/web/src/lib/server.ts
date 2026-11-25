@@ -230,6 +230,8 @@ export type SiteInfo = {
   notesEnabled: boolean;
   /** Instanz-Schalter: Videos im Feed starten stumm von selbst (Standard an). */
   autoplay: boolean;
+  /** Nur gesetzt, wenn /api/public/site nicht antwortet: die Schalter sind dann unbekannt, nicht "aus". */
+  down?: true;
 };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -258,13 +260,14 @@ export const parseSiteInfo = (
 
 const siteInfos = new WeakMap<Request, Promise<SiteInfo>>();
 
-/** Titel und Farbwelt der Instanz; ein Abruf je Seitenaufruf (Layouts und Seite teilen ihn). API-Ausfall: leer. */
+/** Titel und Farbwelt der Instanz; ein Abruf je Seitenaufruf (Layouts und Seite teilen ihn). API-Ausfall: leer, mit `down`. */
 export function siteInfo(request: Request): Promise<SiteInfo> {
   let p = siteInfos.get(request);
   if (!p) {
-    p = apiJson<Parameters<typeof parseSiteInfo>[0]>("/api/public/site").then((r) =>
-      parseSiteInfo(r.data),
-    );
+    p = apiJson<Parameters<typeof parseSiteInfo>[0]>("/api/public/site").then((r) => ({
+      ...parseSiteInfo(r.data),
+      ...(r.data === null && { down: true as const }),
+    }));
     siteInfos.set(request, p);
   }
   return p;
@@ -278,29 +281,32 @@ export const publicFeedItems = (params: { type?: MediaType; collection?: string 
 export const publicFeedPage = (filter: MosaicFilter, cursor?: string | null) =>
   apiJson<FeedPage>(feedApiUrl(filter, cursor));
 
-/** Höchstens so viele Seiten lädt der Server, um einen Startbeitrag zu finden (Kachel-Link ?start=). */
-const START_PAGES = 20;
-
 /**
- * Eine Seite des Feeds; mit `start` werden weitere Seiten angehängt, bis der Beitrag dabei ist (oder die Obergrenze
- * oder das Ende erreicht ist). So kann der Feed an der Stelle einer Kachel beginnen, auch wenn sie weit hinten liegt.
+ * Eine Seite des Feeds; mit `start` (nur ohne Cursor) beginnt sie in der API bei diesem Beitrag (`?around=`, ein Abruf).
+ * Bewusst begrenzt: neuere Beiträge davor fehlen, Rückwärts-Blättern geht nur bis zum Startbeitrag; /feed ohne start zeigt alles.
+ * Unbekannt oder nicht sichtbar: normale erste Seite.
  */
-export async function publicStream(
+export const publicStream = (
   filter: MosaicFilter,
   cursor?: string | null,
   start?: string | null,
-): Promise<Got<StreamPage>> {
-  let res = await apiJson<StreamPage>(feedApiUrl(filter, cursor));
-  for (let i = 1; start && res.data && i < START_PAGES; i++) {
-    if (res.data.items.some((e) => e.publicId === start) || !res.data.nextCursor) break;
-    const more = await apiJson<StreamPage>(feedApiUrl(filter, res.data.nextCursor));
-    if (!more.data) break;
-    res = {
-      status: 200,
-      data: { items: [...res.data.items, ...more.data.items], nextCursor: more.data.nextCursor },
-    };
-  }
-  return res;
+): Promise<Got<StreamPage>> =>
+  apiJson<StreamPage>(feedApiUrl(filter, cursor, cursor ? null : start));
+
+/**
+ * Daten einer Feed-Seite (/feed, /reels, /videos, /images) samt Status: ungültiger Cursor 400, API-Ausfall 503, dann noindex.
+ * ?start= ist nie indexierbar (jede Kachel verlinkt darauf), daher ebenfalls noindex per Kopfzeile.
+ */
+export async function loadFeed(
+  page: { url: URL; response: { status?: number; headers: Headers } },
+  filter: MosaicFilter,
+) {
+  const param = page.url.searchParams.get("start") ?? "";
+  const start = /^[\w-]{1,64}$/.test(param) ? param : null;
+  const res = await publicStream(filter, page.url.searchParams.get("cursor"), start);
+  if (!res.data) page.response.status = res.status === 400 ? 400 : 503;
+  if (!res.data || start) page.response.headers.set("x-robots-tag", "noindex");
+  return { res, start };
 }
 
 const cursorQuery = (cursor?: string | null) =>
