@@ -1,0 +1,314 @@
+/* HySocial M4 Design-Tokens (Entwurf, ersetzt apps/web/src/styles/tokens.css nach Freigabe).
+   Mobil-erste Feed-App: kühles Off-White / Off-Black, EIN Akzent (Petrol), Systemschrift (keine Webfonts, DSGVO).
+   Theme: <html data-theme="light|dark">, ohne Attribut folgt es prefers-color-scheme. Skin: <html data-skin="standard|warm|kontrast">.
+   Regeln aus tokens-contrast.test.ts: Farb-Tokens nur als 6-stellige Hex-Werte, Selektoren je Hell/Dunkel identisch,
+   Skins überschreiben nur Farb-Tokens. Alles Nicht-Hex (rgb(), Längen, Zeiten) darf überall stehen. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typografie: Systemschrift, straffe Laufweite bei Titeln */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, Georgia, "Noto Serif", serif; /* veraltet: nur Übergang, M4 nutzt sie nicht */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 0.8125rem; /* 13, Meta, Dauer, Zähler */
+  --text-sm: 0.9375rem; /* 15, Beschreibung, Chips, Tab-Beschriftung */
+  --text-base: 1rem; /* 16, Fließtext, Eingaben (iOS-Zoom) */
+  --text-lg: 1.1875rem; /* 19, Titel im Feed, Gedanken-Zeile */
+  --text-xl: 1.5rem; /* 24, Abschnittstitel */
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem); /* 28-40, Seitentitel */
+  --text-note: clamp(1.375rem, 1.1rem + 1.4vw, 1.875rem); /* 22-30, Gedanke als Feed-Seite */
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-body: 1.5;
+  --measure: 62ch;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --weight-bold: 700;
+  --tracking-tight: -0.022em; /* Titel ab 19px */
+  --tracking-snug: -0.011em; /* Beschreibung, Chips */
+  --tracking-label: 0.01em; /* kleine Beschriftungen (Tab-Leiste, Dauer) */
+
+  /* Abstände (4er-Raster) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 7rem;
+
+  /* Layout und Zielgrößen */
+  --container-narrow: 26rem;
+  --container-text: 40rem;
+  --container-wide: 72rem;
+  --gutter: var(--space-4);
+  --tap: 2.75rem; /* 44, Mindestgröße */
+  --tap-lg: 3rem; /* 48, Aktionsleiste im Feed */
+  --tabbar-h: 3.5rem; /* 56 ohne Safe-Area */
+  --rail-w: 4.5rem; /* Tablet: Icon-Leiste */
+  --nav-w: 14.5rem; /* Desktop: Icon- und Textleiste */
+  --aside-w: 17rem; /* Desktop: rechte Spalte */
+  --feed-col: 30rem; /* Desktop: Breite der Feed-Spalte, Karte nie breiter */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Mosaik */
+  --mosaic-gap: 2px; /* mobil randlos, ab 768px 6px mit Radius */
+  --mosaic-b: 7rem; /* Basis-Zeilenhöhe der Justified-Zeilen, ab 768px 9.5rem */
+  --mosaic-cap: 2; /* letzte Zeile höchstens so viel Mal Basishöhe (verhindert riesige Einzelkacheln) */
+
+  /* Seitenverhältnisse */
+  --ratio-image: 4 / 3;
+  --ratio-reel: 9 / 16;
+  --ratio-video: 16 / 9;
+  --ratio-podcast: 1 / 1; /* Podcast-Cover und Folgen-Cover */
+
+  /* Radien: Chips, Buttons, Tab-Anzeiger = full; Kacheln und Karten = md; Eingaben = sm; Sheets oben = xl */
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
+  --radius-full: 999px;
+
+  /* Bewegung: nur transform und opacity, ausgehend, nie dekorativ */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 100ms;
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --dur-sheet: 280ms;
+
+  /* Ebenen */
+  --z-feed-ui: 5;
+  --z-nav: 10;
+  --z-overlay: 40;
+  --z-toast: 100;
+
+  /* Fokus */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+
+  /* Medienfläche (Feed, Kachel-Beschriftung): immer dunkel, unabhängig von Hell/Dunkel und Skin */
+  --media-bg: rgb(9 11 12);
+  --on-media: rgb(255 255 255);
+  --on-media-muted: rgb(255 255 255 / 0.88);
+  --on-media-danger: rgb(255 176 168); /* Fehlertext auf der dunklen Medienfläche, über 9:1 */
+  --media-surface: rgb(22 26 27); /* Karten im Feed-Stapel */
+  --media-border: rgb(255 255 255 / 0.14);
+  --media-chip-bg: rgb(0 0 0 / 0.62); /* weiß darauf mindestens 6:1 selbst über weißem Video */
+  --media-btn-bg: rgb(0 0 0 / 0.5); /* Icon weiß, mindestens 4:1 über weißem Video */
+  --media-scrim-bottom: linear-gradient(to top, rgb(0 0 0 / 0.8) 0, rgb(0 0 0 / 0.6) 14rem, rgb(0 0 0 / 0) 100%);
+  --media-scrim-top: linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0, rgb(0 0 0 / 0) 100%);
+  --progress-h: 3px;
+  --progress-track: rgb(255 255 255 / 0.3);
+  --progress-fill: rgb(255 255 255);
+}
+
+/* ---------- Standard, hell ---------- */
+:root,
+:root[data-theme="light"],
+[data-skin="standard"] {
+  --bg: #f4f6f6;
+  --surface: #fcfdfd;
+  --sunken: #e6eaea;
+  --text: #161a1b;
+  --text-muted: #454f51;
+  --accent: #00606b;
+  --accent-hover: #00464f;
+  --on-accent: #fcfdfd;
+  --border: #d8dede;
+  --border-strong: #6b7779;
+  --danger: #a32a1e;
+  --danger-bg: #fbeded;
+  --success: #1f6a3f;
+  --success-bg: #e8f4ec;
+  --warning: #7a5200;
+  --warning-bg: #faf1dc;
+  --focus-ring: #00606b;
+  --scrim: rgb(14 18 19 / 0.5);
+  --shadow-1: 0 1px 2px rgb(14 20 22 / 0.06);
+  --shadow-2: 0 6px 24px rgb(14 20 22 / 0.1);
+  --shadow-sheet: 0 -8px 32px rgb(14 20 22 / 0.16);
+}
+
+/* ---------- Standard, dunkel ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]),
+  :root:not([data-theme="light"]) [data-skin="standard"] {
+    --bg: #0e1112;
+    --surface: #171b1c;
+    --sunken: #0a0c0d;
+    --text: #e8edee;
+    --text-muted: #9aa6a8;
+    --accent: #4cc1cd;
+    --accent-hover: #7bd3dc;
+    --on-accent: #06181b;
+    --border: #262d2f;
+    --border-strong: #6f7c7e;
+    --danger: #f2998e;
+    --danger-bg: #2e1b1a;
+    --success: #8fcba3;
+    --success-bg: #16241b;
+    --warning: #e3b65c;
+    --warning-bg: #2a2312;
+    --focus-ring: #4cc1cd;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 6px 24px rgb(0 0 0 / 0.5);
+    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.6);
+  }
+}
+:root[data-theme="dark"],
+:root[data-theme="dark"] [data-skin="standard"] {
+  --bg: #0e1112;
+  --surface: #171b1c;
+  --sunken: #0a0c0d;
+  --text: #e8edee;
+  --text-muted: #9aa6a8;
+  --accent: #4cc1cd;
+  --accent-hover: #7bd3dc;
+  --on-accent: #06181b;
+  --border: #262d2f;
+  --border-strong: #6f7c7e;
+  --danger: #f2998e;
+  --danger-bg: #2e1b1a;
+  --success: #8fcba3;
+  --success-bg: #16241b;
+  --warning: #e3b65c;
+  --warning-bg: #2a2312;
+  --focus-ring: #4cc1cd;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 6px 24px rgb(0 0 0 / 0.5);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.6);
+}
+
+@media (min-width: 48em) {
+  :root {
+    --gutter: var(--space-6);
+    --mosaic-gap: 6px;
+    --mosaic-b: 9.5rem;
+  }
+} /* 768 */
+@media (min-width: 64em) {
+  :root {
+    --gutter: var(--space-7);
+  }
+} /* 1024 */
+
+/* ---------- Farbwelten (data-skin): nur Farb-Tokens, je Hell/Dunkel ---------- */
+
+[data-skin="warm"] {
+  --bg: #f7f4f2;
+  --surface: #fdfcfb;
+  --sunken: #ebe6e3;
+  --text: #201b18;
+  --text-muted: #584d47;
+  --accent: #a4401a;
+  --accent-hover: #862f10;
+  --border: #ddd5d0;
+  --border-strong: #7d6e66;
+  --focus-ring: #a4401a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-skin="warm"],
+  :root:not([data-theme="light"]) [data-skin="warm"] {
+    --bg: #151210;
+    --surface: #1f1a17;
+    --sunken: #0f0c0b;
+    --text: #f1e9e4;
+    --text-muted: #b5a79f;
+    --accent: #f0a27c;
+    --accent-hover: #f5bb9e;
+    --on-accent: #2a1308;
+    --border: #332b27;
+    --border-strong: #8c7d74;
+    --focus-ring: #f0a27c;
+  }
+}
+
+:root[data-theme="dark"][data-skin="warm"],
+:root[data-theme="dark"] [data-skin="warm"] {
+  --bg: #151210;
+  --surface: #1f1a17;
+  --sunken: #0f0c0b;
+  --text: #f1e9e4;
+  --text-muted: #b5a79f;
+  --accent: #f0a27c;
+  --accent-hover: #f5bb9e;
+  --on-accent: #2a1308;
+  --border: #332b27;
+  --border-strong: #8c7d74;
+  --focus-ring: #f0a27c;
+}
+
+[data-skin="kontrast"] {
+  --bg: #ffffff;
+  --sunken: #ececec;
+  --text: #000000;
+  --text-muted: #333333;
+  --accent: #00505a;
+  --accent-hover: #003840;
+  --border: #6e6e6e;
+  --border-strong: #4a4a4a;
+  --danger: #8a1007;
+  --danger-bg: #ffffff;
+  --success: #0b4d24;
+  --success-bg: #ffffff;
+  --warning: #5c3d00;
+  --warning-bg: #ffffff;
+  --focus-ring: #00505a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-skin="kontrast"],
+  :root:not([data-theme="light"]) [data-skin="kontrast"] {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --sunken: #1a1a1a;
+    --text: #ffffff;
+    --text-muted: #d4d4d4;
+    --accent: #7fe0ea;
+    --accent-hover: #aeeef4;
+    --on-accent: #000000;
+    --border: #8a8a8a;
+    --border-strong: #b0b0b0;
+    --danger: #ffa59b;
+    --danger-bg: #000000;
+    --success: #9be3b4;
+    --success-bg: #000000;
+    --warning: #ffd27a;
+    --warning-bg: #000000;
+    --focus-ring: #ffd84d;
+  }
+}
+
+:root[data-theme="dark"][data-skin="kontrast"],
+:root[data-theme="dark"] [data-skin="kontrast"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --sunken: #1a1a1a;
+  --text: #ffffff;
+  --text-muted: #d4d4d4;
+  --accent: #7fe0ea;
+  --accent-hover: #aeeef4;
+  --on-accent: #000000;
+  --border: #8a8a8a;
+  --border-strong: #b0b0b0;
+  --danger: #ffa59b;
+  --danger-bg: #000000;
+  --success: #9be3b4;
+  --success-bg: #000000;
+  --warning: #ffd27a;
+  --warning-bg: #000000;
+  --focus-ring: #ffd84d;
+}

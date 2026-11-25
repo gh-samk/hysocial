@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>HySocial M4 Prototyp</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: #e6eaea;
+        color: #161a1b;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0a0c0d;
+          color: #e8edee;
+        }
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding: 0.5rem 1rem;
+        font-size: 0.9375rem;
+      }
+      header b {
+        letter-spacing: -0.01em;
+      }
+      header span {
+        opacity: 0.75;
+      }
+      .devices {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .devices button {
+        font: inherit;
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border-radius: 999px;
+        border: 1.5px solid currentColor;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+      }
+      .devices button[aria-pressed="true"] {
+        background: #161a1b;
+        color: #f4f6f6;
+        border-color: #161a1b;
+      }
+      @media (prefers-color-scheme: dark) {
+        .devices button[aria-pressed="true"] {
+          background: #e8edee;
+          color: #0e1112;
+          border-color: #e8edee;
+        }
+      }
+      .devices button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #00606b;
+        outline-offset: 2px;
+      }
+      a {
+        color: inherit;
+      }
+      main {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 0 1rem 1rem;
+        min-height: 0;
+      }
+      iframe {
+        border: 0;
+        background: #fff;
+        width: 390px;
+        height: min(844px, calc(100dvh - 5.5rem));
+        border-radius: 2rem;
+        box-shadow:
+          0 0 0 10px #161a1b,
+          0 20px 60px rgb(0 0 0 / 0.35);
+      }
+      main[data-d="tablet"] iframe {
+        width: 820px;
+        max-width: 100%;
+        height: min(1100px, calc(100dvh - 5.5rem));
+        border-radius: 1.25rem;
+      }
+      main[data-d="desktop"] iframe {
+        width: 100%;
+        height: calc(100dvh - 5.5rem);
+        border-radius: 0.5rem;
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
+      }
+      /* Auf einem echten Telefon: nur die App, ohne Rahmen */
+      @media (max-width: 600px) {
+        header {
+          display: none;
+        }
+        main {
+          padding: 0;
+          display: block;
+        }
+        iframe,
+        main[data-d] iframe {
+          width: 100%;
+          height: 100dvh;
+          border-radius: 0;
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>HySocial M4 Prototyp</b>
+      <div class="devices" role="group" aria-label="Gerätebreite">
+        <button type="button" data-d="phone" aria-pressed="true">Telefon 390</button>
+        <button type="button" data-d="tablet" aria-pressed="false">Tablet 820</button>
+        <button type="button" data-d="desktop" aria-pressed="false">Desktop</button>
+      </div>
+      <span>Hell/Dunkel, Farbwelt, Gedanken ein/aus: im Tab "Mehr". Tastatur im Feed: Pfeile, Leertaste, M, I, &lt; und &gt; (Tempo).</span>
+      <a href="app.html" target="_blank" rel="noopener">App allein öffnen</a>
+    </header>
+    <main data-d="phone">
+      <iframe src="app.html" title="HySocial M4 Prototyp, App"></iframe>
+    </main>
+    <script>
+      const m = document.querySelector("main");
+      document.querySelectorAll("[data-d]").forEach((b) => {
+        if (b.tagName !== "BUTTON") return;
+        b.addEventListener("click", () => {
+          m.dataset.d = b.dataset.d;
+          document.querySelectorAll(".devices button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+        });
+      });
+    </script>
+  </body>
+</html>
