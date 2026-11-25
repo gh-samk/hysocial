@@ -5,10 +5,11 @@ import { Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { normalizeTag } from "../../lib/collections.ts";
 import { tagPath, toGridItem } from "../../lib/public.ts";
-import { localeOf, publicTag, siteOrigin } from "../../lib/server.ts";
+import { localeOf, publicTag, siteOrigin, siteInfo } from "../../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 // Zeichen aus der URL: Ungültiges ist wie ein Tag ohne Beiträge (ohne zu verraten, ob es ihn gibt).
 const raw = Astro.params.tag ?? "";
 const tag = normalizeTag(raw) === raw ? raw : null;
@@ -26,7 +27,7 @@ const noindex = items.length === 0;
 
 <Base locale={locale} title={heading} noindex={noindex} typeNav feed={null}>
   <Fragment slot="head">
-    {!noindex && <meta name="description" content={t("tag.seoDescription", { tag: shown, site: t("app.name") })} />}
+    {!noindex && <meta name="description" content={t("tag.seoDescription", { tag: shown, site: siteName })} />}
     {!noindex && origin && tag && <link rel="canonical" href={`${origin}${tagPath(tag)}`} />}
   </Fragment>
   <div class="public">

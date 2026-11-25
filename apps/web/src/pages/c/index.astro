@@ -3,15 +3,16 @@ import { createT } from "@hysocial/i18n";
 import { Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { collectionPath } from "../../lib/public.ts";
-import { localeOf, publicCollections, siteOrigin } from "../../lib/server.ts";
+import { localeOf, publicCollections, siteOrigin, siteInfo } from "../../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
+const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
 const res = await publicCollections();
 const items = res.data?.items ?? [];
 if (!res.data) Astro.response.status = 503;
 const origin = siteOrigin();
-const description = t("collection.seoListDescription", { site: t("app.name") });
+const description = t("collection.seoListDescription", { site: siteName });
 ---
 
 <Base locale={locale} title={t("collection.publicTitle")} noindex={false} typeNav current="collections" feed="/feed.xml">

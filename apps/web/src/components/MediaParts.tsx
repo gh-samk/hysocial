@@ -1,7 +1,15 @@
-import { useEffect, useRef } from "react";
-import { statusKey, visibilityKey, type MediaStatus, type Visibility } from "../lib/media.ts";
+import { useEffect, useRef, useState } from "react";
+import {
+  ratioVar,
+  relUrl,
+  statusKey,
+  visibilityKey,
+  type MediaStatus,
+  type MediaType,
+  type Visibility,
+} from "../lib/media.ts";
 import type { Key } from "@hysocial/i18n";
-import { Notice, Spinner, type T } from "./ui.tsx";
+import { Icon, Notice, Spinner, type T } from "./ui.tsx";
 
 const DELETE_KEYS = {
   media: {
@@ -137,5 +145,27 @@ export function DeleteDialog({
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** Vorschau-Kachel der Medienliste; ohne previewUrl oder bei Ladefehler das Typ-Symbol statt eines leeren Rahmens. */
+export function MediaThumb({ type, previewUrl }: { type: MediaType; previewUrl: string | null }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="media-thumb" style={{ aspectRatio: ratioVar(type) }}>
+      {previewUrl && !broken ? (
+        <img
+          src={relUrl(previewUrl)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <span className="media-thumb-empty">
+          <Icon name={type} />
+        </span>
+      )}
+    </span>
   );
 }

@@ -12,6 +12,8 @@ import { createAuthGate, createReauth } from "./reauth.ts";
 import { collectionRoutes } from "./collections.ts";
 import { fileRoutes } from "./media/files.ts";
 import { mediaRoutes } from "./media/routes.ts";
+import { notesRoutes } from "./notes.ts";
+import { publicFeedRoutes } from "./public-feed.ts";
 import { activePersons } from "./ops/domain.ts";
 import { feedRoutes } from "./share/feed.ts";
 import { oembedRoutes } from "./share/oembed.ts";
@@ -131,6 +133,8 @@ export function createApp(
   app.route("/api", profileRoutes(env, db));
   app.route("/api", oembedRoutes(env, db));
   app.route("/api", feedRoutes(db));
+  app.route("/api", notesRoutes(env, db));
+  app.route("/api", publicFeedRoutes(env, db));
   app.route("/api", statsRoutes(env, db, stats));
   app.route("/api", backupRoutes(env, db));
   if (opts.storage) {

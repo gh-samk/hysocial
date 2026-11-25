@@ -134,6 +134,55 @@ describe("Migration 0004 auf einer M2-DB", () => {
   });
 });
 
+describe("Migration 0006 auf einer M3-DB", () => {
+  it("erhält Daten; Profil bekommt notes_enabled=0 und autoplay=1; note ist nutzbar; idempotent", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hy-db-"));
+    const m3 = join(dir, "m3");
+    cpSync(drizzleDir, m3, { recursive: true });
+    const journalFile = join(m3, "meta", "_journal.json");
+    const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+    journal.entries = journal.entries.slice(0, 6); // 0000 bis 0005 = Stand M3
+    writeFileSync(journalFile, JSON.stringify(journal));
+    const file = join(dir, "m3.db");
+    const sqlite = new Database(file);
+    migrate(drizzle(sqlite), { migrationsFolder: m3 });
+    for (const sql of [
+      "insert into owner (id, name, email, created_at) values ('o1','Sam','s@x.de',1)",
+      "insert into media (id, owner_id, public_id, type, title, visibility, status, created_at, updated_at) values ('m1','o1','p1','image','Hallo','public','ready',1,1)",
+      "insert into instance_profile (id, owner_id, title, theme, stats_enabled, updated_at) values (1,'o1','Meine Show','warm',0,1)",
+    ])
+      sqlite.prepare(sql).run();
+    sqlite.close();
+
+    for (let i = 0; i < 2; i++) {
+      const db = openDb(file);
+      expect(
+        db.$client
+          .prepare(
+            "select title, theme, stats_enabled, notes_enabled, autoplay from instance_profile",
+          )
+          .get(),
+      ).toEqual({
+        title: "Meine Show",
+        theme: "warm",
+        stats_enabled: 0,
+        notes_enabled: 0,
+        autoplay: 1,
+      });
+      expect(db.$client.prepare("select title from media").all()).toEqual([{ title: "Hallo" }]);
+      db.$client
+        .prepare(
+          "insert or ignore into note (id, owner_id, public_id, body, created_at, updated_at) values ('n1','o1','q1','hi',1,1)",
+        )
+        .run();
+      expect(db.$client.prepare("select visibility from note").all()).toEqual([
+        { visibility: "public" },
+      ]);
+      db.$client.close();
+    }
+  });
+});
+
 describe("Zähler: Aufbewahrung", () => {
   it("dayKey ist UTC, auch an der Tagesgrenze", () => {
     expect(dayKey(new Date("2026-03-01T23:59:59.999Z"))).toBe("2026-03-01");

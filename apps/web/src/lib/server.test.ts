@@ -7,7 +7,7 @@ import {
   publicDetail,
   publicSearch,
   siteOrigin,
-  siteTheme,
+  siteInfo,
   visitorIp,
   unlockCookieOf,
 } from "./server.ts";
@@ -44,18 +44,36 @@ describe("getMe", () => {
   });
 });
 
-describe("siteTheme", () => {
-  it("gültige Farbwelt aus /api/public/site, sonst undefined (API weg, 5xx, unbekannter Wert)", async () => {
-    reply(200, { theme: "kontrast" });
-    expect(await siteTheme()).toBe("kontrast");
-    reply(200, { theme: "neon" });
-    expect(await siteTheme()).toBeUndefined();
-    reply(200, {});
-    expect(await siteTheme()).toBeUndefined();
+describe("siteInfo", () => {
+  it("Titel und gültige Farbwelt aus /api/public/site, sonst leer (API weg, 5xx, leer, unbekannt)", async () => {
+    reply(200, { title: " Mein Kanal ", theme: "kontrast" });
+    expect(await siteInfo(new Request("http://x/1"))).toEqual({
+      title: "Mein Kanal",
+      theme: "kontrast",
+    });
+    reply(200, { title: "  ", theme: "neon" });
+    expect(await siteInfo(new Request("http://x/2"))).toEqual({
+      title: undefined,
+      theme: undefined,
+    });
     reply(503);
-    expect(await siteTheme()).toBeUndefined();
+    expect(await siteInfo(new Request("http://x/3"))).toEqual({
+      title: undefined,
+      theme: undefined,
+    });
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
-    expect(await siteTheme()).toBeUndefined();
+    expect(await siteInfo(new Request("http://x/4"))).toEqual({
+      title: undefined,
+      theme: undefined,
+    });
+  });
+
+  it("ruft die API je Anfrage nur einmal ab", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ title: "A" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const req = new Request("http://x/5");
+    await Promise.all([siteInfo(req), siteInfo(req)]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

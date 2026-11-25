@@ -9,6 +9,16 @@ type Media = typeof media.$inferSelect;
 export type Vars = { Variables: { ownerId: string } };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export const PAGE = 24;
+
+export const encodeCursor = (m: { createdAt: Date; id: string }) =>
+  Buffer.from(`${m.createdAt.getTime()}_${m.id}`).toString("base64url");
+export function decodeCursor(s: string) {
+  const m = /^(\d{1,15})_([0-9a-f-]{36})$/.exec(Buffer.from(s, "base64url").toString());
+  return m && UUID.test(m[2]!) ? { at: new Date(Number(m[1])), id: m[2]! } : null;
+}
+
 const PREVIEW = ["thumb", "poster", "cover"] as const;
 
 /** Gemeinsame Bausteine der Medien- und Sammlungs-Routen: Anmeldung, Datei-Links (nur aus APP_URL), öffentliche Sicht. */

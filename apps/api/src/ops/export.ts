@@ -15,6 +15,7 @@ import {
   media,
   mediaFile,
   mediaTag,
+  note,
   type Db,
 } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
@@ -22,11 +23,11 @@ import { loadSite } from "../share/profile.ts";
 
 const README = `HySocial-Export / HySocial export
 
-Deutsch: manifest.json beschreibt alle Medien, Sammlungen und Einstellungen. Unter media/<id>/ liegen die
+Deutsch: manifest.json beschreibt alle Medien, Kurzbeitraege, Sammlungen und Einstellungen. Unter media/<id>/ liegen die
 Originale. Beitraege mit Passwortschutz sind als "private" exportiert (das Passwort wird nie exportiert).
 Zugangsdaten, Sitzungen und Statistik sind nicht enthalten. Import: HySocial, Verwaltung, Daten.
 
-English: manifest.json describes all media, collections and settings. The originals are in media/<id>/.
+English: manifest.json describes all media, short notes, collections and settings. The originals are in media/<id>/.
 Posts protected by a password are exported as "private" (the password is never exported). Credentials,
 sessions and statistics are not included. Import: HySocial, Admin, Data.
 `;
@@ -88,6 +89,7 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
   const profile = db.select().from(instanceProfile).where(eq(instanceProfile.id, 1)).get();
   const site = loadSite(db);
   const collections = db.select().from(collection).orderBy(asc(collection.createdAt)).all();
+  const notes = db.select().from(note).orderBy(asc(note.createdAt), asc(note.id)).all();
   const items = db
     .select()
     .from(collectionItem)
@@ -122,6 +124,12 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
         .filter((i) => i.collectionId === c.id)
         .flatMap((i) => publicOf.get(i.mediaId) ?? []),
     })),
+    notes: notes.map((n) => ({
+      publicId: n.publicId,
+      body: n.body,
+      visibility: n.visibility,
+      createdAt: n.createdAt.toISOString(),
+    })),
     settings: profile
       ? {
           title: site.title,
@@ -135,6 +143,8 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
           embedOrigins: site.embedOrigins,
           theme: site.theme,
           statsEnabled: site.statsEnabled,
+          notesEnabled: site.notesEnabled,
+          autoplay: site.autoplay,
         }
       : null,
   });

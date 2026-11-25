@@ -11,7 +11,8 @@ Die Datei wird gestreamt. Weil das Manifest die SHA-256 jeder Datei vorn enthäl
 
 Inhalt des Archivs:
 
-- `manifest.json` (immer der erste Eintrag): `format: "hysocial-archive"`, `version: 1`, Zeitpunkt, App-Version, alle Beiträge (öffentliche ID, Typ, Titel, Beschreibung, Sichtbarkeit, Veröffentlichungsdatum, Staffel/Folge, explizit, Tags, Datei mit Pfad, Größe, SHA-256 und MIME-Hinweis), Sammlungen (mit Reihenfolge), Einstellungen (Titel, Beschreibung, Sprache, Autor, Kategorie, explizit, Cover, Einbettungsrichtlinie, Theme, Statistik an/aus) und eine Liste der ausgelassenen Beiträge.
+- `manifest.json` (immer der erste Eintrag): `format: "hysocial-archive"`, `version: 1`, Zeitpunkt, App-Version, alle Beiträge (öffentliche ID, Typ, Titel, Beschreibung, Sichtbarkeit, Veröffentlichungsdatum, Staffel/Folge, explizit, Tags, Datei mit Pfad, Größe, SHA-256 und MIME-Hinweis), Sammlungen (mit Reihenfolge), Kurzbeiträge („Gedanken“: öffentliche ID, Text, Sichtbarkeit, Erstellungsdatum; liegen nur im Manifest, nicht als Datei), Einstellungen (Titel, Beschreibung, Sprache, Autor, Kategorie, explizit, Cover, Einbettungsrichtlinie, Theme, Statistik an/aus, Kurzbeiträge an/aus, Autoplay) und eine Liste der ausgelassenen Beiträge.
+- Kompatibilität: Die Archivversion bleibt 1. Alte Archive ohne Kurzbeiträge lassen sich weiter importieren. Eine ältere HySocial-Version, die dieses Archiv importiert, ignoriert die Kurzbeiträge still.
 - `README.txt` (zweisprachig).
 - `media/<öffentliche-ID>/original.<Endung>` je Beitrag.
 
