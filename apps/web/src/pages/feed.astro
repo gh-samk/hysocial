@@ -1,0 +1,9 @@
+---
+import { localeOf } from "../lib/server.ts";
+
+// Platzhalter bis zur Feed-Seite (M4 Schritt 6): Kachel-Links (?start=<publicId>) gehen zur Beitragsseite, sonst zu den Reels.
+const locale = localeOf(Astro);
+const start = Astro.url.searchParams.get("start");
+const target = start && /^[\w-]{1,64}$/.test(start) ? `/p/${start}` : "/reels";
+return Astro.redirect(`${target}?lang=${locale}`, 302);
+---

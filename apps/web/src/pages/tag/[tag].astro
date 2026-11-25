@@ -25,7 +25,7 @@ const heading = t("tag.pageTitle", { tag: shown });
 const noindex = items.length === 0;
 ---
 
-<Base locale={locale} title={heading} noindex={noindex} typeNav feed={null}>
+<Base locale={locale} title={heading} noindex={noindex} current="more" feed={null}>
   <Fragment slot="head">
     {!noindex && <meta name="description" content={t("tag.seoDescription", { tag: shown, site: siteName })} />}
     {!noindex && origin && tag && <link rel="canonical" href={`${origin}${tagPath(tag)}`} />}

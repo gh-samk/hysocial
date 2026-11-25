@@ -34,8 +34,7 @@ const feed = c ? feedPath({ kind: "collection", publicId: c.publicId, visibility
   locale={locale}
   title={c ? c.title : t("media.notFoundTitle")}
   noindex={!c || c.visibility !== "public"}
-  typeNav
-  current="collections"
+  current="more"
   feed={feed}
 >
   <Fragment slot="head">

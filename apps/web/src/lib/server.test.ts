@@ -50,21 +50,44 @@ describe("siteInfo", () => {
     expect(await siteInfo(new Request("http://x/1"))).toEqual({
       title: "Mein Kanal",
       theme: "kontrast",
+      notesEnabled: false,
     });
     reply(200, { title: "  ", theme: "neon" });
     expect(await siteInfo(new Request("http://x/2"))).toEqual({
       title: undefined,
       theme: undefined,
+      notesEnabled: false,
     });
     reply(503);
     expect(await siteInfo(new Request("http://x/3"))).toEqual({
       title: undefined,
       theme: undefined,
+      notesEnabled: false,
     });
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
     expect(await siteInfo(new Request("http://x/4"))).toEqual({
       title: undefined,
       theme: undefined,
+      notesEnabled: false,
+    });
+  });
+
+  it("Beschreibung, Profilbild als Pfad und Gedanken-Schalter", async () => {
+    reply(200, {
+      title: "A",
+      description: " Hallo ",
+      coverUrl: "https://example.org/api/files/x/feed",
+      notesEnabled: true,
+    });
+    expect(await siteInfo(new Request("http://x/6"))).toMatchObject({
+      description: "Hallo",
+      coverUrl: "/api/files/x/feed",
+      notesEnabled: true,
+    });
+    reply(200, { notesEnabled: "ja", coverUrl: 5 });
+    expect(await siteInfo(new Request("http://x/7"))).toMatchObject({
+      coverUrl: undefined,
+      notesEnabled: false,
     });
   });
 

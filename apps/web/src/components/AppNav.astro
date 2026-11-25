@@ -1,0 +1,32 @@
+---
+import { createT, type Key, type Locale } from "@hysocial/i18n";
+import { Icon } from "./ui.tsx";
+
+export type NavCurrent = "home" | "feed" | "notes" | "more";
+const { locale, current, notesEnabled, siteName } = Astro.props as {
+  locale: Locale;
+  current?: NavCurrent;
+  notesEnabled: boolean;
+  siteName: string;
+};
+const t = createT(locale);
+const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "play" | "note" | "menu" }[] = [
+  { key: "home", href: "/", label: "shell.tabHome", icon: "home" },
+  { key: "feed", href: "/feed", label: "shell.tabFeed", icon: "play" },
+  ...(notesEnabled ? [{ key: "notes" as const, href: "/notes", label: "shell.tabNotes" as const, icon: "note" as const }] : []),
+  { key: "more", href: "/more", label: "shell.tabMore", icon: "menu" },
+];
+---
+
+<nav class="app-nav" aria-label={t("shell.navLabel")}>
+  <div class="nav-brand">{siteName}</div>
+  {
+    tabs.map((tab) => (
+      <a class="nav-item" href={`${tab.href}?lang=${locale}`} aria-current={tab.key === current ? "page" : undefined}>
+        <span class="nav-ic"><Icon name={tab.icon} size={24} /></span>
+        <span class="nav-label">{t(tab.label)}</span>
+      </a>
+    ))
+  }
+  <div class="nav-foot">{t("home.footerNote")}</div>
+</nav>

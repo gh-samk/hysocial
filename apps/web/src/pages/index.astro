@@ -1,52 +1,72 @@
 ---
 import { createT } from "@hysocial/i18n";
-import MediaGrid from "../components/MediaGrid.tsx";
+import Mosaic from "../components/Mosaic.tsx";
+import ShareButton from "../components/ShareButton.tsx";
+import { Notice } from "../components/ui.tsx";
 import Base from "../layouts/Base.astro";
-import { MEDIA_TYPES } from "../lib/media.ts";
-import { SECTION_KEY, SECTION_PATH, toGridItem } from "../lib/public.ts";
-import { localeOf, publicList, siteOrigin, siteInfo } from "../lib/server.ts";
+import { toTile } from "../lib/mosaic.ts";
+import { appOrigin, localeOf, publicFeedPage, siteInfo, siteOrigin } from "../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
-const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
+const site = await siteInfo(Astro.request);
+const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
-const lists = await Promise.all(MEDIA_TYPES.map((type) => publicList(type)));
-const sections = MEDIA_TYPES.map((type, i) => ({
-  type,
-  name: t(SECTION_KEY[type]),
-  items: (lists[i]!.data?.items ?? []).slice(0, 4).map(toGridItem),
-})).filter((s) => s.items.length > 0);
+const cursor = Astro.url.searchParams.get("cursor");
+const res = await publicFeedPage("all", cursor);
+const tiles = (res.data?.items ?? []).map(toTile);
+if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
 ---
 
-<Base locale={locale} title={sections.length ? siteName : t("home.title")} noindex={false} typeNav>
+<Base locale={locale} title={siteName} noindex={false} current="home" bleed>
   <Fragment slot="head">
     <meta name="description" content={t("seo.siteDescription", { name: siteName })} />
     {origin && <link rel="canonical" href={`${origin}/`} />}
   </Fragment>
-  {
-    sections.length ? (
-      <div class="public">
-        <h1 class="visually-hidden">{siteName}</h1>
-        {sections.map((s) => (
-          <section class="home-section" aria-labelledby={`home-${s.type}`}>
-            <div class="home-section-head">
-              <h2 id={`home-${s.type}`}>{t("grid.homeSection", { section: s.name })}</h2>
-              <a class="text-link" href={`${SECTION_PATH[s.type]}?lang=${locale}`}>
-                {t("grid.viewAll")}
-              </a>
-            </div>
-            <MediaGrid client:load locale={locale} type={s.type} items={s.items} nextCursor={null} section={s.name} row />
-          </section>
-        ))}
+  <div class="home-wrap">
+    <header class="profile">
+      {
+        site.coverUrl ? (
+          <img class="avatar" src={site.coverUrl} alt={t("shell.avatarAlt", { name: siteName })} width="56" height="56" />
+        ) : (
+          <span class="avatar avatar-initial" aria-hidden="true">
+            {[...siteName][0]?.toUpperCase()}
+          </span>
+        )
+      }
+      <div class="profile-main">
+        <h1>{siteName}</h1>
+        {site.description && <p>{site.description}</p>}
       </div>
-    ) : (
-      <section class="home">
-        <h1>{t("home.title")}</h1>
-        <p>{t("home.body")}</p>
-        <p class="muted">
-          {t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a>
-        </p>
-      </section>
-    )
-  }
+      <ShareButton client:load locale={locale} url={`${appOrigin(Astro.url)}/`} title={siteName} />
+    </header>
+    {
+      tiles.length > 0 && (
+        <Mosaic client:load locale={locale} items={tiles} nextCursor={res.data?.nextCursor ?? null} notesEnabled={site.notesEnabled} />
+      )
+    }
+    {
+      !res.data && (
+        <div class="mosaic-box">
+          <Notice kind="danger">
+            <p>{t("mosaic.error")}</p>
+            <a class="text-link" href={`${Astro.url.pathname}?lang=${locale}`}>
+              {t("app.retry")}
+            </a>
+          </Notice>
+        </div>
+      )
+    }
+    {
+      res.data && tiles.length === 0 && (
+        <div class="state">
+          <h2>{t("mosaic.emptyTitle")}</h2>
+          <p>{t("mosaic.emptyBody")}</p>
+          <p class="muted">
+            {t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a>
+          </p>
+        </div>
+      )
+    }
+  </div>
 </Base>

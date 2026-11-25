@@ -12,7 +12,7 @@ const s = Astro.url.searchParams.get("status");
 const status = s === "loggedOut" || s === "expired" ? s : undefined;
 ---
 
-<Base locale={locale} title={t("login.title")}>
+<Base locale={locale} title={t("login.title")} nav={false}>
   <div class="card">
     {
       notSetup ? (

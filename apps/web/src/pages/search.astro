@@ -18,7 +18,7 @@ const items = (res?.data?.items ?? []).map(toGridItem);
 // Suchseiten gehören nicht in den Index: Base setzt noindex (Standard), robots.txt sperrt /search.
 ---
 
-<Base locale={locale} title={t("search.title")} typeNav current="search" feed={null}>
+<Base locale={locale} title={t("search.title")} current="more" feed={null}>
   <div class="public">
     <SearchForm
       locale={locale}

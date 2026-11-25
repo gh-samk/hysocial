@@ -2,9 +2,10 @@
 import "../styles/tokens.css";
 import "../styles/app.css";
 import { createT, type Locale } from "@hysocial/i18n";
+import AppAside from "../components/AppAside.astro";
+import AppNav, { type NavCurrent } from "../components/AppNav.astro";
 import Switchers from "../components/Switchers.astro";
-import TypeNav, { type NavCurrent } from "../components/TypeNav.astro";
-import { SOURCE_URL, siteInfo, siteOrigin } from "../lib/server.ts";
+import { publicCollections, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
 import type { Theme } from "../lib/settings.ts";
 
 interface Props {
@@ -13,18 +14,32 @@ interface Props {
   /** false: nur <slot/> (Verwaltung bringt eigenen Rahmen mit). */
   chrome?: boolean;
   noindex?: boolean;
-  /** Öffentliche Seiten: Typ-Navigation in der Kopfzeile; current markiert den aktiven Bereich. */
-  typeNav?: boolean;
+  /** Aktiver Eintrag der App-Navigation (Start, Feed, Gedanken, Mehr). */
   current?: NavCurrent;
+  /** false: Anmeldung und Einrichtung ohne Navigation; nur Wortmarke und Umschalter oben. */
+  nav?: boolean;
+  /** Inhalt ohne seitlichen Rand (Mosaik der Startseite); die Seite setzt ihn selbst. */
+  bleed?: boolean;
   /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
   feed?: string | null;
   /** Farbwelt; ohne Angabe aus /api/public/site (Ausfall: kein Attribut = Standard). Die 500-Seite setzt sie fest und ruft die API nicht auf. */
   skin?: Theme;
 }
-const { locale, title, chrome = true, noindex = true, typeNav = false, current, feed = "/feed.xml", skin } = Astro.props;
+const {
+  locale,
+  title,
+  chrome = true,
+  noindex = true,
+  current,
+  nav = true,
+  bleed = false,
+  feed = "/feed.xml",
+  skin,
+} = Astro.props;
 const t = createT(locale);
 // Mit festem skin (500-Seite) kein API-Abruf.
-const site = skin ? {} : await siteInfo(Astro.request);
+const site: SiteInfo = skin ? { notesEnabled: false } : await siteInfo(Astro.request);
+const collections = chrome && nav && !skin ? ((await publicCollections()).data?.items ?? []) : [];
 const dataSkin = skin ?? site.theme;
 const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
@@ -60,32 +75,21 @@ const origin = siteOrigin();
     <a class="skip-link" href="#main">{t("app.skipToContent")}</a>
     {
       chrome ? (
-        <div class="page">
-          <header class="site-header">
-            <div class="wrap">
+        <div class={nav ? "app" : "app app-bare"}>
+          {nav ? (
+            <AppNav locale={locale} current={current} notesEnabled={site.notesEnabled} siteName={siteName} />
+          ) : (
+            <header class="bare-head">
               <a class="wordmark" href={`/?lang=${locale}`}>
                 {siteName}
               </a>
-              {typeNav && <TypeNav locale={locale} current={current} />}
               <Switchers locale={locale} />
-            </div>
-          </header>
-          <main id="main" class="main">
+            </header>
+          )}
+          <main id="main" class={bleed ? "main main-bleed" : "main"} tabindex="-1">
             <slot />
           </main>
-          <footer class="site-footer">
-            <div class="wrap">
-              <p>{t("home.footerNote")}</p>
-              <span>
-                <a class="text-link" href="/feed.xml">
-                  {t("site.footerFeed")}
-                </a>
-                <a class="text-link" href={SOURCE_URL} rel="noopener">
-                  {t("home.footerSource")}
-                </a>
-              </span>
-            </div>
-          </footer>
+          {nav && <AppAside locale={locale} about={site.description} collections={collections} />}
         </div>
       ) : (
         <slot />

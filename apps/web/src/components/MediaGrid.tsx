@@ -23,8 +23,6 @@ type Props = {
   nextCursor: string | null;
   /** Typname für grid.listLabel. */
   section: string;
-  /** Startseite: eine Zeile, kein Nachladen. */
-  row?: boolean;
   /** Eigener Listenname (ersetzt grid.listLabel). */
   label?: string;
   /** Sammlung: geordnete Liste mit Reihenfolgenummer; start = Zahl der Beiträge vor dieser Seite. */
@@ -106,7 +104,6 @@ export default function MediaGrid({
   items,
   nextCursor,
   section,
-  row,
   label,
   numbered,
   more: source,
@@ -145,7 +142,7 @@ export default function MediaGrid({
   return (
     <>
       <List
-        className={row ? "media-grid media-grid-row" : "media-grid"}
+        className="media-grid"
         aria-label={label ?? t("grid.listLabel", { section })}
         ordered={!!numbered}
       >
@@ -167,8 +164,7 @@ export default function MediaGrid({
           <p>{t("grid.loadMoreError")}</p>
         </Notice>
       )}
-      {!row &&
-        list.length > 0 &&
+      {list.length > 0 &&
         (cursor ? (
           <p className="grid-more">
             {hydrated ? (
