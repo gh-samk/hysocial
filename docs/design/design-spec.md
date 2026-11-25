@@ -1,3 +1,5 @@
+> **Ersetzt durch [m4-spec.md](m4-spec.md) (Stand 2026-11-25).** Die Verbote Overlay, Wischgesten und Scroll-Snap entfallen. Diese Datei bleibt nur als Verlauf stehen.
+
 # HySocial M0: Design-Spezifikation
 
 Tokens: `tokens.css`. Texte: `copy.de.json` / `copy.en.json` (identische Schlüssel, 147 Stück). Komponenten verwenden ausschließlich Tokens, keine Magic Numbers.

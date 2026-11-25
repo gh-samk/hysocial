@@ -4,91 +4,109 @@
 
 **Social-Media-Plattform ohne Algorithmen, Follower, Likes und Kommentare.**
 
-![Startseite der Demo-Instanz](docs/screenshots/01-start.png)
+![Startseite der Demo-Instanz](docs/screenshots/13-desktop-start.png)
 
 ## Vision
 
-HySocial ist eine Plattform für Bilder, Reels, Videos und Podcasts, die du selbst hostest, am besten in Europa. Eine Instanz gehört einer Person: ein Konto, keine Follower, keine Likes, keine Kommentare, keine Empfehlungsalgorithmen. Besucher schauen und hören zu, abonnieren per RSS oder betten Beiträge auf ihren Seiten ein. Datenschutz ist Grundlage, nicht Zusatz: Die Statistik zählt nur anonym, wie oft ein Beitrag geöffnet oder abgespielt wird, nie von wem. Deine Daten bleiben in deiner Hand und lassen sich jederzeit exportieren.
+HySocial ist eine Feed-App für Bilder, Reels (9:16), Videos (16:9), Podcasts und kurze Gedanken, die du selbst hostest, am besten in Europa. Eine Instanz gehört einer Person: ein Konto, keine Follower, keine Likes, keine Kommentare, keine Empfehlungsalgorithmen. Besucher schauen und hören zu, abonnieren per RSS oder betten Beiträge auf ihren Seiten ein. Datenschutz ist Grundlage, nicht Zusatz: Die Statistik zählt nur anonym, wie oft ein Beitrag geöffnet oder abgespielt wird, nie von wem. Deine Daten bleiben in deiner Hand und lassen sich jederzeit exportieren.
 
-**Status:** Vorabversion 0.1.0, Repo privat, noch nicht getaggt. Bis zur Freigabe ist `1.0.0` nicht veröffentlicht, und einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
+**Status:** Vorabversion 0.1.0, Repo privat, noch nicht getaggt; die Feed-App (m4) ist umgesetzt, aber noch nicht freigegeben. Bis zur Freigabe ist `1.0.0` nicht veröffentlicht, und einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
 
 ## Funktionen
 
 Die Screenshots stammen aus der [Demo-Instanz](#demo-selbst-starten) „Stille Stunde“; alle Demo-Medien sind KI-generiert. Eine Übersicht aller Bilder steht in [docs/screenshots](docs/screenshots/README.md).
 
-### Vier Medientypen
+### Feed-App statt Raster
 
-Bilder, Reels (Hochformat), Videos und Podcast-Folgen, jeweils mit eigenem Bereich, Raster und Feed.
+HySocial ist mobil-first gebaut und fühlt sich wie eine App an: eine Tab-Leiste unten (Start, Feed, Gedanken, Mehr), auf dem Desktop als Seitenleiste. Die Startseite ist ein Mosaik der neuesten Beiträge mit Filter-Chips; der Feed zeigt Beiträge einzeln im Vollbild. Keine Likes, keine Kommentare, keine Follower, kein Empfehlungsalgorithmus: Die Reihenfolge ist immer neueste zuerst.
 
-![Bilder-Raster](docs/screenshots/02-bilder.png)
+|                                                      |                                                    |                                                          |                                                            |
+| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
+| ![Mobil: Start](docs/screenshots/01-mobil-start.png) | ![Mobil: Feed](docs/screenshots/02-mobil-feed.png) | ![Mobil: Podcast](docs/screenshots/05-mobil-podcast.png) | ![Mobil: Gedanken](docs/screenshots/06-mobil-gedanken.png) |
+
+Auf größeren Bildschirmen wächst das Layout mit (Tablet 820 Pixel, Desktop 1280 Pixel):
+
+![Desktop: Start](docs/screenshots/13-desktop-start.png)
+
+![Desktop: Feed](docs/screenshots/14-desktop-feed.png)
+
+### Reels, Videos, Bilder und Podcast
+
+Reels stehen immer im Format 9:16, Videos immer in 16:9; abweichende Quellen werden nie beschnitten, sondern mit Rand gezeigt. Jeder Typ hat einen eigenen Feed ([Bilder](docs/screenshots/04-mobil-bilder.png), Reels, Videos). Videos und Reels starten im Feed **stumm von selbst** (Autoplay, in den Einstellungen abschaltbar; bei reduzierter Bewegung oder Datensparmodus nie). Der Ton bleibt aus, bis ein Besucher ihn einschaltet.
+
+Der Podcast hat eine eigene Seite mit Cover und Folgenliste und einem vollen Player: Start, Pause, Stopp, 15 Sekunden zurück, 30 vor und **Tempo 0,5 bis 2,0**. Eine Folge ohne eigenes Cover zeigt das Cover des Podcasts.
+
+![Mobil: Videos](docs/screenshots/03-mobil-videos.png)
+
+### Gedanken (bis 200 Zeichen, abschaltbar)
+
+Gedanken sind Kurzbeiträge aus reinem Text, höchstens 200 Zeichen und 6 Zeilen, öffentlich, nur mit Link oder privat. Sie stehen im Tab „Gedanken“, im Mosaik und im Feed und haben je eine eigene Seite und einen RSS-Feed. In den Einstellungen lässt sich der ganze Bereich abschalten.
+
+|                                                                  |                                                          |
+| ---------------------------------------------------------------- | -------------------------------------------------------- |
+| ![Mobil: Gedanken-Liste](docs/screenshots/06-mobil-gedanken.png) | ![Mobil: Gedanke](docs/screenshots/07-mobil-gedanke.png) |
+
+### Verwaltung, mobil-first
+
+Die Verwaltung hat eine eigene Leiste (Medien, Sammlungen, „+“, Teilen, Mehr). Das „+“ öffnet ein Sheet: Foto oder Video hochladen, Kurzbeitrag schreiben, Podcast-Folge hinzufügen. Die Medienliste zeigt Kacheln mit Status und Sichtbarkeit.
+
+|                                                                   |                                                        |                                                                          |                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| ![Mobil: Medienliste](docs/screenshots/15-mobil-admin-medien.png) | ![Mobil: Neu](docs/screenshots/16-mobil-admin-neu.png) | ![Mobil: Gedanke schreiben](docs/screenshots/17-mobil-admin-gedanke.png) | ![Mobil: Einstellungen](docs/screenshots/18-mobil-admin-einstellungen.png) |
+
+![Desktop: Medienliste](docs/screenshots/19-desktop-admin-medien.png)
 
 ### Upload mit Fortsetzen und Verarbeitung im Hintergrund
 
 Dateien bis 4 GB (Standard `MAX_UPLOAD_MB`, einstellbar) laden per tus hoch; ein unterbrochener Upload setzt nach einem Neuladen fort. Ein eigener Worker-Prozess erzeugt mit ffmpeg und sharp die Web-Varianten und Vorschauen. Die Medienliste zeigt den Stand als Status.
 
-![Verwaltung: Upload und Medienliste](docs/screenshots/19-admin-medien.png)
-
 ### Vier Sichtbarkeitsstufen
 
 Jeder Beitrag ist öffentlich, nur per Link erreichbar, mit Passwort geschützt oder privat. Für Fremde antworten private und geschützte Beiträge gleich wie unbekannte Adressen: Die neutrale Seite verrät nicht, ob es den Beitrag gibt.
-
-![Beitrag bearbeiten: Sichtbarkeit, Tags, Statistik](docs/screenshots/20-admin-beitrag.png)
-
-![Neutrale Passwort-Seite](docs/screenshots/15-passwort.png)
-
-### Ruhige Ansicht, Reel-Vollbild ohne Autoplay
-
-Raster ohne Endlos-Feed („Mehr laden“ statt Scrollsog). Videos und Reels starten nie von selbst, laufen nicht in Schleife und springen am Ende nicht weiter. Das Reel-Vollbild bedient sich per Tasten (Pfeile, Leertaste, Escape).
-
-![Reel-Vollbild](docs/screenshots/04-reel-vollbild.png)
 
 ### Sammlungen
 
 Beiträge aller Typen lassen sich zu Sammlungen mit eigener Reihenfolge bündeln (öffentlich, nur per Link oder privat), jede öffentliche Sammlung hat einen eigenen Feed.
 
-![Sammlung mit Reihenfolge](docs/screenshots/12-sammlung.png)
-
-![Sammlung bearbeiten](docs/screenshots/22-admin-sammlung-bearbeiten.png)
+![Mobil: Sammlung](docs/screenshots/10-mobil-sammlung.png)
 
 ### Suche und Tags
 
 Die Suche durchsucht Titel, Beschreibungen und Tags öffentlicher Beiträge (SQLite FTS5). Tags führen zu eigenen Seiten.
 
-![Suche mit Treffern](docs/screenshots/13-suche.png)
+![Mobil: Suche](docs/screenshots/09-mobil-suche.png)
 
 ### Teilen: Link-Vorschau, oEmbed, Einbetten, RSS, Podcast-RSS
 
-Beitragsseiten tragen Open-Graph-Angaben und verweisen auf oEmbed. „Teilen“ zeigt Link, `<iframe>`-Einbettungscode (ohne Autoplay, ohne Cookies) und die passende Feed-Adresse. Feeds gibt es für alle Beiträge, je Typ und je öffentlicher Sammlung; `/feed/podcasts.xml` ist der Podcast-Feed. Wer einbetten darf, legst du fest: überall, nur bestimmte Seiten oder nirgends.
+Beitragsseiten tragen Open-Graph-Angaben und verweisen auf oEmbed. „Teilen“ zeigt Link, `<iframe>`-Einbettungscode (ohne Autoplay, ohne Cookies) und die passende Feed-Adresse. Feeds gibt es für alle Beiträge, je Typ, für Gedanken und je öffentlicher Sammlung; `/feed/podcasts.xml` ist der Podcast-Feed. Wer einbetten darf, legst du fest: überall, nur bestimmte Seiten oder nirgends.
 
-![Teilen-Dialog](docs/screenshots/10-teilen-dialog.png)
-
-![Teilen-Einstellungen](docs/screenshots/23-admin-teilen.png)
+![Teilen-Einstellungen](docs/screenshots/29-desktop-admin-teilen.png)
 
 ### Anonyme Statistik
 
 Gezählt werden nur Aufrufe und Wiedergaben je Beitrag und Tag, ohne IP-Adresse, Kennung oder Browserdaten. Nicht gezählt werden dein eigener Besuch, Einbettungen und bekannte Bots. Man kann die Zählung abschalten. Die Zahlen im Screenshot sind direkt in die Demo-Datenbank geschrieben, keine echten Besuche.
 
-![Verwaltung: Übersicht mit Statistik](docs/screenshots/18-admin-uebersicht.png)
+![Verwaltung: Übersicht mit Statistik](docs/screenshots/27-desktop-admin-uebersicht.png)
 
 ### Export, Import und Backups
 
-Der Export liefert ein offenes TAR-Archiv mit Originalen und allen Angaben (ohne Konto, Statistik und Schlüssel); der Import fügt hinzu und überschreibt nichts. Der Worker sichert die Datenbank täglich und behält die letzten 7 Sicherungen. Die Sicherung deckt keine Mediendateien ab, siehe [Backup](docs/de/backup.md).
+Der Export liefert ein offenes TAR-Archiv mit Originalen und allen Angaben einschließlich der Gedanken (ohne Konto, Statistik und Schlüssel); der Import fügt hinzu und überschreibt nichts. Die Archivversion bleibt 1: Ältere HySocial-Versionen verwerfen die Gedanken beim Import still. Der Worker sichert die Datenbank täglich und behält die letzten 7 Sicherungen. Die Sicherung deckt keine Mediendateien ab, siehe [Backup](docs/de/backup.md).
 
-![Daten: Export, Import, Sicherungen](docs/screenshots/24-admin-daten.png)
+![Daten: Export, Import, Sicherungen](docs/screenshots/28-desktop-admin-daten.png)
 
 ### Farbwelten und Dunkelmodus
 
 Drei Farbwelten für die ganze Instanz (Standard, Warm, Hoher Kontrast), je in Hell und Dunkel; Hell/Dunkel stellt jeder Besucher selbst ein.
 
-![Farbwelt Warm](docs/screenshots/31-farbwelt-warm.png)
+|                                                                       |                                                               |                                                                             |                                                            |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| ![Farbwelt Standard](docs/screenshots/23-mobil-farbwelt-standard.png) | ![Farbwelt Warm](docs/screenshots/24-mobil-farbwelt-warm.png) | ![Farbwelt Hoher Kontrast](docs/screenshots/25-mobil-farbwelt-kontrast.png) | ![Dunkelmodus](docs/screenshots/21-mobil-dunkel-start.png) |
 
-![Dunkelmodus](docs/screenshots/28-dunkel-beitrag.png)
-
-Weitere Ansichten: [Standard](docs/screenshots/30-farbwelt-standard.png), [Hoher Kontrast](docs/screenshots/32-farbwelt-kontrast.png), [dunkle Startseite](docs/screenshots/27-dunkel-start.png), [dunkle Verwaltung](docs/screenshots/29-dunkel-admin.png).
+Dunkel außerdem: [Gedanken](docs/screenshots/22-mobil-dunkel-gedanken.png).
 
 ### Barrierefreiheit
 
-Ziel ist WCAG 2.2 AA. Der automatische Lauf `pnpm a11y` (axe) prüfte 28 Ansichten in 3 Farbwelten, Hell und Dunkel und 3 Breiten: 504 Läufe ohne Verstoß; der Tastaturdurchlauf blieb ohne Verstoß (Stand 2026-11-19, [Bericht](docs/plans/e2e-ergebnis.md)). Automatik findet nur einen Teil der Probleme; dazu gibt es eine [manuelle Checkliste](docs/a11y-checklist.md). Bekannte Lücke: keine Untertitel für Videos (WCAG 1.2.2).
+Ziel ist WCAG 2.2 AA. Der automatische Lauf `pnpm a11y` (axe) prüfte beim Stand M3 28 Ansichten in 3 Farbwelten, Hell und Dunkel und 3 Breiten: 504 Läufe ohne Verstoß; der Tastaturdurchlauf blieb ohne Verstoß (Stand 2026-11-19, [Bericht](docs/plans/e2e-ergebnis.md)). Für die Oberfläche von m4 liegt noch kein eigener Bericht vor. Automatik findet nur einen Teil der Probleme; dazu gibt es eine [manuelle Checkliste](docs/a11y-checklist.md). Bekannte Lücke: keine Untertitel für Videos (WCAG 1.2.2).
 
 ### Deutsch und Englisch
 
@@ -98,21 +116,13 @@ Oberfläche und Feeds in Deutsch und Englisch; Besucher wechseln die Sprache im 
 
 Passkey oder Passwort, dazu Wiederherstellungscodes (jeder gilt einmal). Ein Passwort-Reset per Mail gibt es nur mit SMTP. Kein TOTP und kein zweiter Faktor. Sensible Aktionen verlangen eine erneute Bestätigung.
 
-![Anmeldung](docs/screenshots/17-login.png)
+![Anmeldung](docs/screenshots/26-desktop-login.png)
 
-![Einstellungen: Anmeldemöglichkeiten und Farbwelt](docs/screenshots/26-admin-einstellungen.png)
+![Einstellungen: Anmeldemöglichkeiten, Feed und Gedanken, Farbwelt](docs/screenshots/20-desktop-admin-einstellungen.png)
 
 ### Sicherheit
 
 Kurzfassung: Origin-Prüfung und CSRF-Token für alle ändernden Anfragen, Sitzungscookie `HttpOnly` und `SameSite=Strict`, Dateien nur über eine Route mit Rechteprüfung, Eingaben mit Zod geprüft, Frame-Schutz für Einbettungen. Eine interne Prüfrunde ([Bericht](docs/plans/sicherheitsrunde-ergebnis.md)) fand keine kritischen Befunde. Eine unabhängige Prüfung durch Dritte hat nicht stattgefunden. Meldeweg, Umfang und Grenzen: [SECURITY.md](SECURITY.md).
-
-### Mobil
-
-Alle Ansichten sind für schmale Bildschirme gebaut.
-
-|                                                      |                                                          |                                                                      |
-| ---------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| ![Mobil: Start](docs/screenshots/33-mobil-start.png) | ![Mobil: Beitrag](docs/screenshots/34-mobil-beitrag.png) | ![Mobil: Verwaltungsmenü](docs/screenshots/35-mobil-admin-menue.png) |
 
 ## Architektur
 
@@ -165,7 +175,7 @@ Ohne Docker, direkt aus dem Repo (Node 22, pnpm 11, `pnpm install`):
 pnpm demo:start    # baut bei Bedarf, startet API, Worker, Web und Proxy, legt beim ersten Start die Demo-Daten an
 ```
 
-Danach läuft die Demo unter <http://localhost:4300> (API 4301, Web 4302; ist ein Port belegt, nimmt das Skript den nächsten freien und zeigt ihn an). Zu sehen: Profil „Stille Stunde“, 7 Bilder, 3 Reels, 2 Videos, 2 Podcast-Folgen, alle vier Sichtbarkeitsstufen, drei Sammlungen und 30 Tage Beispielstatistik. E-Mail und Passwort stehen nach dem ersten Start in `demo/.data/credentials.txt` (nicht im Git, zufällig erzeugt). Anmelden unter `/login`.
+Danach läuft die Demo unter <http://localhost:4300> (API 4301, Web 4302; ist ein Port belegt, nimmt das Skript den nächsten freien und zeigt ihn an). Zu sehen: Profil „Stille Stunde“, 7 Bilder, 3 Reels, 2 Videos, 2 Podcast-Folgen (eine ohne eigenes Cover), 10 Gedanken, alle vier Sichtbarkeitsstufen, drei Sammlungen und 30 Tage Beispielstatistik. E-Mail und Passwort stehen nach dem ersten Start in `demo/.data/credentials.txt` (nicht im Git, zufällig erzeugt). Anmelden unter `/login`.
 
 ```sh
 pnpm demo:stop             # beendet die Prozesse, Daten bleiben
@@ -212,23 +222,24 @@ pnpm a11y          # axe-Prüfung und Tastaturdurchlauf gegen eine Testinstanz
 
 Weitere Dateien:
 
-| Datei                                                          | Inhalt                                                                                                                                       |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docs/STATUS.md](docs/STATUS.md)                               | Projektstand und offene Punkte                                                                                                               |
-| [docs/screenshots/README.md](docs/screenshots/README.md)       | Liste aller Screenshots                                                                                                                      |
-| [docs/a11y-checklist.md](docs/a11y-checklist.md)               | manuelle Barrierefreiheits-Prüfung zu `pnpm a11y`                                                                                            |
-| [docs/release.md](docs/release.md)                             | Release-Ablauf (release-please)                                                                                                              |
-| [docs/design/design-spec.md](docs/design/design-spec.md)       | Gestaltungsgrundlagen; dazu `m1-spec.md` bis `m3-spec.md`, `tokens.css` und die Textkataloge `copy.de.json`, `copy.en.json` im selben Ordner |
-| [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Pläne je Meilenstein und Prüfberichte (E2E, Rauchtests, Sicherheitsrunde)                                                                    |
-| [demo/README.md](demo/README.md)                               | Demo-Instanz                                                                                                                                 |
-| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Mitmachen, Sicherheitsmeldungen                                                                                                              |
+| Datei                                                          | Inhalt                                                                                                                                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/STATUS.md](docs/STATUS.md)                               | Projektstand und offene Punkte                                                                                                                                                        |
+| [docs/screenshots/README.md](docs/screenshots/README.md)       | Liste aller Screenshots                                                                                                                                                               |
+| [docs/a11y-checklist.md](docs/a11y-checklist.md)               | manuelle Barrierefreiheits-Prüfung zu `pnpm a11y`                                                                                                                                     |
+| [docs/release.md](docs/release.md)                             | Release-Ablauf (release-please)                                                                                                                                                       |
+| [docs/design/m4-spec.md](docs/design/m4-spec.md)               | Gestaltung der Feed-App (gilt); ersetzt `design-spec.md` und `m1-spec.md` bis `m3-spec.md` im selben Ordner, dazu `m4-tokens.css` und die Textkataloge `copy.de.json`, `copy.en.json` |
+| [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Pläne je Meilenstein und Prüfberichte (E2E, Rauchtests, Sicherheitsrunde)                                                                                                             |
+| [demo/README.md](demo/README.md)                               | Demo-Instanz                                                                                                                                                                          |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Mitmachen, Sicherheitsmeldungen                                                                                                                                                       |
 
 ## Status und bekannte Grenzen
 
-M0 bis M3 sind gebaut, die Endprüfung ist gelaufen (Stand [docs/STATUS.md](docs/STATUS.md): 843 Tests, Typecheck, Lint und Build grün; Browser-Runde und interne Sicherheitsrunde durch). Bis `v1.0.0` fehlt, was nur auf echter Hardware geht.
+M0 bis M3 sind gebaut, die Endprüfung ist gelaufen (Stand M3 laut [docs/STATUS.md](docs/STATUS.md): Typecheck, Lint und Build grün; Browser-Runde und interne Sicherheitsrunde durch). Die Feed-App (Phase 4, m4) ist umgesetzt, nicht freigegeben und nicht getaggt. Bis `v1.0.0` fehlt, was nur auf echter Hardware geht.
 
 **Noch nicht geprüft** (nicht als gesichert lesen):
 
+- Safari und iOS auf einem echten Gerät: Autoplay, Scrollverhalten und Player der Feed-App sind bisher nur in Chrome geprüft.
 - Passkey-Anmeldung mit einem echten Gerät (bisher nur mit virtuellem Authenticator im Browser).
 - Docker auf einem Linux-Server mit echter Domain und Let's-Encrypt-Zertifikat. Das Image ist nur als arm64 (Docker Desktop) gebaut und gestartet; amd64 (die CI baut es per QEMU) ist ungeprüft.
 - Der Installer im Image-Modus: Das Image wird erst nach der Freigabe veröffentlicht.

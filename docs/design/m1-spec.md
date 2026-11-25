@@ -1,3 +1,5 @@
+> **Ersetzt durch [m4-spec.md](m4-spec.md) (Stand 2026-11-25).** Die Verbote Overlay, Wischgesten und Scroll-Snap entfallen. Diese Datei bleibt nur als Verlauf stehen.
+
 # HySocial M1: Design-Spezifikation
 
 Gilt zusätzlich zu `design-spec.md` (M0). Alles dort Gesagte (Richtung, Bausteine, Zustände, Motion, Barrierefreiheit) bleibt bindend. Hier steht nur, was M1 neu braucht. Tokens: `tokens.css`. Texte: Schlüssel `media.*`, `upload.*`, `visibility.*`, `grid.*`, `player.*`, `reel.*`, `seo.*` in `copy.de.json` / `copy.en.json` (196 neue Schlüssel, identische Platzhalter). Der Programmierer kopiert die Dateien nach `packages/i18n`.

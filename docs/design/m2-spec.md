@@ -1,3 +1,5 @@
+> **Ersetzt durch [m4-spec.md](m4-spec.md) (Stand 2026-11-25).** Die Verbote Overlay, Wischgesten und Scroll-Snap entfallen. Diese Datei bleibt nur als Verlauf stehen.
+
 # HySocial M2: Design-Spezifikation (Teilen/Abonnieren)
 
 Gilt zusätzlich zu `design-spec.md` (M0) und `m1-spec.md`. Raster, `.btn`, `.notice`, `.chip`, `.dialog`, `.radio-card`, `.field`, `.icon-btn`, Chips, Sichtbarkeitswahl, Lösch-Dialog, MediaGrid, TypeNav bleiben bindend. Hier steht nur, was M2 neu braucht. Texte: Präfixe `collection.`, `share.`, `picker.`, `tag.`, `episode.`, `search.`, `embed.`, `feed.`, `site.` in `copy.de.json` / `copy.en.json` (identische Schlüssel und Platzhalter; zusätzlich `admin.navShare`, `admin.shareTitle`, `seo.*` siehe Textmapping). Der Programmierer kopiert die Dateien nach `packages/i18n`.

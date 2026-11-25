@@ -1,10 +1,22 @@
 # Projektstand HySocial
 
-Stand: 2026-11-19 (Endprüfung durch) · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
+Stand: 2026-11-25 (Phase 4, m4: Feed-App umgesetzt, nicht freigegeben) · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
 
-## Wo wir sind
+## Phase 4 (m4): Feed-App
 
-**M0 bis M3 sind gebaut, die Endprüfung ist gelaufen.** Rauchtests M1 bis M3 (HTTP), Browser-Runde
+Die Oberfläche ist auf eine mobil-erste Feed-App umgebaut (Spezifikation: `docs/design/m4-spec.md`, sie ersetzt `design-spec.md`, `m1-spec.md` bis `m3-spec.md`; deren Verbote Overlay, Wischgesten und Scroll-Snap entfallen). Umgesetzt und committet:
+
+- App-Shell mit Tab-Leiste (Start, Feed, Gedanken, Mehr; auf dem Desktop als Seitenleiste), neue Tokens, Mosaik-Startseite mit Filter-Chips.
+- Feed-Engine mit Reels (strikt 9:16), Videos (16:9) und Bildern, Autoplay stumm (schaltbar), Podcast-Seite mit Player und Tempo 0,5 bis 2,0.
+- Gedanken (Kurzbeiträge bis 200 Zeichen, abschaltbar): API, Liste, Einzelseite, Composer, Verwaltung, RSS `/feed/notes.xml`. Archivversion bleibt 1, `notes` im Export; ältere HySocial-Versionen verwerfen sie beim Import still.
+- Verwaltung mobil-first: Admin-Leiste, "+"-Sheet, Kachel-Medienliste.
+- Demo, Screenshots, README und Doku auf den neuen Stand gebracht (Schritt 9).
+
+Offen für m4: Abnahme und Freigabe durch Samuel, Test von Autoplay, `playsinline` und Scrollverhalten in Safari auf einem iPhone (bisher nur Chrome), keine Untertitel. Die Prüfzahlen im nächsten Abschnitt gelten für den Stand M3. Nicht getaggt, Version bleibt 0.1.0.
+
+## Stand M0 bis M3
+
+**M0 bis M3 sind gebaut, die Endprüfung (Stand 2026-11-19) ist gelaufen.** Rauchtests M1 bis M3 (HTTP), Browser-Runde
 (`pnpm a11y`: 504 axe-Läufe ohne Verstoß, Tastaturlauf ohne Verstoß, `pnpm e2e`: 31 Szenarien grün,
 Bericht `docs/plans/e2e-ergebnis.md`) und die Fable-Sicherheitsrunde (`docs/plans/sicherheitsrunde-ergebnis.md`,
 kein KRITISCH, drei Warnungen behoben und live nachgeprüft) sind durch. 843 Tests, Typecheck, Lint und

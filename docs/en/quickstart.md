@@ -67,6 +67,13 @@ Check: `docker compose ps` shows `app` and `worker` as `healthy`, and `curl http
 
 Signing in later: `/login`, with a recovery code `/login/recovery`.
 
+## Thoughts, autoplay and speed
+
+- **Thoughts** ("Gedanken") are plain-text short posts: 1 to 200 characters, at most 6 lines, no images. Visibility: public, link only or private. They appear in the "Thoughts" tab, mixed into the start page and the "All" feed, on their own page `/n/<id>` and in the feed `/feed/notes.xml`. You write them in the admin area through the "+" ("Write a short post").
+- **Can be switched off:** Under "Settings", "Feed and thoughts", "Show thoughts" hides the whole area. Tab, pages and feed are then unreachable (404); the texts stay stored and return when you switch it on again.
+- **Autoplay:** Videos and reels in the feed start muted as soon as they are in view; sound stays off until a visitor turns it on. The switch "Autoplay videos in the feed, muted" in the same settings turns this off, and a video then starts only after a tap. Visitors with reduced motion or data saver never get autoplay. Podcast episodes never start on their own.
+- **Speed:** The podcast player and the videos in the feed offer playback speeds from 0.5 to 2.0 (0.5, 0.75, 1, 1.25, 1.5, 1.75, 2). The choice is not saved.
+
 ## Status and known limits
 
 See the section "Status and known limits" in the [README](../../README.en.md#status-and-known-limits).

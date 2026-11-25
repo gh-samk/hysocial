@@ -65,6 +65,12 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 
 The link works once. If the instance is already set up it shows "already set up". Before setup, the `SETUP_TOKEN` from `.env` must appear exactly in the link (`/setup?token=...`).
 
+## Thoughts missing or videos do not start by themselves
+
+- The "Thoughts" tab, `/notes`, `/n/<id>` and `/feed/notes.xml` answer 404 while "Show thoughts" is off in the settings. Only the owner sees "Private" thoughts, and "Link only" thoughts appear in no list.
+- A thought is rejected above 200 characters (counted as Unicode characters, one emoji counts 1), above 6 lines or with control characters.
+- Autoplay is off when "Autoplay videos in the feed, muted" is off or the browser reports reduced motion or data saver. Sound never starts by itself. The behavior on iOS and Safari has not yet been tested on a device.
+
 ## Search finds nothing
 
 The search index is checked at API start and rebuilt if it differs ("Suchindex neu aufgebaut" in the log). Restarting `app` is enough. Only public, ready posts are found.
