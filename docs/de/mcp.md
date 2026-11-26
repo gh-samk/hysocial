@@ -4,7 +4,7 @@ HySocial kann von einem KI-Agenten außerhalb bedient werden, über das Model Co
 
 ## Freigabe und Schlüssel
 
-1. Verwaltung, Einstellungen, Reiter "KI-Zugang" (`/admin/settings?tab=ai`): Schalter "KI-Zugang erlauben" einschalten. Aus: die Adresse `/mcp` antwortet 404, alle Schlüssel sind wirkungslos.
+1. Verwaltung, Einstellungen, Reiter "KI-Zugang" (`/admin/settings?tab=ai`): Schalter "KI-Zugang erlauben" einschalten. Aus: die Adresse `/mcp` antwortet 404, alle Schlüssel sind wirkungslos. Der Schalter braucht nur deine Sitzung (mit CSRF-Schutz), kein Passwort.
 2. Einen Zugangsschlüssel erstellen: Name, Berechtigung, Ablauf (30, 90, 365 Tage oder nie) und dein Passwort zur Bestätigung. Der Schlüssel (`hsmcp_...`) wird **genau einmal** angezeigt. Gespeichert werden nur sein SHA-256 und die letzten 4 Zeichen. Höchstens 10 aktive Schlüssel.
 3. Widerrufen geht jederzeit und wirkt sofort.
 
@@ -37,7 +37,7 @@ Tweets haben höchstens 200 Zeichen wie in der Oberfläche. `search` findet nur 
 - **Klein:** `upload_media_small` mit Base64-Daten bis 5 MB (und höchstens `MAX_UPLOAD_MB`).
 - **Groß:** `upload_media_start` liefert `uploadUrl` und `uploadId`. Die Bytes gehen per `PUT` an `uploadUrl` mit demselben `Authorization: Bearer ...` und genauem `Content-Length`. Die Adresse gilt 15 Minuten, einmal und nur für diese Größe. Danach `upload_media_finish`.
 - Alles läuft durch dieselbe Pipeline wie dein Upload (Formatprüfung aus den Bytes, `MAX_UPLOAD_MB`, Worker, ffmpeg/sharp). Dateinamen werden nur als Titel verwendet.
-- Grenzen je Schlüssel: 20 neue Beiträge in 24 Stunden, 5 offene große Uploads. Bei knappem Speicher werden Uploads abgelehnt.
+- Grenzen je Schlüssel: 20 neue Beiträge in 24 Stunden (Medien und Tweets zusammen; gezählt wird jede erfolgreiche Anlage, Löschen setzt den Zähler nicht zurück), 5 offene große Uploads. Bei knappem Speicher werden Uploads abgelehnt.
 
 ## Konfiguration im Client
 

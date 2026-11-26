@@ -122,7 +122,7 @@ Also dark: [tweets](docs/screenshots/20-mobil-dunkel-tweets.png), [reel](docs/sc
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. At the m5 state the automated run `pnpm a11y` (axe) checked 47 views (public pages, admin area, all settings tabs) in 3 color schemes, light and dark, and 3 widths: 846 runs without a violation; the keyboard walkthrough also had none (as of 2026-11-26). The report for the M3 state is [docs/plans/e2e-ergebnis.md](docs/plans/e2e-ergebnis.md) (in German). Automation finds only part of the problems; there is a [manual checklist](docs/a11y-checklist.md). Known gap: no captions for videos (WCAG 1.2.2).
+The target is WCAG 2.2 AA. At the m5 state the automated run `pnpm a11y` (axe) checked 47 views (public pages, admin area, all settings tabs) in 3 color schemes, light and dark, and 3 widths: 828 runs without a violation; the keyboard walkthrough also had none (as of 2026-11-26). The report for the M3 state is [docs/plans/e2e-ergebnis.md](docs/plans/e2e-ergebnis.md) (in German). Automation finds only part of the problems; there is a [manual checklist](docs/a11y-checklist.md). Known gap: no captions for videos (WCAG 1.2.2).
 
 ### German and English
 

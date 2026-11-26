@@ -6,6 +6,7 @@ import {
   ArchiveError,
   manifestEntry,
   MAX_POSTER_B64,
+  PUBLIC_ID,
   README_NAME,
   writeArchive,
   type TarFile,
@@ -54,6 +55,14 @@ export async function missingOriginal(db: Db, storage: Storage): Promise<string 
   }
   return null;
 }
+
+/** publicId der ersten Notiz, die das Manifest-Schema ablehnen würde, sonst null (sonst bräche der Strom nach dem Header ab). Abgelehnt statt übersprungen, damit das Backup nie still Daten verliert. */
+export const invalidNote = (db: Db): string | null =>
+  db
+    .select({ publicId: note.publicId })
+    .from(note)
+    .all()
+    .find((n) => !PUBLIC_ID.test(n.publicId))?.publicId ?? null;
 
 /**
  * Die Originale werden zweimal gelesen: erst hashen (das Manifest steht vorn im Archiv und braucht die SHA-256),

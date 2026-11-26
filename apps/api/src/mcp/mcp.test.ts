@@ -3,7 +3,17 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiActivity, aiToken, job, media, mediaTag, note, purgeAi } from "@hysocial/db";
+import {
+  aiActivity,
+  aiToken,
+  collection,
+  job,
+  media,
+  mediaTag,
+  note,
+  owner,
+  purgeAi,
+} from "@hysocial/db";
 import { fixture } from "../media/test-fixture.ts";
 import { env, ORIGIN, OWNER } from "../test-helpers.ts";
 import { uploadDir } from "../uploads.ts";
@@ -358,6 +368,49 @@ describe("Entwürfe", () => {
       expect((await t.call(token, "upload_media_small", args)).isError).toBe(false);
     expect((await t.call(token, "upload_media_small", args)).data.error).toBe("daily_upload_limit");
   }, 30_000);
+
+  it("Tageslimit zählt Notizen mit und lässt sich durch Löschen nicht umgehen", async () => {
+    const t = await setup();
+    const { token } = await t.mint("publish");
+    const args = {
+      type: "video",
+      filename: "a.mp4",
+      mimeType: "video/mp4",
+      dataBase64: MP4.toString("base64"),
+    };
+    const first = (await t.call(token, "create_note", { text: "n" })).data;
+    for (let i = 0; i < 19; i++)
+      expect((await t.call(token, "upload_media_small", args)).isError).toBe(false);
+    expect((await t.call(token, "delete_note", { id: first.id })).data).toEqual({ deleted: true });
+    const mid = t.db.select().from(media).all()[0]!.id;
+    await t.call(token, "delete_media", { id: mid, confirm: true });
+    expect((await t.call(token, "create_note", { text: "x" })).data.error).toBe(
+      "daily_upload_limit",
+    );
+    expect((await t.call(token, "upload_media_small", args)).data.error).toBe("daily_upload_limit");
+  }, 30_000);
+
+  it("list_collections zeigt nur Sammlungen des Besitzers", async () => {
+    const t = await setup();
+    const { token } = await t.mint("read");
+    const now = new Date();
+    t.db
+      .insert(owner)
+      .values({ id: "o2", name: "X", email: "x@example.org", createdAt: now })
+      .run();
+    t.db
+      .insert(collection)
+      .values({
+        id: "c2",
+        ownerId: "o2",
+        publicId: "aaaaaaaaaaaaaaaa",
+        title: "Fremd",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+    expect((await t.call(token, "list_collections")).data.items).toEqual([]);
+  });
 
   it("großer Upload: start, PUT (einmalig, genaue Länge, nur eigener Schlüssel), finish", async () => {
     const t = await setup();

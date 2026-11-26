@@ -366,6 +366,27 @@ describe("Export", () => {
     expect((await i.send("GET", `/api/export/download?ticket=${tk}`)).status).toBe(404);
   });
 
+  it("Notiz mit nicht konformer publicId: 409 invalid_note vor dem Strom", async () => {
+    const i = await instance();
+    await i.add();
+    const at = new Date();
+    i.db
+      .insert(note)
+      .values({
+        id: randomUUID(),
+        ownerId: i.db.select().from(media).get()!.ownerId,
+        publicId: "KAPUTT",
+        body: "x",
+        visibility: "private",
+        createdAt: at,
+        updatedAt: at,
+      })
+      .run();
+    const res = await i.send("GET", `/api/export/download?ticket=${await ticket(i)}`);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_note", publicId: "KAPUTT" });
+  });
+
   it("Ticket-Antwort ist no-store; mehr als 5 Tickets pro Stunde: 429", async () => {
     const i = await instance();
     const first = await i.send("POST", "/api/export/ticket");
