@@ -4,8 +4,8 @@ import { mkdir, open, rm, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { and, eq, gte, sql } from "drizzle-orm";
-import { job, media, mediaTag, type Db } from "@hysocial/db";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { aiActivity, job, media, mediaTag, type Db } from "@hysocial/db";
 import { publicId } from "../media/domain.ts";
 import { UUID } from "../media/shared.ts";
 import { normalizeTags } from "../share/domain.ts";
@@ -57,15 +57,20 @@ export function checkMeta(type: Type, m: MetaIn) {
   return tags;
 }
 
-/** Höchstens UPLOADS_PER_DAY neue Medien je Schlüssel in 24 Stunden (zählt in der DB, nicht im Rate-Limit-Fenster von 1 h). */
+/**
+ * Höchstens UPLOADS_PER_DAY neue Beiträge (Medien und Notizen) je Schlüssel in 24 Stunden. Gezählt wird im Aktivitätsprotokoll
+ * (erfolgreiche Anlege-Aufrufe), nicht in den Beitragstabellen: Löschen eigener Entwürfe umgeht das Limit so nicht.
+ */
 export function checkQuota(db: Db, token: AiToken) {
   const n = db
     .select({ n: sql<number>`count(*)` })
-    .from(media)
+    .from(aiActivity)
     .where(
       and(
-        eq(media.createdByTokenId, token.id),
-        gte(media.createdAt, new Date(Date.now() - 86_400_000)),
+        eq(aiActivity.tokenId, token.id),
+        eq(aiActivity.result, "ok"),
+        inArray(aiActivity.tool, ["upload_media_small", "upload_media_start", "create_note"]),
+        gte(aiActivity.at, new Date(Date.now() - 86_400_000)),
       ),
     )
     .get()!.n;

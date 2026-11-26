@@ -11,7 +11,7 @@ import { claim } from "../http.ts";
 import { headerReauth, type createReauth, type AuthVars } from "../reauth.ts";
 import { csrfValid, currentSession, type SessionEnv } from "../session.ts";
 import type { UploadsEnv } from "../uploads.ts";
-import { exportArchive, missingOriginal } from "./export.ts";
+import { exportArchive, invalidNote, missingOriginal } from "./export.ts";
 import { importArchive, SpaceError } from "./import.ts";
 
 export type OpsEnv = SessionEnv &
@@ -111,6 +111,8 @@ export function opsRoutes(
     // Fehlt ein Original, brach der Strom sonst mitten in der Datei ab; das Ticket ist verbraucht, ein neues Ticket nach der Reparatur.
     const missing = await missingOriginal(db, storage);
     if (missing) return c.json({ error: "missing_original", publicId: missing }, 409, NO_STORE);
+    const badNote = invalidNote(db);
+    if (badNote) return c.json({ error: "invalid_note", publicId: badNote }, 409, NO_STORE);
     const release = exporting.take();
     const stream = Readable.from(exportArchive(db, storage, appVersion));
     stream.once("close", release); // auch bei Abbruch des Clients

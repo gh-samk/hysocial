@@ -4,7 +4,7 @@ HySocial can be operated by an external AI agent through the Model Context Proto
 
 ## Approval and keys
 
-1. Admin, Settings, "AI access": turn on "Allow AI access". Off: `/mcp` answers 404 and all keys are ineffective.
+1. Admin, Settings, "AI access": turn on "Allow AI access". Off: `/mcp` answers 404 and all keys are ineffective. The switch needs only your session (with CSRF protection), no password.
 2. Create an access key: name, permission, expiry (30, 90, 365 days or never) and your password to confirm. The key (`hsmcp_...`) is shown **exactly once**. Only its SHA-256 and the last 4 characters are stored. At most 10 active keys.
 3. You can revoke a key at any time; it takes effect immediately.
 
@@ -37,7 +37,7 @@ Tweets have at most 200 characters, as in the interface. `search` finds public, 
 - **Small:** `upload_media_small` with base64 data up to 5 MB (and at most `MAX_UPLOAD_MB`).
 - **Large:** `upload_media_start` returns `uploadUrl` and `uploadId`. Send the bytes with `PUT` to `uploadUrl`, using the same `Authorization: Bearer ...` and an exact `Content-Length`. The URL is valid for 15 minutes, once, for that size only. Then call `upload_media_finish`.
 - Everything goes through the same pipeline as your own uploads (format check from the bytes, `MAX_UPLOAD_MB`, worker, ffmpeg/sharp). File names are only used as titles.
-- Limits per key: 20 new items in 24 hours, 5 open large uploads. With little free space, uploads are refused.
+- Limits per key: 20 new items in 24 hours (media and tweets together; every successful creation counts, deleting does not reset the counter), 5 open large uploads. With little free space, uploads are refused.
 
 ## Client configuration
 

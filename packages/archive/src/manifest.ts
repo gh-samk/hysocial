@@ -12,7 +12,7 @@ export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 const MAX_AVATAR_B64 = 4 * 1024 * 1024;
 /** Eigenes Titelbild (JPEG 1280x720 bzw. 720x1280, meist 100 bis 400 KB) als Base64. */
 export const MAX_POSTER_B64 = 1_500_000;
-const PUBLIC_ID = /^[a-z2-7]{16}$/;
+export const PUBLIC_ID = /^[a-z2-7]{16}$/;
 const FILE_PATH = /^media\/[a-z2-7]{16}\/original\.[a-z0-9]{1,5}$/;
 
 /** Einzig erlaubte Dateinamen im Archiv außer manifest.json: README.txt und Originale. */

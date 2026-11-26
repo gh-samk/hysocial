@@ -122,7 +122,7 @@ Dunkel außerdem: [Tweets](docs/screenshots/20-mobil-dunkel-tweets.png), [Reel](
 
 ### Barrierefreiheit
 
-Ziel ist WCAG 2.2 AA. Der automatische Lauf `pnpm a11y` (axe) prüfte beim Stand m5 47 Ansichten (Öffentliches, Verwaltung, alle Einstellungs-Reiter) in 3 Farbwelten, Hell und Dunkel und 3 Breiten: 846 Läufe ohne Verstoß; der Tastaturdurchlauf blieb ohne Verstoß (Stand 2026-11-26). Der Bericht zum Stand M3 steht in [docs/plans/e2e-ergebnis.md](docs/plans/e2e-ergebnis.md). Automatik findet nur einen Teil der Probleme; dazu gibt es eine [manuelle Checkliste](docs/a11y-checklist.md). Bekannte Lücke: keine Untertitel für Videos (WCAG 1.2.2).
+Ziel ist WCAG 2.2 AA. Der automatische Lauf `pnpm a11y` (axe) prüfte beim Stand m5 47 Ansichten (Öffentliches, Verwaltung, alle Einstellungs-Reiter) in 3 Farbwelten, Hell und Dunkel und 3 Breiten: 828 Läufe ohne Verstoß; der Tastaturdurchlauf blieb ohne Verstoß (Stand 2026-11-26). Der Bericht zum Stand M3 steht in [docs/plans/e2e-ergebnis.md](docs/plans/e2e-ergebnis.md). Automatik findet nur einen Teil der Probleme; dazu gibt es eine [manuelle Checkliste](docs/a11y-checklist.md). Bekannte Lücke: keine Untertitel für Videos (WCAG 1.2.2).
 
 ### Deutsch und Englisch
 

@@ -29,6 +29,7 @@ import { ToolError } from "./errors.ts";
 import type { AiToken } from "./tokens.ts";
 import {
   checkMeta,
+  checkQuota,
   SMALL_MAX_BYTES,
   uploadFinish,
   uploadSmall,
@@ -361,6 +362,7 @@ export const TOOLS: Tool[] = [
       const rows = c.db
         .select()
         .from(collection)
+        .where(eq(collection.ownerId, c.token.ownerId))
         .orderBy(asc(collection.createdAt), asc(collection.id))
         .all();
       return {
@@ -519,6 +521,7 @@ export const TOOLS: Tool[] = [
     (a, c) => {
       const body = normalizeNote(a.text);
       if (!body) throw new ToolError("invalid_arguments");
+      checkQuota(c.db, c.token);
       const now = new Date();
       const row = c.db
         .insert(note)
