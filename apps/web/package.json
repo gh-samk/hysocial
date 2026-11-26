@@ -10,10 +10,10 @@
     "typecheck": "astro check"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.13",
+    "@astrojs/node": "^11.1.14",
     "@astrojs/react": "^7.1.9",
     "@simplewebauthn/browser": "^14.0.0",
-    "astro": "^7.4.12",
+    "astro": "^7.4.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "@hysocial/i18n": "workspace:*",
