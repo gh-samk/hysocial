@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de" data-skin="standard">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HySocial M5 Mockups: Übersicht aller Ansichten</title>
+    <link rel="stylesheet" href="../m5-tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 400 var(--text-sm) / 1.5 var(--font-sans); background: var(--sunken); color: var(--text); height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4); background: var(--bg); border-bottom: 1px solid var(--border); }
+      header b { font-size: var(--text-base); letter-spacing: var(--tracking-tight); }
+      .grp { display: inline-flex; align-items: center; gap: var(--space-2); }
+      .grp > span { color: var(--text-muted); font-size: var(--text-xs); }
+      .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
+      .seg button { min-height: var(--tap); padding: 0 var(--space-3); border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+      .seg button + button { border-left: 1px solid var(--border); }
+      .seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+      :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+      .lnk { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent); font-weight: 600; text-decoration: none; }
+      .wrap { display: grid; grid-template-columns: 17rem 1fr; min-height: 0; }
+      nav { overflow-y: auto; padding: var(--space-3); background: var(--bg); border-right: 1px solid var(--border); }
+      nav h2 { margin: var(--space-4) var(--space-2) var(--space-1); font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+      nav h2:first-child { margin-top: 0; }
+      nav a { display: block; padding: var(--space-2) var(--space-2); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; min-height: var(--tap); line-height: 28px; }
+      nav a:hover { background: var(--hover); }
+      nav a[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+      main { overflow: auto; padding: var(--space-4); display: flex; justify-content: center; align-items: flex-start; }
+      .frame { position: relative; flex: none; background: var(--bg); box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-2); border-radius: var(--radius-md); overflow: hidden; }
+      .frame iframe { border: 0; display: block; transform-origin: 0 0; background: var(--bg); }
+      .cap { text-align: center; color: var(--text-muted); font-size: var(--text-xs); margin-top: var(--space-2); }
+      @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } nav { max-height: 11rem; border-right: 0; border-bottom: 1px solid var(--border); } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>HySocial M5 Mockups</b>
+      <div class="grp"><span>Gerät</span><div class="seg" id="dev" role="group" aria-label="Gerät"><button data-d="390" aria-pressed="true">Mobil 390</button><button data-d="820">Tablet 820</button><button data-d="1280">Desktop 1280</button></div></div>
+      <div class="grp"><span>Darstellung</span><div class="seg" id="theme" role="group" aria-label="Darstellung"><button data-v="light" aria-pressed="true">Hell</button><button data-v="dark">Dunkel</button></div></div>
+      <div class="grp"><span>Sprache</span><div class="seg" id="lang" role="group" aria-label="Sprache"><button data-v="de" aria-pressed="true">DE</button><button data-v="en">EN</button></div></div>
+      <div class="grp"><span>Konto</span><div class="seg" id="owner" role="group" aria-label="Konto"><button data-v="1" aria-pressed="true">Angemeldet</button><button data-v="0">Besucher</button></div></div>
+      <a class="lnk" id="solo" href="app.html" target="_blank" rel="noopener">App allein öffnen</a>
+    </header>
+    <div class="wrap">
+      <nav id="views" aria-label="Ansichten"></nav>
+      <main id="stage"><div><div class="frame" id="frame"><iframe id="f" title="Mockup"></iframe></div><p class="cap" id="cap"></p></div></main>
+    </div>
+    <script>
+      const VIEWS = [
+        ["Öffentlich"],
+        ["Start, Alles (Kategorie-Reihen)", "#/"], ["Start, Filter Bilder", "#/feed/image"], ["Start, Filter Reels", "#/feed/reel"], ["Start, Filter Videos", "#/feed/video"], ["Start, Filter Podcasts", "#/feed/podcast"], ["Start, Filter Tweets", "#/feed/note"],
+        ["Tweets, Liste", "#/notes"], ["Tweet, Einzelseite", "#/n/n-nebel"], ["Podcast-Seite mit Player", "#/podcast"], ["Mehr", "#/more"],
+        ["Suche, Treffer", "#/search?q=wellen"], ["Suche, Startzustand", "#/search"], ["Sammlungen, Liste", "#/collections"], ["Sammlung, Detail", "#/c/ruhige-momente"],
+        ["Einzelbild 3:2", "#/p/nebel"], ["Einzelbild 9:16", "#/p/markt"], ["Einzelbild 1:1", "#/p/laub"], ["Einzelbild 16:9", "#/p/bergpfad"], ["Einzelbild 4:3", "#/p/altstadt"], ["Einzelbild 5:4", "#/p/kaffee-bild"],
+        ["Anmeldung", "#/login"], ["Anmeldung, Fehler", "#/login?state=error"], ["Wiederherstellung", "#/recovery"], ["Passwort zurücksetzen", "#/reset"], ["Einrichtung", "#/setup"], ["Einrichtung, Passwort (stark, passt)", "#/setup?step=2&pw=match"], ["Passwort neu (Reset, nicht gleich)", "#/reset?state=new&pw=mismatch"],
+        ["Menüs und Sheets"],
+        ["Account-Menü (angemeldet)", "#/?open=menu"], ["Account-Menü (Besucher)", "#/?open=menu", { owner: 0 }], ["Such-Overlay", "#/?open=search"], ["Tempo-Sheet", "#/feed/reel?open=speed"], ["Teilen-Sheet", "#/feed/video?open=share"], ["Einbetten-Dialog", "#/feed/video?open=embed"], ["Info-Sheet (Foto)", "#/feed/image?open=info"], ["Tweet schreiben", "#/notes?open=compose"], ["„+“-Sheet", "#/admin?open=new"],
+        ["Verwaltung"],
+        ["Übersicht, Dashboard", "#/admin"], ["Beiträge, Liste", "#/admin/media"], ["Hochladen", "#/admin/upload"], ["Beitrag bearbeiten", "#/admin/media/wellen"], ["Titelbild, Reel automatisch", "#/admin/media/wellen?poster=auto"], ["Titelbild, Video eigenes Bild", "#/admin/media/waldweg?poster=custom"], ["Titelbild, lädt", "#/admin/media/waldweg?poster=loading"], ["Titelbild, Fehler Format", "#/admin/media/waldweg?poster=errformat"], ["Titelbild, Fehler zu groß", "#/admin/media/waldweg?poster=errbig"], ["Titelbild, Fehler zu klein", "#/admin/media/wellen?poster=errsmall"], ["Titelbild, Seitenverhältnis weicht ab", "#/admin/media/waldweg?poster=ratio"], ["Tweets, Verwaltung", "#/admin/notes"], ["Sammlungen, Verwaltung", "#/admin/collections"],
+        ["Teilen und Feeds", "#/admin/share"], ["Statistik", "#/admin/stats"], ["Daten", "#/admin/data"], ["Daten, S3-Speicherort ungespeichert", "#/admin/data?bk=s3"], ["Daten, S3 Verbindung ok", "#/admin/data?bk=ok"], ["Daten, S3 Fehler", "#/admin/data?bk=error"], ["Einstellungen, Instanz", "#/admin/settings?tab=instance"], ["Einstellungen, Darstellung und Sprache", "#/admin/settings?tab=look"], ["Einstellungen, Sicherheit", "#/admin/settings?tab=security"], ["Passwort, zu kurz", "#/admin/settings?tab=security&pw=short"], ["Passwort, schwach", "#/admin/settings?tab=security&pw=weak"], ["Passwort, okay", "#/admin/settings?tab=security&pw=ok"], ["Passwort, stark + stimmt nicht", "#/admin/settings?tab=security&pw=mismatch"], ["Passwort, stark + stimmt überein", "#/admin/settings?tab=security&pw=match"], ["Verwaltung, Mehr (mobil)", "#/admin/more"],
+        ["Inhaltsarten, Podcasts und Tweets aus (Start)", "#/", { off: "podcast,note" }], ["Inhaltsarten, Einstellungen", "#/admin/settings?tab=instance"], ["Inhaltsarten, Podcast-Route aus", "#/podcast", { off: "podcast" }],
+      ];
+      const st = { d: 390, theme: "light", lang: "de", owner: "1", i: 1, ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+      st.d = Number(st.d); st.i = Number(st.i);
+      const H = { 390: 844, 820: 1100, 1280: 800 };
+      const $ = (s) => document.querySelector(s);
+      $("#views").innerHTML = VIEWS.map((v, i) => (v.length === 1 ? `<h2>${v[0]}</h2>` : `<a href="#i=${i}" data-i="${i}">${v[0]}</a>`)).join("");
+      function src() {
+        const v = VIEWS[st.i];
+        const o = v[2]?.owner ?? st.owner;
+        return `app.html?v=${st.i}&theme=${st.theme}&lang=${st.lang}&owner=${o}${v[2]?.off ? "&off=" + v[2].off : ""}${v[1]}`;
+      }
+      function apply(reload = true) {
+        const w = st.d, h = H[w];
+        const avail = $("#stage").clientWidth - 32;
+        const sc = Math.min(1, avail / w);
+        const f = $("#f");
+        f.style.width = w + "px"; f.style.height = h + "px"; f.style.transform = `scale(${sc})`;
+        $("#frame").style.width = w * sc + "px"; $("#frame").style.height = h * sc + "px";
+        if (reload) { f.src = src(); $("#solo").href = src(); }
+        $("#cap").textContent = `${VIEWS[st.i][0]}: ${w} x ${h} px${sc < 1 ? `, Anzeige ${Math.round(sc * 100)} %` : ""}`;
+        document.querySelectorAll("#views a").forEach((a) => a.setAttribute("aria-current", String(Number(a.dataset.i) === st.i)));
+        document.querySelectorAll("#dev button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.d) === w)));
+        for (const k of ["theme", "lang", "owner"]) document.querySelectorAll(`#${k} button`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === st[k])));
+        document.documentElement.setAttribute("data-theme", st.theme);
+        history.replaceState(null, "", `#i=${st.i}&d=${st.d}&theme=${st.theme}&lang=${st.lang}&owner=${st.owner}`);
+      }
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest("#views a"), b = e.target.closest("button");
+        if (a) { e.preventDefault(); st.i = Number(a.dataset.i); apply(); }
+        else if (b?.dataset.d) { st.d = Number(b.dataset.d); apply(); }
+        else if (b?.dataset.v) { st[b.closest(".seg").id] = b.dataset.v; apply(); }
+      });
+      addEventListener("resize", () => apply(false));
+      apply();
+    </script>
+  </body>
+</html>
