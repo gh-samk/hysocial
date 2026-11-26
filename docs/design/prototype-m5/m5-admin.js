@@ -6,6 +6,9 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const D = (d, h = 9) => new Date(2026, 10, d, h, 0);
   const EXTRA = [
+    { id: "ki-1", type: "image", title: "Hafen im Morgenlicht", ai: true, vis: "private", date: new Date(2026, 10, 25, 8, 2), src: "bild-werkbank.jpg", ar: 4 / 3, key: "Claude Desktop" },
+    { id: "ki-2", type: "video", title: "Zugfahrt, Schnitt 2", ai: true, vis: "private", date: new Date(2026, 10, 25, 7, 41), src: "video-zugfahrt.mp4", dur: "1:48", key: "Claude Desktop" },
+    { id: "ki-3", type: "podcast", title: "Folge 3: Entwurf", ai: true, vis: "private", date: new Date(2026, 10, 24, 22, 15), src: "folge-2.mp3", cover: null, dur: "0:03", key: "Claude Desktop" },
     { id: "sonnenaufgang", type: "video", title: "Sonnenaufgang am Hafen", status: "processing", pct: 62, vis: "private", date: D(25, 11), src: "video-zugfahrt.mp4", dur: "3:40" },
     { id: "trailer", type: "podcast", title: "Podcast-Trailer", status: "processing", pct: 18, vis: "private", date: D(25, 10), src: "folge-1.mp3", cover: null, dur: "1:05" },
     { id: "hochzeit", type: "video", title: "Hochzeit_final_v3.avi", status: "failed", vis: "private", date: D(24, 18), src: "video-zugfahrt.mp4", dur: "-" },
@@ -13,16 +16,18 @@
   const POSTS = () => ITEMS.filter((i) => i.type !== "note").concat(EXTRA).sort((a, b) => b.date - a.date);
   const pill = (k, i, txt) => `<span class="pill ${k}">${ic(i)}${esc(txt)}</span>`;
   const visPill = (v) => ({ public: pill("ok", "world", t("visibility.public")), unlisted: pill("", "link", t("visibility.unlisted")), private: pill("", "lock", t("visibility.private")) })[v];
-  const statusPill = (it) => (it.status === "processing" ? pill("warn", "hourglass-low", t("media.statusProcessing")) : it.status === "failed" ? pill("bad", "alert-triangle", t("media.statusFailed")) : visPill(it.vis));
+  const statusPill = (it) => (it.ai ? pill("acc", "robot", t("ai.draftPill")) : it.status === "processing" ? pill("warn", "hourglass-low", t("media.statusProcessing")) : it.status === "failed" ? pill("bad", "alert-triangle", t("media.statusFailed")) : visPill(it.vis));
   const phead = (title, icon, acts = "", opts = {}) =>
     `<div class="phead"><div class="ttl">${opts.back ? `<a class="iconbtn" href="${opts.back}" data-tip="${esc(t("app.back"))}" aria-label="${esc(t("app.back"))}">${ic("arrow-left")}</a>` : ""}<h1>${opts.back ? "" : ic(icon)}${esc(title)}</h1></div><div class="acts">${acts}</div>${opts.sub ? `<p class="sub">${esc(opts.sub)}</p>` : ""}</div>`;
   const btn = (cls, icon, label, attrs = "") => `<button class="btn ${cls}" type="button" ${attrs}>${icon ? ic(icon) : ""}${esc(label)}</button>`;
   const ibtn = (icon, label, attrs = "", cls = "") => `<button class="iconbtn ${cls}" type="button" ${attrs} data-tip="${esc(label)}" aria-label="${esc(label)}">${ic(icon)}</button>`;
   const ilink = (icon, label, href, cls = "") => `<a class="iconbtn ${cls}" href="${href}" data-tip="${esc(label)}" aria-label="${esc(label)}">${ic(icon)}</a>`;
-  const thumbEl = (it) =>
+  const thumbEl = (it) => (it.ai ? `<span class="thw">${thumbEl0(it)}<i class="aib" title="${esc(t("ai.fromAi"))}">${ic("robot", "ic-sm")}</i></span>` : thumbEl0(it));
+  const thumbEl0 = (it) =>
     it.status ? `<span class="th">${ic(it.status === "failed" ? "alert-triangle" : "hourglass-low")}</span>` : it.type === "image" || it.type === "podcast" || window.M5.posterOf(it) ? `<img class="th" src="${thumb(it)}" alt="" loading="lazy" width="48" height="48" />` : `<video class="th" src="${thumb(it)}" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video>`;
   const meta = (it) => `<span class="m">${ic(TYPEICON[it.type])}${esc(typeName(it.type))}<span aria-hidden="true">·</span>${fmtDate(it.date)}${it.dur && it.dur !== "-" ? `<span aria-hidden="true">·</span>${it.dur}` : ""}</span>`;
   const rowActs = (it) =>
+    it.ai ? `<div class="rowacts">${ilink("eye", t("ai.review"), "#/admin/media/" + it.id)}${ilink("pencil", t("media.rowEdit"), "#/admin/media/" + it.id)}${ibtn("world-upload", t("ai.publish"), `data-act="aipub" data-id="${it.id}"`)}${ibtn("trash", t("ai.discard"), `data-act="aidisc" data-id="${it.id}"`, "danger")}</div>` :
     `<div class="rowacts">${ilink("pencil", t("media.rowEdit"), "#/admin/media/" + it.id)}${it.status ? ibtn("external-link", t("media.rowView"), "disabled") : ilink("external-link", t("media.rowView"), window.M5.cardHref(it))}${it.status === "failed" ? ibtn("refresh", t("media.retry"), `data-act="retry" data-id="${it.id}"`) : ibtn("link", t("visibility.copyLink"), `data-act="copy" data-v="https://stille-stunde.example/p/${it.id}"`)}${ibtn("trash", t("media.rowDelete"), `data-act="del" data-id="${it.id}"`, "danger")}</div>`;
   const copyField = (id, label, val, hint) =>
     `<div class="field"><label for="${id}">${esc(label)}</label><div class="copyfield"><input class="input" id="${id}" readonly value="${val}" />${ibtn("copy", t("share.copy"), `data-act="copy" data-v="${val}"`, "")}</div>${hint ? `<p class="help">${esc(hint)}</p>` : ""}</div>`;
@@ -32,7 +37,8 @@
   /* ---------- Uebersicht ---------- */
   function dashboard() {
     const recent = POSTS().filter((i) => !i.status).slice(0, 5);
-    const proc = EXTRA;
+    const DR = EXTRA.filter((x) => x.ai);
+    const proc = EXTRA.filter((x) => x.status);
     const LIVE = POSTS().filter((i) => !i.status && i.vis === "public");
     const qa = [
       ["photo-up", "newSheet.media", "newSheet.mediaHelp", `data-act="newgo" data-v="#/admin/upload"`],
@@ -42,6 +48,7 @@
     ];
     return `<div class="apage">${phead(t("adminNav.overview"), "layout-dashboard", `${ilink("external-link", t("adminBar.toSite"), "#/", "no-md")}<a class="btn btn-secondary only-md" href="#/">${ic("external-link")}${esc(t("adminBar.toSite"))}</a>`, { sub: t("dash.sub") })}
       <div class="grid12">
+        ${DR.length ? `<a class="notice acc s12" href="#/admin/media?ai=1" style="grid-column:span 12;align-items:center;color:var(--text);background:var(--accent-soft);border-color:var(--accent)">${ic("robot")}<span style="flex:1"><b>${esc(t(DR.length === 1 ? "dash.draftOne" : "dash.draftsTitle", { n: DR.length }))}</b><br /><span class="muted xs">${esc(t("dash.draftsBody"))}</span></span><span class="btn btn-primary">${esc(t("dash.draftsCta"))}${ic("arrow-narrow-right")}</span></a>` : ""}
         ${qa.map(([i, a, b, at]) => `<button class="qa s3 m6" type="button" ${at}><span class="ico">${ic(i)}</span><span><b>${esc(t(a))}</b><small>${esc(t(b))}</small></span></button>`).join("")}
         <a class="stat s3 m6" href="#/admin/media"><div class="top"><span>${esc(t("dash.live"))}</span>${ic("circle-check")}</div><div class="val num">${LIVE.length}</div><div class="hint">${esc(t("dash.liveHint", { n: LIVE.filter((i) => i.date >= D(19)).length }))}</div></a>
         <a class="stat s3 m6" href="#/admin/media"><div class="top"><span>${esc(t("dash.processing"))}</span>${ic("hourglass-low")}</div><div class="val num">2</div><div class="hint">${esc(t("dash.processingHint"))}</div></a>
@@ -64,14 +71,17 @@
   }
 
   /* ---------- Beitraege ---------- */
-  const ML = { type: "all", vis: "all", q: "" };
-  function mediaList() {
-    const list = POSTS().filter((i) => (ML.type === "all" || i.type === ML.type) && (ML.vis === "all" || (ML.vis === "failed" ? i.status === "failed" : i.vis === ML.vis && !i.status)) && (!ML.q || i.title.toLowerCase().includes(ML.q.toLowerCase())));
+  const ML = { type: "all", vis: "all", q: "", ai: false };
+  function mediaList(q) {
+    if (q?.get("ai") && !mediaList.s) ((mediaList.s = 1), (ML.ai = true));
+    const list = POSTS().filter((i) => (ML.type === "all" || i.type === ML.type) && (ML.vis === "all" || (ML.vis === "failed" ? i.status === "failed" : i.vis === ML.vis && !i.status)) && (!ML.q || i.title.toLowerCase().includes(ML.q.toLowerCase())) && (!ML.ai || i.ai));
+    const nAi = EXTRA.filter((x) => x.ai).length;
     const f = [["all", "layout-grid", "media.filterAll"], ["image", "photo", "mosaic.chipImages"], ["reel", "movie", "mosaic.chipReels"], ["video", "video", "mosaic.chipVideos"], ["podcast", "microphone", "mosaic.chipPodcasts"]];
     return `<div class="apage">${phead(t("adminNav.posts"), "stack-2", btn("btn-primary", "plus", t("adminBar.new"), 'data-act="new"'))}
-      <div class="toolbar"><div class="seg filter" role="group" aria-label="${esc(t("media.filterType"))}">${f.map(([k, i, key]) => `<button type="button" data-act="mtype" data-v="${k}" aria-pressed="${ML.type === k}" aria-label="${esc(t(key))}" ${ML.type === k ? "" : `data-tip="${esc(t(key))}"`}>${ic(i)}<span class="lbl">${esc(t(key))}</span></button>`).join("")}</div>
+      <div class="toolbar"><div class="seg" role="group" aria-label="${esc(t("ai.filterDrafts"))}"><button type="button" data-act="mai" aria-pressed="${ML.ai}">${ic("robot")}${esc(t("ai.filterDrafts"))} (${nAi})</button></div><div class="seg filter" role="group" aria-label="${esc(t("media.filterType"))}">${f.map(([k, i, key]) => `<button type="button" data-act="mtype" data-v="${k}" aria-pressed="${ML.type === k}" aria-label="${esc(t(key))}" ${ML.type === k ? "" : `data-tip="${esc(t(key))}"`}>${ic(i)}<span class="lbl">${esc(t(key))}</span></button>`).join("")}</div>
         <select class="input" style="width:auto" aria-label="${esc(t("media.filterStatus"))}" data-change="mvis">${[["all", "media.filterAll"], ["public", "visibility.public"], ["unlisted", "visibility.unlisted"], ["private", "visibility.private"], ["failed", "media.statusFailed"]].map(([v, k]) => `<option value="${v}" ${ML.vis === v ? "selected" : ""}>${esc(t(k))}</option>`).join("")}</select>
         <form class="grow" role="search" data-form="mlist"><div class="input-wrap">${ic("search")}<input class="input" type="search" name="q" value="${esc(ML.q)}" placeholder="${esc(t("list.searchPlaceholder"))}" aria-label="${esc(t("list.searchPlaceholder"))}" /></div></form></div>
+      ${ML.ai && list.length ? `<div class="toolbar" role="group" aria-label="${esc(t("ai.filterDrafts"))}">${btn("btn-primary", "world-upload", t("ai.bulkPublish"), 'data-act="aipuball"')}${btn("btn-danger", "trash", t("ai.bulkDiscard"), 'data-act="aidiscall"')}</div>` : ""}
       ${
         list.length
           ? `<div class="panel flush only-tbl"><div class="tbl-wrap"><table class="tbl"><caption class="sr-only">${esc(t("media.listLabel"))}</caption><thead><tr><th scope="col" style="width:3.5rem"><span class="sr-only">${esc(t("media.previewTitle"))}</span></th><th scope="col">${esc(t("media.colTitle"))}</th><th scope="col">${esc(t("media.colStatus"))}</th><th scope="col">${esc(t("media.colDate"))}</th><th scope="col" class="r">${esc(t("media.colActions"))}</th></tr></thead><tbody>${list
@@ -182,7 +192,8 @@
     pDemo(it, q);
     const vis = [["public", "world"], ["unlisted", "link"], ["password", "lock"], ["private", "eye-off"]];
     const prev = it.type === "image" ? `<img src="${MEDIA + it.src}" alt="${esc(it.title)}" />` : it.type === "podcast" ? `<img src="${coverOf(it)}" alt="" style="aspect-ratio:1" />` : `<video src="${MEDIA + it.src}#t=0.1" muted playsinline preload="metadata"></video>`;
-    return `<div class="apage">${phead(t("media.editTitle"), "pencil", `<span id="dirty" ${dirty ? "" : "hidden"}>${pill("warn", "alert-triangle", t("media.unsaved"))}</span><a class="btn btn-secondary" href="${window.M5.cardHref(it)}">${ic("external-link")}${esc(t("media.rowView"))}</a>${btn("btn-primary", "device-floppy", t("media.save"), 'data-act="save"')}`, { back: "#/admin/media", sub: it.title })}
+    return `<div class="apage">${phead(t("media.editTitle"), "pencil", `<span id="dirty" ${dirty ? "" : "hidden"}>${pill("warn", "alert-triangle", t("media.unsaved"))}</span>${it.ai ? pill("acc", "robot", t("ai.draftPill")) + ibtn("trash", t("ai.discard"), `data-act="aidisc" data-id="${it.id}"`, "danger") : `<a class="btn btn-secondary" href="${window.M5.cardHref(it)}">${ic("external-link")}${esc(t("media.rowView"))}</a>`}${btn(it.ai ? "btn-secondary" : "btn-primary", "device-floppy", t("media.save"), 'data-act="save"')}${it.ai ? btn("btn-primary", "world-upload", t("ai.publish"), `data-act="aipub" data-id="${it.id}"`) : ""}`, { back: "#/admin/media", sub: it.title })}
+      ${it.ai ? `<div class="notice" style="margin-bottom:var(--space-4);background:var(--accent-soft);border-color:var(--accent)">${ic("robot")}<span>${esc(t("ai.editNote", { key: it.key }))}</span></div>` : ""}
       <form class="grid12" data-form="edit" novalidate>
         <div class="s5 stack4"><section class="panel flush" aria-labelledby="h-pv"><div class="panel-head" style="padding:var(--space-2) var(--space-2) 0 var(--space-4)"><h2 id="h-pv">${esc(t("media.previewTitle"))}</h2></div><div class="preview">${prev}</div></section>
           <section class="panel" aria-labelledby="h-fi"><div class="panel-head"><h2 id="h-fi">${esc(t("media.metaTitle"))}</h2></div><dl class="kv" style="margin:0"><div><dt>${ic("calendar")}${esc(t("media.colDate"))}</dt><dd>${fmtDate(it.date)}</dd></div><div><dt>${ic("clock")}${esc(t("player.durationLabel", { duration: "" }).trim())}</dt><dd>${it.dur || "-"}</dd></div><div><dt>${ic("database")}${esc(t("backup.colSize"))}</dt><dd>${it.type === "image" ? "1,8 MB" : "24,6 MB"}</dd></div></dl></section></div>
@@ -198,14 +209,14 @@
 
   /* ---------- Gedanken ---------- */
   function notesAdmin() {
-    const notes = ITEMS.filter((i) => i.type === "note");
-    const acts = (n) => `<div class="rowacts" style="justify-content:flex-end">${ibtn("pencil", t("notes.edit"), `data-act="compose" data-id="${n.id}"`)}${ilink("external-link", t("media.rowView"), "#/n/" + n.id)}${ibtn("link", t("visibility.copyLink"), `data-act="copy" data-v="https://stille-stunde.example/n/${n.id}"`)}${ibtn("trash", t("notes.delete"), 'data-act="delnote"', "danger")}</div>`;
+    const notes = [{ id: "n-ki", text: "Der erste Frost liegt auf den Wiesen. Heute früh war alles weiß und still.", date: new Date(2026, 10, 25, 7, 20), vis: "private", ai: true }, ...ITEMS.filter((i) => i.type === "note")];
+    const acts = (n) => n.ai ? `<div class="rowacts" style="justify-content:flex-end">${ibtn("pencil", t("ai.review"), 'data-act="compose"')}${ibtn("external-link", t("media.rowView"), "disabled")}${ibtn("world-upload", t("ai.publish"), 'data-act="toast" data-v="' + esc(t("ai.published")) + '"')}${ibtn("trash", t("ai.discard"), 'data-act="delnote"', "danger")}</div>` :  `<div class="rowacts" style="justify-content:flex-end">${ibtn("pencil", t("notes.edit"), `data-act="compose" data-id="${n.id}"`)}${ilink("external-link", t("media.rowView"), "#/n/" + n.id)}${ibtn("link", t("visibility.copyLink"), `data-act="copy" data-v="https://stille-stunde.example/n/${n.id}"`)}${ibtn("trash", t("notes.delete"), 'data-act="delnote"', "danger")}</div>`;
     return `<div class="apage">${phead(t("adminNav.notes"), "message-circle", btn("btn-primary", "plus", t("composer.title"), 'data-act="compose"'))}
       <div class="panel flush only-tbl"><div class="tbl-wrap"><table class="tbl"><caption class="sr-only">${esc(t("notes.listLabel"))}</caption><thead><tr><th scope="col">${esc(t("notes.colText"))}</th><th scope="col">${esc(t("media.colDate"))}</th><th scope="col">${esc(t("media.colStatus"))}</th><th scope="col" class="r">${esc(t("media.colActions"))}</th></tr></thead><tbody>${notes
-        .map((n) => `<tr><td class="t" style="max-width:32rem"><b style="font-weight:var(--weight-medium);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(n.text)}</b></td><td class="num" style="white-space:nowrap">${window.M5.fmtDT(n.date)}</td><td>${visPill(n.vis)}</td><td class="a r">${acts(n)}</td></tr>`)
+        .map((n) => `<tr><td class="t" style="max-width:32rem"><b style="font-weight:var(--weight-medium);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(n.text)}</b></td><td class="num" style="white-space:nowrap">${window.M5.fmtDT(n.date)}</td><td>${n.ai ? pill("acc", "robot", t("ai.draftPill")) : visPill(n.vis)}</td><td class="a r">${acts(n)}</td></tr>`)
         .join("")}</tbody></table></div></div>
       <ul class="rows cards only-list panel" style="padding:var(--space-2) var(--space-4)" aria-label="${esc(t("notes.listLabel"))}">${notes
-        .map((n) => `<li><span class="th">${ic("message-circle")}</span><div><b style="font-weight:var(--weight-medium);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(n.text)}</b><span class="m"><span class="num">${window.M5.fmtDT(n.date)}</span></span><div style="margin-top:var(--space-1)">${visPill(n.vis)}</div></div>${acts(n)}</li>`)
+        .map((n) => `<li><span class="th">${ic("message-circle")}</span><div><b style="font-weight:var(--weight-medium);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">${esc(n.text)}</b><span class="m"><span class="num">${window.M5.fmtDT(n.date)}</span></span><div style="margin-top:var(--space-1)">${n.ai ? pill("acc", "robot", t("ai.draftPill")) : visPill(n.vis)}</div></div>${acts(n)}</li>`)
         .join("")}</ul></div>`;
   }
 
@@ -322,9 +333,131 @@
 
   /* ---------- Einstellungen ---------- */
   let tab = "instance";
+  /* ---------- KI-Zugang (MCP) ---------- */
+  const DT = (d, h, m) => new Date(2026, 10, d, h, m);
+  const AI = { on: false, rate: false, keys: [
+    { id: 1, name: "Claude Desktop", perm: "rd", created: DT(12, 10, 5), used: DT(25, 9, 14), exp: DT(10, 0, 0, 0), last: "a3f9", st: "active" },
+    { id: 2, name: "Auswertung", perm: "r", created: DT(2, 18, 20), used: DT(24, 18, 40), exp: null, last: "71bc", st: "active" },
+    { id: 3, name: "Test-Skript", perm: "r", created: new Date(2026, 7, 1, 12, 0), used: new Date(2026, 8, 5, 8, 30), exp: new Date(2026, 8, 30, 12, 0), last: "0d2e", st: "expired" },
+    { id: 4, name: "Altes Notebook", perm: "rp", created: new Date(2026, 5, 15, 9, 0), used: new Date(2026, 9, 20, 21, 5), exp: null, last: "9c4a", st: "revoked" },
+  ], seen: {}, open: "" };
+  AI.keys[0].exp = new Date(2027, 1, 10, 10, 5);
+  const AI_TOOLS = [["posts.list", 1], ["posts.get", 1], ["notes.list", 1], ["stats.get", 1], ["notes.create", 1], ["posts.update_meta", 1], ["collections.update", 1], ["profile.get", 1], ["posts.trash", 1], ["collections.list", 1]];
+  const AI_DENIED = ["backup.run", "export.start", "settings.update_security", "account.delete", "sessions.list"];
+  function aiLog() {
+    const rows = [];
+    if (!AI.keys.length) return rows;
+    const keys = AI.keys.filter((k) => k.st === "active");
+    const plan = [
+      ["posts.list", 1, ""], ["media.upload_draft", 1, "up:Bild:2,4 MB"], ["notes.create_draft", 1, ""], ["media.upload_draft", 0, "big:Video:48 MB"], ["stats.get", 1, ""],
+      ["media.upload_draft", 1, "up:Reel:18,2 MB"], ["posts.get", 1, ""], ["collections.list", 1, ""], ["backup.run", 0, ""], ["media.upload_draft", 1, "up:Podcast-Folge:21,6 MB"],
+      ["posts.update_meta", 1, ""], ["notes.list", 1, ""], ["media.upload_draft", 0, "limit:Bild:1,1 MB"], ["profile.get", 1, ""], ["export.start", 0, ""],
+      ["media.upload_draft", 1, "up:Video:36,9 MB"], ["posts.list", 1, ""], ["collections.update", 1, ""], ["settings.update_security", 0, ""], ["posts.get", 1, ""],
+    ];
+    plan.forEach(([tool, ok, d], n) => {
+      let detail = "-";
+      if (d) { const [kind, type, size] = d.split(":"); detail = t("ai.detailUpload", { type, size }) + (kind === "big" ? ", " + t("ai.denyBig") : kind === "limit" ? ", " + t("ai.denyLimit") : ""); }
+      rows.push({ time: new Date(2026, 10, 25, 9 - Math.floor(n / 4), 58 - ((n * 11) % 60)), key: (keys[n % keys.length] || AI.keys[0]).name, tool, ok: !!ok, detail });
+    });
+    return rows;
+  }
+  function aiInit(q) {
+    const m = q.get("ai");
+    if (!m || AI.seen[m]) return;
+    AI.seen[m] = 1;
+    AI.on = m !== "off";
+    AI.rate = m === "rate";
+    if (m === "empty") AI.keys = [];
+    if (m === "revoked") AI.keys.forEach((k, i) => i < 2 && (k.st = i === 0 ? "revoked" : k.st));
+    if (m === "created") AI.open = "created";
+    if (m === "newkey") AI.open = "newkey";
+  }
+  const permPill = (p) => (p === "rp" ? pill("bad", "world-upload", t("ai.permPublish")) : p === "rd" ? pill("acc", "pencil", t("ai.permDraft")) : pill("", "eye", t("ai.permRead")));
+  const stPill = (k) => (k.st === "active" ? pill("ok", "circle-check", t("ai.stActive")) : k.st === "expired" ? pill("warn", "hourglass-low", t("ai.stExpired")) : pill("bad", "ban", t("ai.stRevoked")));
+  const fdt = (d) => (d ? window.M5.fmtDT(d) : t("ai.never"));
+  function aiTab(q) {
+    aiInit(q);
+    const url = "https://stille-stunde.example/mcp";
+    const snippet = `{\n  "mcpServers": {\n    "stille-stunde": {\n      "url": "${url}",\n      "headers": { "Authorization": "Bearer DEIN_SCHLUESSEL" }\n    }\n  }\n}`;
+    const main = `<section class="panel stack4" aria-labelledby="h-ai"><h2 class="panel-h" id="h-ai" style="display:flex;gap:var(--space-2);align-items:center">${ic("robot")}${esc(t("ai.title"))}</h2>
+      <div class="setbox">${swt("ai-sw", "plug-connected", t("ai.switchLabel"), t("ai.switchHelp"), AI.on, "aison")}</div>
+      <h3 class="grp-t">${esc(t("ai.whatTitle"))}</h3><ul class="bknotes" style="font-size:var(--text-sm);color:var(--text)">${["ai.what1", "ai.what2", "ai.what3"].map((k) => `<li>${ic("circle-check", "ic-sm")}<span>${esc(t(k))}</span></li>`).join("")}</ul>
+      ${AI.on ? "" : `<div class="notice">${ic("lock")}<span>${esc(t("ai.offNote"))}</span></div>`}</section>`;
+    if (!AI.on) return `<div class="stack4">${main}${aiAllowed()}</div>`;
+    const keys = AI.keys;
+    const rowActs = (k) => `<div class="rowacts" style="justify-content:flex-end">${k.st === "active" ? ibtn("ban", t("ai.revoke"), `data-act="airev" data-id="${k.id}" aria-label="${esc(t("ai.revokeAria", { name: k.name }))}"`, "danger") : '<span class="iconbtn" aria-hidden="true"></span>'}</div>`;
+    const keyBlock = !keys.length
+      ? `<div class="empty">${ic("key")}<h2>${esc(t("ai.keysEmptyTitle"))}</h2><p>${esc(t("ai.keysEmptyBody"))}</p></div>`
+      : `<div class="only-tbl"><div class="tbl-wrap"><table class="tbl"><caption class="sr-only">${esc(t("ai.keysTitle"))}</caption><thead><tr><th scope="col">${esc(t("ai.colName"))}</th><th scope="col">${esc(t("ai.colPerm"))}</th><th scope="col">${esc(t("ai.colCreated"))}</th><th scope="col">${esc(t("ai.colUsed"))}</th><th scope="col">${esc(t("ai.colExpires"))}</th><th scope="col">${esc(t("ai.colState"))}</th><th scope="col" class="r">${esc(t("media.colActions"))}</th></tr></thead><tbody>${keys.map((k) => `<tr><td class="t"><b>${esc(k.name)}</b><span class="xs muted num">…${k.last}</span></td><td>${permPill(k.perm)}</td><td class="num">${window.M5.fmtDate(k.created)}</td><td class="num">${k.used ? fdt(k.used) : esc(t("ai.neverUsed"))}</td><td class="num">${fdt(k.exp)}</td><td>${stPill(k)}</td><td class="a r">${rowActs(k)}</td></tr>`).join("")}</tbody></table></div></div>
+        <ul class="rows cards only-list" aria-label="${esc(t("ai.keysTitle"))}">${keys.map((k) => `<li><span class="th">${ic("key")}</span><div><b>${esc(k.name)}</b><span class="m"><span class="num">${esc(t("ai.keyEnd", { last: k.last }))}</span></span><span class="m">${esc(t("ai.colUsed"))}: ${k.used ? fdt(k.used) : esc(t("ai.neverUsed"))}</span><span class="m">${esc(t("ai.colExpires"))}: ${fdt(k.exp)}</span><div style="margin-top:var(--space-1);display:flex;gap:var(--space-1);flex-wrap:wrap">${permPill(k.perm)}${stPill(k)}</div></div>${rowActs(k)}</li>`).join("")}</ul>`;
+    const log = aiLog();
+    return `<div class="stack4">${AI.rate ? `<div class="notice warn" role="status">${ic("alert-triangle")}<span><b>${esc(t("ai.rateTitle"))}.</b> ${esc(t("ai.rateBody"))}</span></div>` : ""}${main}
+      <section class="panel stack4" aria-labelledby="h-as"><h2 class="panel-h" id="h-as">${esc(t("ai.serverTitle"))}</h2>${copyField("ai-url", t("ai.serverLabel"), url)}
+        <h3 class="grp-t">${esc(t("ai.howTitle"))}</h3><p class="help">${esc(t("ai.howIntro"))}</p><pre class="code" tabindex="0">${esc(snippet)}</pre>${btn("btn-secondary", "copy", t("ai.copyCode"), `data-act="copy" data-v="${esc(snippet.replace(/\n/g, " "))}"`)}</section>
+      <section class="panel stack4" aria-labelledby="h-au"><h2 class="panel-h" id="h-au" style="display:flex;gap:var(--space-2);align-items:center">${ic("cloud")}${esc(t("ai.uploadTitle"))}</h2><ul class="bknotes" style="font-size:var(--text-sm);color:var(--text)">${["ai.uploadSmall", "ai.uploadLarge", "ai.uploadCheck", "ai.uploadLimit", "ai.uploadSpace"].map((k) => `<li>${ic("info-circle", "ic-sm")}<span>${esc(t(k))}</span></li>`).join("")}</ul></section>
+      <section class="panel flush" aria-labelledby="h-ak"><div class="panel-head"><h2 id="h-ak">${esc(t("ai.keysTitle"))}</h2>${btn("btn-primary", "plus", t("ai.newKey"), 'data-act="ainew"')}</div>
+        ${keys.some((k) => k.st === "expired") ? `<div class="notice warn" style="margin:0 var(--space-4) var(--space-2)">${ic("hourglass-low")}<span>${esc(t("ai.expiredNote"))}</span></div>` : ""}<div style="padding:0 var(--space-4) var(--space-3)">${keyBlock}</div></section>
+      ${aiAllowed()}
+      <section class="panel flush" aria-labelledby="h-al"><div class="panel-head"><h2 id="h-al">${esc(t("ai.logTitle"))}</h2></div><p class="help" style="padding:0 var(--space-4)">${esc(t("ai.logIntro"))}</p>
+        <div style="padding:var(--space-2) var(--space-4) var(--space-3)">${log.length ? `<div class="tbl-wrap"><table class="tbl"><caption class="sr-only">${esc(t("ai.logTitle"))}</caption><thead><tr><th scope="col">${esc(t("ai.colTime"))}</th><th scope="col">${esc(t("ai.colName"))}</th><th scope="col">${esc(t("ai.colTool"))}</th><th scope="col">${esc(t("ai.colDetail"))}</th><th scope="col">${esc(t("ai.colResult"))}</th></tr></thead><tbody>${log.map((r) => `<tr><td class="num" style="white-space:nowrap">${window.M5.fmtDT(r.time)}</td><td>${esc(r.key)}</td><td><code class="tool">${r.tool}</code></td><td class="xs">${esc(r.detail)}</td><td>${r.ok ? pill("ok", "circle-check", t("ai.resOk")) : pill("bad", "ban", t("ai.resDenied"))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="help">${esc(t("ai.logEmpty"))}</p>`}</div></section></div>`;
+  }
+  function aiAllowed() {
+    const g = (title, icon, list, bad) => `<div><h3 class="grp-t" style="margin-bottom:var(--space-2)">${esc(t(title))}</h3><ul class="bknotes" style="font-size:var(--text-sm);color:var(--text)">${list.map((k) => `<li>${ic(icon, "ic-sm")}<span>${esc(t(k))}</span></li>`).join("")}</ul></div>`;
+    return `<section class="panel stack4" aria-labelledby="h-aa"><h2 class="panel-h" id="h-aa">${esc(t("ai.allowedTitle"))}</h2><p class="help">${esc(t("ai.allowedIntro"))}</p>
+      <div class="cols2">${g("ai.readGroup", "eye", ["ai.readPosts", "ai.readNotes", "ai.readCols", "ai.readStats", "ai.readProfile"])}${g("ai.draftGroup", "pencil", ["ai.dUpload", "ai.dBadge", "ai.dOwn"])}</div>
+      ${g("ai.writeGroup", "world-upload", ["ai.wNote", "ai.wMeta", "ai.wCols", "ai.wTrash"])}
+      ${g("ai.deniedGroup", "ban", ["ai.d1", "ai.d2", "ai.d3", "ai.d4"])}</section>`;
+  }
+  function aiNew() {
+    let perm = "rd", exp = 90;
+    const seg = (name, opts, cur) => `<div class="seg" role="group" aria-label="${esc(t(name))}">${opts.map(([v, k]) => `<button type="button" data-ai="${name}" data-v="${v}" aria-pressed="${cur === v}">${esc(t(k))}</button>`).join("")}</div>`;
+    const lv = [["r", "ai.permRead", "ai.permReadHelp", "eye"], ["rd", "ai.permDraft", "ai.permDraftHelp", "pencil"], ["rp", "ai.permPublish", "ai.permPublishHelp", "world-upload"]];
+    const d = sheet(`${head(t("ai.newTitle"))}<form class="stack4" novalidate data-form="ainew"><div class="field"><label for="ain">${esc(t("ai.fName"))}</label><input class="input" id="ain" autocomplete="off" maxlength="60" /><p class="help">${esc(t("ai.fNameHelp"))}</p></div>
+      <div class="field"><span class="lbl-t" id="aipl">${esc(t("ai.fPerm"))}</span><div class="choices" style="grid-template-columns:1fr" role="group" aria-labelledby="aipl">${lv.map(([v, k, h, i]) => `<button type="button" class="choice" data-ai="ai.fPerm" data-v="${v}" aria-pressed="${perm === v}">${ic(i)}<b>${esc(t(k))}${v === "rd" ? ` ${pill("acc", "circle-check", t("ai.recommended"))}` : ""}</b><small>${esc(t(h))}</small></button>`).join("")}</div><div id="aiwarn" role="status"></div></div>
+      <div class="field"><span class="lbl-t">${esc(t("ai.fExpiry"))}</span>${seg("ai.fExpiry", [[30, "ai.exp30"], [90, "ai.exp90"], [365, "ai.exp365"], [0, "ai.expNever"]], exp)}</div>
+      <div class="field"><label for="aip">${esc(t("ai.fPassword"))}</label><div class="input-wrap"><input class="input" id="aip" type="password" autocomplete="current-password" style="padding-left:var(--space-3);padding-right:var(--tap)" /><button class="iconbtn" type="button" data-act="pweye" data-for="aip" aria-pressed="false" data-tip="${esc(t("pw.show"))}" aria-label="${esc(t("pw.show"))}">${ic("eye")}</button></div><p class="help">${esc(t("ai.fPasswordHelp"))}</p></div>
+      <button class="btn btn-primary btn-block" type="submit" disabled id="aigo">${esc(t("ai.create"))}</button></form>`);
+    const form = d.querySelector("form"), go = $("#aigo", d);
+    const chk = () => (go.disabled = !($("#ain", d).value.trim() && $("#aip", d).value));
+    form.addEventListener("input", chk);
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ai]");
+      if (!b) return;
+      b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      if (b.dataset.ai === "ai.fPerm") {
+        perm = b.dataset.v;
+        $("#aiwarn", d).innerHTML = perm === "rp" ? `<div class="notice bad" role="alert">${ic("alert-triangle")}<span>${esc(t("ai.permPublishWarn"))}</span></div>` : "";
+      } else exp = Number(b.dataset.v);
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      go.setAttribute("aria-busy", "true");
+      go.textContent = t("ai.creating");
+      setTimeout(() => aiOnce(d, $("#ain", d).value.trim(), perm, exp), 700);
+    });
+    $("#ain", d).focus();
+  }
+  function aiOnce(d, name, perm, exp) {
+    const tok = "hys_mcp_" + Array.from({ length: 28 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 31)]).join("");
+    const k = { id: Date.now(), name: name || "Neuer Schlüssel", perm, created: new Date(2026, 10, 26, 10, 12), used: null, exp: exp ? new Date(2026, 10, 26 + exp) : null, last: tok.slice(-4), st: "active" };
+    const body = `${head(t("ai.onceTitle"))}<div class="stack4"><div class="notice warn" role="alert">${ic("alert-triangle")}<span>${esc(t("ai.onceWarn"))}</span></div>
+      <div class="field"><label for="aik">${esc(t("ai.keyLabel"))}</label><div class="copyfield"><input class="input" id="aik" readonly value="${tok}" /></div></div>
+      <button class="btn btn-primary btn-block" type="button" data-act="copy" data-v="${tok}">${ic("copy")}${esc(t("ai.onceCopy"))}</button>
+      <button class="btn btn-secondary btn-block" type="button" id="aidone">${ic("check")}${esc(t("ai.onceDone"))}</button></div>`;
+    $(".sheet-in", d).innerHTML = body;
+    $("#aidone", d).addEventListener("click", () => (AI.keys.unshift(k), d.close(), render()));
+    d.addEventListener("close", () => !AI.keys.includes(k) && (AI.keys.unshift(k), render()), { once: true });
+    $("#aik", d).select();
+  }
+  function aiHook() {
+    if (!AI.open) return;
+    const o = AI.open;
+    AI.open = "";
+    setTimeout(() => (o === "created" ? (aiNew(), setTimeout(() => ((document.querySelector("#ain").value = "Claude Desktop"), aiOnce(document.querySelector("#dlg"), "Claude Desktop", "rd", 90)), 50)) : aiNew()), 80);
+  }
   function settings(q) {
     if (q.get("tab")) tab = q.get("tab");
-    const tabs = [["instance", "world", "settings.tabInstance"], ["look", "palette", "settings.tabLook"], ["security", "shield-lock", "settings.tabSecurity"]];
+    const tabs = [["instance", "world", "settings.tabInstance"], ["look", "palette", "settings.tabLook"], ["security", "shield-lock", "settings.tabSecurity"], ["ai", "robot", "settings.tabAi"]];
     let body = "";
     if (tab === "instance")
       body = `<section class="panel stack4" aria-labelledby="h-i"><h2 class="panel-h" id="h-i">${esc(t("account.instanceTitle"))}</h2><p class="help">${esc(t("account.instanceIntro"))}</p>
@@ -335,6 +468,7 @@
           .join("")}</div><p class="help">${esc(t("types.offHint"))}</p>
         <h3 class="grp-t">${esc(t("types.groupPlayback"))}</h3><div class="setbox">${swt("s2", "player-play", t("prefs.autoplayLabel"), t("prefs.autoplayHelp"), true, "sw")}</div>
         <h3 class="grp-t">${esc(t("types.groupStats"))}</h3><div class="setbox">${swt("s3", "chart-bar", t("account.statsLabel"), t("account.statsHelp"), true, "sw")}</div></section>`;
+    else if (tab === "ai") ((body = aiTab(q)), aiHook());
     else if (tab === "look")
       body = `<div class="stack4"><section class="panel stack4" aria-labelledby="h-l"><h2 class="panel-h" id="h-l">${esc(t("theme.skinLegend"))}</h2><p class="help">${esc(t("theme.skinHelp"))}</p>
         <div class="skins" role="group" aria-labelledby="h-l">${["standard", "warm", "kontrast"].map((k) => `<button type="button" class="skin" data-act="skin" data-v="${k}" aria-pressed="${S.skin === k}"><span class="sw" data-skin="${k}"><i style="background:var(--bg)"></i><i style="background:var(--surface)"></i><i style="background:var(--accent)"></i><i style="background:var(--text)"></i></span><b>${S.skin === k ? ic("circle-check", "ic-sm") : ""}${esc(t("theme." + k))}</b><span class="help">${esc(t("theme." + k + "Help"))}</span></button>`).join("")}</div>
@@ -346,7 +480,7 @@
         <ul class="rows">${[["key", t("account.kindPassword"), t("account.addedOn", { date: "02.09.2026" })], ["fingerprint", "MacBook (Passkey)", t("account.lastUsedOn", { date: "25.11.2026" })]].map(([i, n, m]) => `<li><span class="th">${ic(i)}</span><div><b>${esc(n)}</b><span class="m">${esc(m)}</span></div>${ibtn("trash", t("account.removeAria", { name: n }), 'data-act="toast" data-v="' + esc(t("account.removeLast")) + '"', "danger")}</li>`).join("")}</ul>${btn("btn-secondary", "plus", t("account.passkeyAdd"))}</section>
         <section class="panel s5 stack4" aria-labelledby="h-c2"><h2 class="panel-h" id="h-c2">${esc(t("account.codesTitle"))}</h2><p class="help">${esc(t("account.codesIntro"))}</p><div class="notice warn">${ic("alert-triangle")}<span>${esc(t("account.codesWarn"))}</span></div>${btn("btn-secondary", "refresh", t("account.codesRegenerate"))}</section>
         <section class="panel s12 stack4" aria-labelledby="h-pw" style="grid-column:span 12"><h2 class="panel-h" id="h-pw">${esc(t("account.passwordTitle"))}</h2><p class="help">${esc(t("account.passwordIntro"))}</p><div class="field" style="max-width:25rem"><label for="p1">${esc(t("account.passwordCurrent"))}</label><div class="input-wrap"><input class="input" id="p1" type="password" autocomplete="current-password" style="padding-left:var(--space-3);padding-right:var(--tap)" /><button class="iconbtn" type="button" data-act="pweye" data-for="p1" aria-pressed="false" data-tip="${esc(t("pw.show"))}" aria-label="${esc(t("pw.show"))}">${ic("eye")}</button></div></div>${window.M5.pwBlock("s", "account.passwordNew", "account.passwordRepeat")}${btn("btn-primary", "", t("account.passwordSave"), 'data-pw-submit disabled data-act="toast" data-v="' + esc(t("account.passwordChanged")) + '"')}</section></div>`;
-    return `<div class="apage">${phead(t("adminNav.settings"), "settings", tab === "security" ? "" : btn("btn-primary", "device-floppy", t("account.instanceSave"), 'data-act="toast" data-v="' + esc(t("account.instanceSaved")) + '"'))}
+    return `<div class="apage">${phead(t("adminNav.settings"), "settings", tab === "security" || tab === "ai" ? "" : btn("btn-primary", "device-floppy", t("account.instanceSave"), 'data-act="toast" data-v="' + esc(t("account.instanceSaved")) + '"'))}
       <div class="tabs" role="tablist" aria-label="${esc(t("adminNav.settings"))}">${tabs.map(([k, i, key]) => `<button type="button" role="tab" data-act="tab" data-v="${k}" aria-selected="${tab === k}">${ic(i, "ic-sm")}${esc(t(key))}</button>`).join("")}</div>${body}</div>`;
   }
 
@@ -361,7 +495,7 @@
   /* ---------- Einstieg und Aktionen ---------- */
   function renderAdmin(sub, id, R) {
     if (!S.owner) return `<div class="apage"><div class="empty">${ic("lock")}<h1 class="h1">${esc(t("login.title"))}</h1><p>${esc(t("admin.loadError"))}</p><a class="btn btn-primary" href="#/login">${esc(t("login.submit"))}</a></div></div>`;
-    return { "": dashboard, media: () => (id ? editMedia(id, R.q) : mediaList()), upload: () => upload(R.q), notes: notesAdmin, collections: collectionsAdmin, share: shareAdmin, stats, data: () => data(R.q), settings: () => settings(R.q), more }[sub]?.() ?? dashboard();
+    return { "": dashboard, media: () => (id ? editMedia(id, R.q) : mediaList(R.q)), upload: () => upload(R.q), notes: notesAdmin, collections: collectionsAdmin, share: shareAdmin, stats, data: () => data(R.q), settings: () => settings(R.q), more }[sub]?.() ?? dashboard();
   }
   function confirm(title, body, label, onOk) {
     const d = sheet(`${head(title)}<p style="margin-bottom:var(--space-4)">${esc(body)}</p><div style="display:flex;gap:var(--space-2);justify-content:flex-end">${btn("btn-secondary", "", t("media.deleteCancel"), 'data-act="close"')}${btn("btn-danger", "trash", label, 'data-act="confirm-ok"')}</div>`);
@@ -400,6 +534,23 @@
         PS[el.dataset.id] = { st: "idle", err: "", warn: "" };
         render();
         toast(t("poster.resetDone"));
+      },
+      mai: () => ((ML.ai = !ML.ai), render()),
+      aipub: () => {
+        const it = EXTRA.find((x) => x.id === el.dataset.id);
+        confirm(t("ai.publishTitle"), t("ai.publishBody", { title: it.title }), t("ai.publishConfirm"), () => (Object.assign(it, { ai: false, vis: "public" }), render(), toast(t("ai.published"))));
+      },
+      aidisc: () => {
+        const it = EXTRA.find((x) => x.id === el.dataset.id);
+        confirm(t("ai.discardTitle"), t("ai.discardBody", { title: it.title }), t("ai.discardConfirm"), () => (EXTRA.splice(EXTRA.indexOf(it), 1), location.hash.includes("media/") ? go("#/admin/media") : render(), toast(t("ai.discarded"))));
+      },
+      aipuball: () => confirm(t("ai.publishTitle"), t("ai.bulkPublishBody", { n: EXTRA.filter((x) => x.ai).length }), t("ai.publishConfirm"), () => (EXTRA.filter((x) => x.ai).forEach((x) => Object.assign(x, { ai: false, vis: "public" })), render(), toast(t("ai.published")))),
+      aidiscall: () => confirm(t("ai.discardTitle"), t("ai.bulkDiscardBody", { n: EXTRA.filter((x) => x.ai).length }), t("ai.discardConfirm"), () => (EXTRA.filter((x) => x.ai).forEach((x) => EXTRA.splice(EXTRA.indexOf(x), 1)), render(), toast(t("ai.discarded")))),
+      aison: () => ((AI.on = !AI.on), render(), toast(t(AI.on ? "ai.enabled" : "ai.disabled"))),
+      ainew: () => aiNew(),
+      airev: () => {
+        const k = AI.keys.find((x) => x.id === Number(el.dataset.id));
+        confirm(t("ai.revokeTitle"), t("ai.revokeBody", { name: k.name }), t("ai.revokeConfirm"), () => ((k.st = "revoked"), render(), toast(t("ai.revoked"))));
       },
       sty: () => ((SF.type = v), render()),
       range: () => ((range = Number(v)), render()),
