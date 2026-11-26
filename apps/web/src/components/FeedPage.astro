@@ -4,7 +4,8 @@ import Base from "../layouts/Base.astro";
 import { typeSlug } from "../lib/feed.ts";
 import { DESC_KEY, SECTION_KEY } from "../lib/public.ts";
 import { FILTER_PATH, toStream, type StreamFilter, type StreamItem } from "../lib/stream.ts";
-import { appOrigin, highlights, localeOf, siteInfo, siteOrigin, type loadFeed } from "../lib/server.ts";
+import { appOrigin, highlights, localeOf, meOf, siteInfo, siteOrigin, type loadFeed } from "../lib/server.ts";
+import { embedSite } from "../lib/site.ts";
 import Feed from "./Feed.tsx";
 import ProfileHead from "./ProfileHead.astro";
 import OffPage from "./OffPage.astro";
@@ -23,6 +24,8 @@ const type = filter === "all" ? null : filter;
 const off = type !== null && !site.types[type];
 if (off) Astro.response.status = 404;
 const hl = off ? [] : await highlights();
+const owner = typeof (await meOf(Astro.request)) === "object";
+const embedPolicy = (await embedSite())?.embedPolicy ?? "off";
 const title = type ? t(SECTION_KEY[type]) : t("stream.label");
 const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDescription", { name: siteName });
 ---
@@ -59,6 +62,8 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
         siteName={siteName}
         avatarUrl={site.avatarUrl ?? null}
         types={site.types}
+        owner={owner}
+        embedPolicy={embedPolicy}
       >
         <ProfileHead locale={locale} site={site} name={siteName} highlights={hl} />
       </Feed>
@@ -66,9 +71,9 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
   }
   {
     !off && !res.data && (
-      <div class="feed-view on-media">
+      <div class="feed-view">
         <h1 class="visually-hidden">{title}</h1>
-        <div class="feed-end">
+        <div class="feedend">
           <Notice kind="danger">
             <p>{t("stream.error")}</p>
             <a class="btn" href={`${Astro.url.pathname}?lang=${locale}`}>

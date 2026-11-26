@@ -4,6 +4,7 @@ import { post } from "../lib/client.ts";
 import { formatNoteTime } from "../lib/format.ts";
 import { noteHref } from "../lib/notes.ts";
 import type { NoteData, NotePage } from "../lib/notes.ts";
+import AvatarImg from "./AvatarImg.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import ShareButton from "./ShareButton.tsx";
 import { Sheet } from "./Sheet.tsx";
@@ -112,30 +113,23 @@ export default function NotesList(props: Props) {
                   ? t("visibility.private")
                   : null;
             return (
-              <li key={n.publicId} className="note-row" aria-label={t("notes.rowLabel", { date })}>
-                {avatarUrl ? (
-                  <img className="avatar" src={avatarUrl} alt="" width="32" height="32" />
-                ) : (
-                  <span className="avatar avatar-initial" aria-hidden="true">
-                    {[...name][0]?.toUpperCase()}
-                  </span>
-                )}
-                <div className="note-main">
-                  <div className="note-meta">
-                    <b>{name}</b>
-                    <a href={noteHref(n.publicId, locale)}>
-                      <time dateTime={n.createdAt}>{date}</time>
-                    </a>
-                  </div>
-                  {hint && <p className="note-hint">{hint}</p>}
-                  <p className="note-text">{n.body}</p>
-                  <div className="note-actions">
-                    <ShareButton
-                      locale={locale}
-                      url={`${origin}/n/${n.publicId}`}
-                      title={n.body}
-                      className="icon-btn"
-                    />
+              <li
+                key={n.publicId}
+                className="post"
+                data-type="note"
+                aria-label={t("notes.rowLabel", { date })}
+              >
+                <div className="byline">
+                  <AvatarImg url={avatarUrl} name={name} />
+                  <b>{name}</b>
+                </div>
+                {hint && <p className="note-hint post-hint">{hint}</p>}
+                <p className="post-text">{n.body}</p>
+                <div className="actionrow">
+                  <a href={noteHref(n.publicId, locale)}>
+                    <time dateTime={n.createdAt}>{date}</time>
+                  </a>
+                  <div className="acts">
                     {manage && n.id && (
                       <>
                         <button
@@ -154,6 +148,7 @@ export default function NotesList(props: Props) {
                         </button>
                       </>
                     )}
+                    <ShareButton locale={locale} url={`${origin}/n/${n.publicId}`} title={n.body} />
                   </div>
                 </div>
               </li>

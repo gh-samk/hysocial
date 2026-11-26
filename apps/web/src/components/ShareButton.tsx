@@ -1,46 +1,143 @@
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
+import type { MediaType } from "../lib/media.ts";
+import type { EmbedPolicy } from "../lib/share.ts";
+import EmbedDialog from "./EmbedDialog.tsx";
+import { Sheet } from "./Sheet.tsx";
 import { Icon } from "./ui.tsx";
 
-/** Teilen-Pfeil: Systemdialog (Web Share), sonst Link kopieren mit Rückmeldung. Abbruch im Systemdialog ist kein Fehler. */
+/** Was das Teilen-Sheet zum Einbetten braucht; fehlt es (Tweets), gibt es keinen Einbetten-Knopf. */
+export type EmbedInfo = {
+  publicId: string;
+  type: MediaType;
+  origin: string;
+  policy: EmbedPolicy;
+  /** Passwort oder privat: Knopf gesperrt, Kurzhinweis. */
+  restricted?: boolean;
+  /** Breite durch Höhe (Bilder). */
+  ratio?: number | null;
+};
+
+/**
+ * Teilen-Pfeil, öffnet das Teilen-Sheet: Link volle Breite, darunter "Link kopieren" (primär) und "Teilen" (nur mit Web-Share-API),
+ * darunter "Einbetten". Abbruch im Systemdialog ist kein Fehler.
+ */
 export default function ShareButton({
   locale,
   url,
   title,
-  className = "icon-btn icon-btn-quiet",
+  className = "iconbtn",
+  embed,
 }: {
   locale: Locale;
   url: string;
   title: string;
   className?: string;
+  embed?: EmbedInfo;
 }) {
   const t = createT(locale);
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    if (!msg) return;
-    const id = setTimeout(() => setMsg(""), 3500);
-    return () => clearTimeout(id);
-  }, [msg]);
-  async function share() {
+  const [open, setOpen] = useState<"share" | "embed" | null>(null);
+  const [said, setSaid] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  async function copy() {
     try {
-      if (navigator.share) await navigator.share({ title, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setMsg(t("shareSheet.copied"));
-      }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError"))
-        setMsg(t("shareSheet.copyFailed"));
+      await navigator.clipboard.writeText(url);
+      setSaid(t("shareSheet.copied"));
+    } catch {
+      setSaid(t("shareSheet.copyFailed"));
     }
   }
+  async function system() {
+    try {
+      await navigator.share({ title, url });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError"))
+        setSaid(t("shareSheet.copyFailed"));
+    }
+  }
+  const policy = embed && embed.policy !== "off" ? embed.policy : null;
   return (
     <>
-      <button type="button" className={className} aria-label={t("stream.share")} onClick={share}>
+      <button
+        ref={trigger}
+        type="button"
+        className={className}
+        aria-label={t("stream.share")}
+        data-tip={t("stream.share")}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setSaid("");
+          setOpen("share");
+        }}
+      >
         <Icon name="share" size={24} />
       </button>
-      <span className={msg ? "share-msg" : "visually-hidden"} role="status">
-        {msg}
-      </span>
+      {open === "share" && (
+        <Sheet locale={locale} title={t("shareSheet.title")} onClose={() => setOpen(null)}>
+          <div className="stack4">
+            <div className="field">
+              <label htmlFor="share-link">{t("shareSheet.linkLabel")}</label>
+              <input
+                id="share-link"
+                className="input mono"
+                readOnly
+                value={url}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            </div>
+            <div className="sharerow">
+              <button type="button" className="btn btn-primary" onClick={() => void copy()}>
+                <Icon name="copy" size={24} />
+                {t("shareSheet.copyLink")}
+              </button>
+              {canShare && (
+                <button type="button" className="btn btn-secondary" onClick={() => void system()}>
+                  <Icon name="share" size={24} />
+                  {t("shareSheet.systemShare")}
+                </button>
+              )}
+            </div>
+            {embed && policy && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-block"
+                  disabled={embed.restricted}
+                  aria-describedby={embed.restricted ? "share-embed-hint" : undefined}
+                  onClick={() => setOpen("embed")}
+                >
+                  <Icon name="code" size={24} />
+                  {t("embed.button")}
+                </button>
+                {embed.restricted && (
+                  <p className="help" id="share-embed-hint">
+                    {t("embed.blockedShort")}
+                  </p>
+                )}
+              </>
+            )}
+            <p className="help" role="status">
+              {said}
+            </p>
+          </div>
+        </Sheet>
+      )}
+      {open === "embed" && embed && policy && (
+        <EmbedDialog
+          locale={locale}
+          origin={embed.origin}
+          publicId={embed.publicId}
+          type={embed.type}
+          title={title}
+          ratio={embed.ratio}
+          policy={policy}
+          onClose={() => {
+            setOpen(null);
+            trigger.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

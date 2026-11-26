@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toBlocks, toStream, type StreamEntry, type StreamItem } from "./stream.ts";
+import { detailToEntry, imageRatio, toStream, type StreamEntry } from "./stream.ts";
 
 const media = (over: Partial<Extract<StreamEntry, { kind: "media" }>> = {}): StreamEntry => ({
   kind: "media",
@@ -55,22 +55,42 @@ describe("toStream", () => {
   });
 });
 
-describe("toBlocks", () => {
-  const it_ = (type: StreamItem["type"], id: string) => ({ id, type }) as unknown as StreamItem;
-  it("Reels sind Folien, alles dazwischen ein Stapel", () => {
-    const blocks = toBlocks([
-      it_("video", "1"),
-      it_("image", "2"),
-      it_("reel", "3"),
-      it_("note", "4"),
-      it_("reel", "5"),
-      it_("reel", "6"),
-    ]);
-    expect(
-      blocks.map((b) =>
-        b.kind === "slide" ? `s${b.item.id}` : `k${b.items.map((i) => i.id).join("")}`,
-      ),
-    ).toEqual(["k12", "s3", "k4", "s5", "s6"]);
+describe("imageRatio", () => {
+  it("Breite durch Höhe, ohne Maße 4:3", () => {
+    expect(imageRatio(1600, 900)).toBeCloseTo(16 / 9);
+    expect(imageRatio(900, 1600)).toBeCloseTo(9 / 16);
+    expect(imageRatio(null, 100)).toBeCloseTo(4 / 3);
+    expect(imageRatio(0, 0)).toBeCloseTo(4 / 3);
   });
-  it("leer bleibt leer", () => expect(toBlocks([])).toEqual([]));
+});
+
+describe("detailToEntry", () => {
+  const d = {
+    publicId: "abcdefghijklmnop",
+    type: "video" as const,
+    title: "T",
+    description: "D",
+    width: 854,
+    height: 480,
+    durationMs: 5000,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    publishedAt: null,
+    tags: ["a"],
+    files: [
+      { variant: "web", url: "https://x.example/api/files/abcdefghijklmnop/web" },
+      { variant: "poster", url: "https://x.example/api/files/abcdefghijklmnop/poster" },
+    ],
+  };
+  it("Einzelbeitrag wird zur Feed-Karte: Quelle, Poster, Tags", () => {
+    expect(toStream(detailToEntry(d))).toMatchObject({
+      type: "video",
+      src: "/api/files/abcdefghijklmnop/web",
+      poster: "/api/files/abcdefghijklmnop/poster",
+      tags: ["a"],
+    });
+  });
+  it("ohne Datei der Art fällt der Beitrag weg", () => {
+    expect(toStream(detailToEntry({ ...d, files: [] }))).toBeNull();
+    expect(toStream(detailToEntry({ ...d, type: "image", files: d.files }))).toBeNull();
+  });
 });

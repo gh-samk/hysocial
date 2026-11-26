@@ -5,7 +5,9 @@ import { post, type ApiResult } from "../lib/client.ts";
 import { setupCheckPhase, setupMessage, settleCreate } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { useHeadingFocus } from "../lib/useHeadingFocus.ts";
-import { Button, ErrorSummary, Field, Notice } from "./ui.tsx";
+import { passwordPair } from "../lib/password.ts";
+import PasswordPair from "./PasswordPair.tsx";
+import { Button, ErrorSummary, Field, Icon, Notice } from "./ui.tsx";
 
 type Phase = "checking" | "invalid" | "gone" | "account" | "method" | "codes" | "done";
 const STEPS = ["step1", "step2", "step3"] as const;
@@ -138,7 +140,7 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
 
   if (phase === "checking") {
     return (
-      <div aria-busy="true">
+      <div className="auth-head" aria-busy="true">
         <h1>{t("setup.title")}</h1>
         <p role="status">{t("setup.checking")}</p>
       </div>
@@ -147,9 +149,11 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
   if (phase === "invalid") {
     return (
       <>
-        <h1 ref={h1} tabIndex={-1}>
-          {t("setup.tokenInvalidTitle")}
-        </h1>
+        <div className="auth-head">
+          <h1 ref={h1} tabIndex={-1}>
+            {t("setup.tokenInvalidTitle")}
+          </h1>
+        </div>
         <Notice kind="danger">{t("setup.tokenInvalidBody")}</Notice>
       </>
     );
@@ -157,56 +161,66 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
   if (phase === "gone") {
     return (
       <>
-        <h1 ref={h1} tabIndex={-1}>
-          {t("setup.alreadyDoneTitle")}
-        </h1>
-        <p>{t("setup.alreadyDoneBody")}</p>
-        <a className="btn btn-primary btn-block" href={login}>
-          {t("setup.goToLogin")}
-        </a>
+        <div className="auth-head">
+          <h1 ref={h1} tabIndex={-1}>
+            {t("setup.alreadyDoneTitle")}
+          </h1>
+          <p>{t("setup.alreadyDoneBody")}</p>
+        </div>
+        <div className="auth-act">
+          <a className="btn btn-primary btn-block" href={login}>
+            {t("setup.goToLogin")}
+          </a>
+        </div>
       </>
     );
   }
   if (phase === "done") {
     return (
       <>
-        <h1 ref={h1} tabIndex={-1}>
-          {t("setup.successTitle")}
-        </h1>
-        <p>{t("setup.successBody")}</p>
-        <a className="btn btn-primary btn-block" href="/admin">
-          {t("admin.overviewTitle")}
-        </a>
+        <div className="auth-head">
+          <h1 ref={h1} tabIndex={-1}>
+            {t("setup.successTitle")}
+          </h1>
+          <p>{t("setup.successBody")}</p>
+        </div>
+        <div className="auth-act">
+          <a className="btn btn-primary btn-block" href="/admin">
+            {t("admin.overviewTitle")}
+          </a>
+        </div>
       </>
     );
   }
 
+  const step = (
+    <p className="help num">
+      {t("setup.stepOf", { current: stepNo, total: 3 })}: {t(`setup.${STEPS[stepNo - 1]!}`)}
+    </p>
+  );
+  const pair = passwordPair(f.values.password, f.values.confirm);
+  const locked = method === "password" && !pair.ok;
+
   return (
     <>
-      <p className="step-text">
-        {t("setup.stepOf", { current: stepNo, total: 3 })}: {t(`setup.${STEPS[stepNo - 1]!}`)}
-      </p>
-      <ol className="steps" aria-label={t("setup.stepOf", { current: stepNo, total: 3 })}>
-        {STEPS.map((s, i) => (
-          <li key={s} aria-current={i + 1 === stepNo ? "step" : undefined}>
-            {t(`setup.${s}`)}
-          </li>
-        ))}
-      </ol>
-
       {phase === "account" && (
         <>
-          <h1 ref={h1} tabIndex={-1}>
-            {t("setup.title")}
-          </h1>
-          <p>{t("setup.intro")}</p>
-          {error && <Notice kind="danger">{error}</Notice>}
-          <form ref={f.root} onSubmit={toMethod} noValidate>
+          <div className="auth-head">
+            <h1 ref={h1} tabIndex={-1}>
+              {t("setup.title")}
+            </h1>
+            <p>{t("setup.intro")}</p>
+            {step}
+          </div>
+          <div className="auth-msg">
+            {error && <Notice kind="danger">{error}</Notice>}
             <ErrorSummary
               t={t}
               errors={f.summary}
               labels={{ name: t("setup.name"), email: t("setup.email") }}
             />
+          </div>
+          <form ref={f.root} className="authform" onSubmit={toMethod} noValidate>
             <Field
               t={t}
               {...f.bind("name")}
@@ -214,6 +228,7 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
               help={t("setup.nameHelp")}
               autoComplete="name"
               required
+              reserve
             />
             <Field
               t={t}
@@ -224,21 +239,27 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
               inputMode="email"
               autoComplete="email"
               required
+              reserve
             />
-            <Button block type="submit">
-              {t("app.continue")}
-            </Button>
+            <div className="auth-act">
+              <Button block type="submit">
+                {t("app.continue")}
+              </Button>
+            </div>
           </form>
         </>
       )}
 
       {phase === "method" && (
         <>
-          <h1 ref={h1} tabIndex={-1}>
-            {t("setup.step2")}
-          </h1>
-          {error && <Notice kind="danger">{error}</Notice>}
-          <form ref={f.root} onSubmit={create} noValidate>
+          <div className="auth-head">
+            <h1 ref={h1} tabIndex={-1}>
+              {t("setup.step2")}
+            </h1>
+            {step}
+          </div>
+          <div className="auth-msg">{error && <Notice kind="danger">{error}</Notice>}</div>
+          <form ref={f.root} className="authform" onSubmit={create} noValidate>
             <fieldset className="methods">
               <legend>{t("setup.methodTitle")}</legend>
               {(["passkey", "password"] as const).map((m) => {
@@ -270,61 +291,57 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
               })}
             </fieldset>
             {method === "password" && (
-              <>
-                <ErrorSummary
-                  t={t}
-                  errors={f.summary}
-                  labels={{ password: t("setup.password"), confirm: t("setup.passwordConfirm") }}
-                />
-                <Field
-                  t={t}
-                  {...f.bind("password")}
-                  label={t("setup.password")}
-                  help={t("setup.methodPasswordHelp")}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                />
-                <Field
-                  t={t}
-                  {...f.bind("confirm")}
-                  label={t("setup.passwordConfirm")}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                />
-              </>
+              <PasswordPair
+                t={t}
+                id="setup-pw"
+                value={f.values.password}
+                confirm={f.values.confirm}
+                onChange={(field, v) => f.setValues((s) => ({ ...s, [field]: v }))}
+                newLabel={t("setup.password")}
+                confirmLabel={t("setup.passwordConfirm")}
+                help={t("setup.methodPasswordHelp")}
+                stacked
+              />
             )}
-            <Button
-              block
-              type="submit"
-              busy={busy}
-              busyLabel={method === "passkey" ? t("setup.createPasskeyBusy") : t("setup.creating")}
-            >
-              {method === "passkey" ? t("setup.createPasskey") : t("setup.createAccount")}
-            </Button>
+            <div className="auth-act">
+              <Button
+                block
+                type="submit"
+                disabled={locked}
+                busy={busy}
+                busyLabel={
+                  method === "passkey" ? t("setup.createPasskeyBusy") : t("setup.creating")
+                }
+              >
+                {method === "passkey" ? t("setup.createPasskey") : t("setup.createAccount")}
+              </Button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  f.clearSummary();
+                  setPhase("account");
+                }}
+              >
+                <Icon name="back" size={24} />
+                {t("app.back")}
+              </button>
+            </div>
           </form>
-          <button
-            type="button"
-            className="link-btn"
-            disabled={busy}
-            onClick={() => {
-              setError(null);
-              f.clearSummary();
-              setPhase("account");
-            }}
-          >
-            {t("app.back")}
-          </button>
         </>
       )}
 
       {phase === "codes" && (
         <>
-          <h1 ref={h1} tabIndex={-1}>
-            {t("setup.recoveryTitle")}
-          </h1>
-          <p>{t("setup.recoveryIntro")}</p>
+          <div className="auth-head">
+            <h1 ref={h1} tabIndex={-1}>
+              {t("setup.recoveryTitle")}
+            </h1>
+            <p>{t("setup.recoveryIntro")}</p>
+            {step}
+          </div>
           <Notice kind="warning">{t("setup.recoveryWarning")}</Notice>
           <ol className="codes" aria-label={t("setup.recoveryListLabel")}>
             {codes.map((c) => (

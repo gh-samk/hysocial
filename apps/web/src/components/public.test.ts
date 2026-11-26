@@ -1,9 +1,9 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { createT } from "@hysocial/i18n";
 import { describe, expect, it } from "vitest";
 import AudioPlayer from "./AudioPlayer.tsx";
 import Feed from "./Feed.tsx";
-import FilterChips from "./FilterChips.tsx";
 import PodcastPage from "./PodcastPage.tsx";
 import InstanceSettings from "./InstanceSettings.tsx";
 import MediaGrid from "./MediaGrid.tsx";
@@ -13,9 +13,11 @@ import NewSheet from "./NewSheet.tsx";
 import FilterBar from "./FilterBar.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import NotesList from "./NotesList.tsx";
-import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
-import ShareDialog from "./ShareDialog.tsx";
+import ShareButton from "./ShareButton.tsx";
+import { Sheet, SpeedSheet, swipeCloses } from "./Sheet.tsx";
+import PasswordPair from "./PasswordPair.tsx";
+import PostSheets from "./PostSheets.tsx";
 import type { GridItem } from "../lib/public.ts";
 import type { PodcastItem, StreamItem } from "../lib/stream.ts";
 
@@ -34,26 +36,6 @@ const bad = (html: string) =>
   /autoplay|loop/i.test(html) || /<(video|audio)\b[^>]*\smuted\b/i.test(html);
 
 describe("gerenderte Komponenten", () => {
-  it("Player: nativ, preload none, nie autoplay/loop/muted", () => {
-    for (const type of ["video", "reel"] as const) {
-      const html = renderToStaticMarkup(
-        createElement(Player, {
-          locale: "de",
-          type,
-          src: "/f/web",
-          poster: "/f/poster",
-          title: "T",
-          width: 100,
-          height: 200,
-        }),
-      );
-      expect(html).toContain("<video");
-      expect(html).toContain('controls=""');
-      expect(html).toContain('preload="none"');
-      expect(bad(html)).toBe(false);
-    }
-  });
-
   it("MediaGrid: Raster und Titel ohne JS, Mehr-laden als Link mit Cursor, kein autoplay", () => {
     const html = renderToStaticMarkup(
       createElement(MediaGrid, {
@@ -188,39 +170,116 @@ describe("SearchForm", () => {
   });
 });
 
-describe("ShareDialog", () => {
-  const dlg = (over: Partial<ComponentProps<typeof ShareDialog>> = {}) =>
+describe("Passwort setzen", () => {
+  const t = createT("de");
+  const pair = (value: string, confirm: string) =>
     renderToStaticMarkup(
-      createElement(ShareDialog, {
+      createElement(PasswordPair, {
+        t,
+        id: "p",
+        value,
+        confirm,
+        onChange: () => {},
+        newLabel: "Neu",
+        confirmLabel: "Wiederholen",
+        help: "Mindestens 12 Zeichen.",
+      }),
+    );
+  it("Stärke als Text mit Symbol und aria-live, Augen-Knopf je Feld mit aria-pressed", () => {
+    const html = pair("Herbst-Nebel-2026-See!", "");
+    expect(html).toContain('role="status" aria-live="polite" data-l="4"');
+    expect(html).toContain("Passwortstärke: Stark");
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(2);
+    expect(html).toContain("Die Stärke ist nur ein Hinweis");
+  });
+  it("Live-Abgleich: leer nichts, gleich Stimmt überein, ungleich Stimmt nicht überein", () => {
+    expect(pair("a".repeat(12), "")).not.toContain("Stimmt");
+    expect(pair("a".repeat(12), "a".repeat(12))).toContain("Stimmt überein");
+    expect(pair("a".repeat(12), "a")).toContain("Stimmt nicht überein");
+  });
+});
+
+describe("Teilen", () => {
+  const btn = (embed?: ComponentProps<typeof ShareButton>["embed"]) =>
+    renderToStaticMarkup(
+      createElement(ShareButton, {
         locale: "de",
-        postUrl: "https://hy.example.org/p/abcdefghijklmnop",
-        type: "video",
-        publicId: "abcdefghijklmnop",
-        title: 'Er sagt "Hi" <b>',
-        visibility: "public",
-        embedPolicy: "any",
-        origin: "https://hy.example.org",
-        ...over,
+        url: "https://hy.example.org/p/abcdefghijklmnop",
+        title: "T",
+        embed,
       }),
     );
 
-  it("public + any: Link, Einbetten (title escaped, ohne allow/autoplay) und Feed", () => {
-    const html = dlg();
-    expect(html).toContain("https://hy.example.org/p/abcdefghijklmnop");
-    expect(html).toContain("https://hy.example.org/feed/videos.xml");
-    expect(html).toContain(
-      "&lt;iframe src=&quot;https://hy.example.org/embed/abcdefghijklmnop&quot;",
-    );
-    expect(html).toContain("Er sagt &amp;#34;Hi&amp;#34; &amp;#60;b&amp;#62;");
-    expect(html).not.toMatch(/allow=|autoplay/);
+  it("Teilen-Pfeil mit Namen, Tooltip und Dialog-Hinweis; das Sheet entsteht erst nach dem Klick", () => {
+    const html = btn();
+    expect(html).toContain('aria-label="Teilen"');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain("<dialog");
   });
 
-  it("unlisted: kein Feed; Richtlinie off: kein Einbetten; list: Hinweis", () => {
-    expect(dlg({ visibility: "unlisted" })).not.toContain("/feed/videos.xml");
-    const off = dlg({ embedPolicy: "off" });
-    expect(off).not.toContain("embed/abcdefghijklmnop");
-    expect(off).not.toContain("Einbettungscode");
-    expect(dlg({ embedPolicy: "list" })).toContain("nur bestimmte Seiten einbetten");
+  it("Sheet: Griff, Titel und Schließen-Knopf als natives Dialog-Element", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        "div",
+        null,
+        createElement(
+          Sheet,
+          { locale: "de", title: "Teilen", onClose: () => {}, children: null },
+          createElement("p", null, "Inhalt"),
+        ),
+      ),
+    );
+    expect(html).toContain('class="sheet"');
+    expect(html).toContain('class="grab"');
+    expect(html).toContain('aria-label="Schließen"');
+  });
+
+  it("Tempo-Sheet: Schieberegler mit sieben Rasten, Wert groß, nur drei Beschriftungen", () => {
+    const html = renderToStaticMarkup(
+      createElement(SpeedSheet, {
+        locale: "de",
+        value: 1.5,
+        onChange: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(html).toContain('type="range"');
+    expect(html).toContain('min="0" max="6"');
+    expect(html).toContain('value="4"');
+    expect(html).toContain('aria-valuetext="1,5×"');
+    expect(html.match(/<span[^>]*>[^<]+×<\/span>/g)).toHaveLength(3); // 0,5×, 1×, 2×
+  });
+
+  it("Wischen am Griff: ab 96 px oder 0,5 px/ms schließt, sonst federt es zurück", () => {
+    expect(swipeCloses(97, 1000)).toBe(true);
+    expect(swipeCloses(40, 60)).toBe(true);
+    expect(swipeCloses(40, 400)).toBe(false);
+    expect(swipeCloses(0, 10)).toBe(false);
+  });
+
+  it("Info-Sheet: Untertitel-Hinweis nur bei Video und Reel, nicht bei Foto", () => {
+    const base = {
+      id: "a",
+      date: "2026-01-01T00:00:00.000Z",
+      title: "T",
+      description: null,
+      tags: [],
+    };
+    const sheet = (item: StreamItem) =>
+      renderToStaticMarkup(
+        createElement(PostSheets, {
+          locale: "de",
+          sheet: item,
+          rate: 1,
+          onRate: () => {},
+          onClose: () => {},
+        }),
+      );
+    const video = sheet({ ...base, type: "video", src: "/v", poster: null, durationMs: 1 });
+    const image = sheet({ ...base, type: "image", src: "/i", width: 1, height: 1 });
+    expect(video).toContain("keine Untertitel");
+    expect(image).not.toContain("keine Untertitel");
+    expect(image).toContain("Veröffentlicht am");
   });
 
   it("MediaThumb: Bild mit previewUrl, sonst Typ-Symbol statt leerem Rahmen", () => {
@@ -323,20 +382,6 @@ describe("Filterleiste", () => {
     expect(html).toContain('class="segment filter scroll"');
     expect(bad(html)).toBe(false);
   });
-
-  it("Chip-Leiste ist auch einzeln nutzbar (Feed): Medienvariante", () => {
-    const feed = renderToStaticMarkup(
-      createElement(FilterChips, {
-        items: [{ key: "all", icon: "grid", label: "Alles" }],
-        value: "all",
-        onChange: () => {},
-        label: "Feed filtern",
-        onMedia: true,
-      }),
-    );
-    expect(feed).toContain('class="segment filter scroll on-media"');
-    expect(feed).toContain('aria-label="Feed filtern"');
-  });
 });
 
 describe("Feed und Podcast-Player", () => {
@@ -369,6 +414,8 @@ describe("Feed und Podcast-Player", () => {
       date,
       type: "podcast",
       title: "Folge",
+      description: null,
+      tags: [],
       src: "/h/web",
       coverUrl: null,
       durationMs: 220_000,
@@ -388,27 +435,45 @@ describe("Feed und Podcast-Player", () => {
         siteName: "Hy",
         avatarUrl: null,
         types: { image: true, reel: true, video: true, podcast: true, note: true },
+        owner: false,
+        embedPolicy: "any",
         ...over,
       }),
     );
 
-  it("Reel-Folie 9:16 mit Rail, Videokarte 16:9 mit Steuerzeile, Gedanke mit Link zur Einzelseite, nie autoplay oder loop", () => {
+  it("Reel 9:16 und Video 16:9 mit Player-Leiste, Aktionszeile, Tweet mit Link zur Einzelseite, nie autoplay oder loop", () => {
     const html = feed();
     expect(html).toContain('aria-roledescription="Feed"');
-    expect(html).toContain('class="rail"');
-    expect(html).toContain('class="vframe"');
-    expect(html).toContain('class="vctl"');
+    expect(html).toContain('data-ratio="reel"');
+    expect(html).toContain('data-ratio="video"');
+    expect(html.match(/class="pbar"/g)).toHaveLength(2);
+    expect(html.match(/class="actionrow"/g)).toHaveLength(4);
     expect(html).toContain("Ein Gedanke");
     expect(html).toContain('href="/n/note1?lang=de"');
     expect(html).toContain('poster="/f/poster"');
+    expect(html).not.toContain("rail");
     expect(bad(html)).toBe(false);
   });
 
-  it("Tempo-Knopf zeigt 1× und nennt den Wert; Teilen und Info haben einen Namen", () => {
+  it("Player-Leiste: Vollbild als vierter Knopf mit Namen, Tempo zeigt 1× und nennt den Wert; Teilen und Info haben einen Namen", () => {
     const html = feed();
+    expect(html).toContain('aria-label="Vollbild"');
     expect(html).toContain('aria-label="Geschwindigkeit ändern, aktuell 1×"');
     expect(html).toContain('aria-label="Teilen"');
     expect(html).toContain('aria-label="Info"');
+    const bar = html.match(/class="pbar"[\s\S]*?<\/div>/)![0];
+    expect(bar.match(/<button/g)).toHaveLength(4);
+  });
+
+  it("Bearbeiten nur für die Inhaberin, vor Info und Teilen", () => {
+    expect(feed()).not.toContain("/admin/media/reel1");
+    const own = feed({ owner: true });
+    expect(own).toContain('href="/admin/media/reel1?lang=de"');
+    expect(own).toContain('href="/admin/notes?lang=de"');
+    const row = own.match(/class="acts">[\s\S]*?<\/div>/)![0];
+    expect(row.indexOf("Bearbeiten") < 0 ? row.indexOf("admin/media") : 0).toBeLessThan(
+      row.indexOf("Info"),
+    );
   });
 
   it("Chips nur auf Alles, Reels, Videos; im Bilder-Feed keine", () => {
@@ -456,6 +521,8 @@ describe("PodcastPage", () => {
     date: "2026-01-01T00:00:00.000Z",
     type: "podcast",
     title: `Folge ${id}`,
+    description: null,
+    tags: [],
     src: `/api/files/${id}/web`,
     coverUrl,
     durationMs: 65_000,

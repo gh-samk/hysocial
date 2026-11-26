@@ -1,6 +1,7 @@
 ---
 import { createT, type Locale } from "@hysocial/i18n";
 import Base from "../layouts/Base.astro";
+import { Icon } from "./ui.tsx";
 
 interface Props {
   locale: Locale;
@@ -24,7 +25,12 @@ const k = server
     <div class="status-actions">
       {server && <button type="button" class="btn btn-primary" data-reload hidden>{t("error.reload")}</button>}
       <a class={`btn ${server ? "btn-secondary" : "btn-primary"}`} href={`/?lang=${locale}`}>{t(k.home)}</a>
-      {!server && <a class="text-link" href={`/search?lang=${locale}`}>{t("notFound.search")}</a>}
+      {!server && (
+        <a class="linkrow" href={`/search?lang=${locale}`}>
+          {t("notFound.search")}
+          <Icon name="arrowRight" size={20} />
+        </a>
+      )}
     </div>
   </div>
   {

@@ -74,6 +74,21 @@ const ICONS = {
     "M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2",
   github:
     "M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5",
+  maximize: "M16 4h4v4M14 10l6 -6M8 20h-4v-4M4 20l6 -6",
+  minimize: "M18 10h-4v-4M20 4l-6 6M6 14h4v4M10 14l-6 6",
+  eye: "M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6",
+  code: "M7 8l-4 4l4 4M17 8l4 4l-4 4M14 4l-4 16",
+  copy: "M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667zM4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1",
+  pencil: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4M13.5 6.5l4 4",
+  circleX: "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M10 10l4 4m0 -4l-4 4",
+  circleCheck: "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M9 12l2 2l4 -4",
+  shieldCheck:
+    "M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06M15 19l2 2l4 -4",
+  fingerprint:
+    "M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6M12 11v2a14 14 0 0 0 2.5 8M8 15a18 18 0 0 0 1.8 6M4.9 19a22 22 0 0 1 -.9 -7v-1a8 8 0 0 1 12 -6.95",
+  key: "M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0zM15 9h.01",
+  lifebuoy:
+    "M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M15 15l3.35 3.35M9 15l-3.35 3.35M5.65 5.65l3.35 3.35M18.35 5.65l-3.35 3.35",
   tag: "M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z",
 };
 
@@ -186,6 +201,60 @@ export function Button({
   );
 }
 
+/** Passwortfeld mit Augen-Symbol (aria-pressed, Tooltip); der Name des Knopfs nennt das Feld. */
+export function PasswordInput({
+  t,
+  id,
+  label,
+  value,
+  onChange,
+  onBlur,
+  describedBy,
+  invalid,
+  autoComplete,
+  required,
+}: {
+  t: T;
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onBlur?: () => void;
+  describedBy?: string;
+  invalid?: boolean;
+  autoComplete?: string;
+  required?: boolean;
+}) {
+  const [shown, setShown] = useState(false);
+  const name = `${shown ? t("app.hidePassword") : t("app.showPassword")}: ${label}`;
+  return (
+    <div className="pwfield">
+      <input
+        id={id}
+        name={id}
+        type={shown ? "text" : "password"}
+        value={value}
+        required={required}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+        autoComplete={autoComplete}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+      />
+      <button
+        type="button"
+        className="iconbtn"
+        aria-pressed={shown}
+        aria-label={name}
+        data-tip={name}
+        onClick={() => setShown(!shown)}
+      >
+        <Icon name={shown ? "eyeOff" : "eye"} size={24} />
+      </button>
+    </div>
+  );
+}
+
 type FieldProps = {
   t: T;
   id: string;
@@ -201,6 +270,8 @@ type FieldProps = {
   readOnly?: boolean;
   inputMode?: "text" | "email";
   code?: boolean;
+  /** Anmeldekarten: eine feste Zeile unter dem Feld für Hilfe oder Fehler (die Kartenhöhe springt nie), ohne "(Pflichtfeld)" im Label. */
+  reserve?: boolean;
 };
 
 export function Field({
@@ -218,22 +289,36 @@ export function Field({
   readOnly,
   inputMode,
   code,
+  reserve,
 }: FieldProps) {
-  const [shown, setShown] = useState(false);
   const isPassword = type === "password";
-  const describedBy =
-    [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  const describedBy = reserve
+    ? `${id}-${error ? "error" : "help"}`
+    : [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
       <label htmlFor={id}>
         {label}
-        {required && <span className="req"> ({t("app.required")})</span>}
+        {required && !reserve && <span className="req"> ({t("app.required")})</span>}
       </label>
-      <div className={isPassword ? "input-row" : undefined}>
+      {isPassword ? (
+        <PasswordInput
+          t={t}
+          id={id}
+          label={label}
+          value={value}
+          onChange={onChange}
+          onBlur={onBlur}
+          describedBy={describedBy}
+          invalid={!!error}
+          autoComplete={autoComplete}
+          required={required}
+        />
+      ) : (
         <input
           id={id}
           name={id}
-          type={isPassword && shown ? "text" : type}
+          type={type}
           value={value}
           readOnly={readOnly}
           required={required}
@@ -246,42 +331,32 @@ export function Field({
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
         />
-        {isPassword && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-pressed={shown}
-            aria-label={`${shown ? t("app.hidePassword") : t("app.showPassword")}: ${label}`}
-            onClick={() => setShown(!shown)}
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
-              <circle cx="12" cy="12" r="3" />
-              {shown && <path d="M4 4l16 16" />}
-            </svg>
-          </button>
-        )}
-      </div>
-      {help && (
-        <p id={`${id}-help`} className="help">
-          {help}
-        </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="field-error" aria-live="polite">
-          <Icon name="danger" />
-          <span>{t(error)}</span>
-        </p>
+      {reserve ? (
+        error ? (
+          <p id={`${id}-error`} className="field-error" aria-live="polite">
+            <Icon name="danger" />
+            <span>{t(error)}</span>
+          </p>
+        ) : (
+          <p id={`${id}-help`} className="help">
+            {help}
+          </p>
+        )
+      ) : (
+        <>
+          {help && (
+            <p id={`${id}-help`} className="help">
+              {help}
+            </p>
+          )}
+          {error && (
+            <p id={`${id}-error`} className="field-error" aria-live="polite">
+              <Icon name="danger" />
+              <span>{t(error)}</span>
+            </p>
+          )}
+        </>
       )}
     </div>
   );

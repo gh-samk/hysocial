@@ -1,12 +1,31 @@
 import type { Key } from "@hysocial/i18n";
 import { relUrl, type EditError, type MediaType } from "./media.ts";
 
-/** Standardgrößen des iframe (Design-Spezifikation M2 4.6); apps/api/src/share/oembed.ts führt dieselben Maße. */
+/** Breiten der drei Größen im Einbetten-Dialog (Klein, Mittel, Groß; m5-spec 0.2). */
+export const EMBED_WIDTHS = [480, 640, 800] as const;
+export type EmbedPreset = 0 | 1 | 2;
+export const PODCAST_EMBED_HEIGHT = 152;
+
+/** Pixelmaße je Typ und Größe: Video 16:9, Reel 9:16 (Breite 270, 360, 450), Bild im Seitenverhältnis des Bildes (Standard 4:3), Podcast Audio-Player Höhe 152. */
+export function embedSize(
+  type: MediaType,
+  preset: EmbedPreset,
+  ratio?: number | null,
+): { width: number; height: number } {
+  const w = EMBED_WIDTHS[preset];
+  if (type === "reel") return { width: Math.round((w * 9) / 16), height: Math.round(w) };
+  if (type === "podcast") return { width: w, height: PODCAST_EMBED_HEIGHT };
+  if (type === "image")
+    return { width: w, height: Math.round(w / (ratio && ratio > 0 ? ratio : 4 / 3)) };
+  return { width: w, height: Math.round((w * 9) / 16) };
+}
+
+/** Voreinstellung (Größe "Mittel") je Typ; die oEmbed-Antwort der API (apps/api/src/share/oembed.ts) führt eigene Standardmaße. */
 export const EMBED_SIZE = {
-  video: { width: 560, height: 315 },
-  reel: { width: 315, height: 560 },
-  image: { width: 560, height: 420 },
-  podcast: { width: 560, height: 200 },
+  video: embedSize("video", 1),
+  reel: embedSize("reel", 1),
+  image: embedSize("image", 1),
+  podcast: embedSize("podcast", 1),
 } as const satisfies Record<MediaType, { width: number; height: number }>;
 
 const escapeAttr = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,8 +36,9 @@ export function embedCode(o: {
   publicId: string;
   type: MediaType;
   title: string;
+  size?: { width: number; height: number };
 }): string {
-  const { width, height } = EMBED_SIZE[o.type];
+  const { width, height } = o.size ?? EMBED_SIZE[o.type];
   const attrs = [
     ["src", `${o.origin}/embed/${o.publicId}`],
     ["title", o.title],
