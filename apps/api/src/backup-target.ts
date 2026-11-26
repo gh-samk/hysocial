@@ -1,8 +1,9 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { unlink } from "node:fs/promises";
+import { lookup as dnsLookup } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import type { Env } from "@hysocial/config";
@@ -31,8 +32,9 @@ export type S3Settings = {
   secret: string;
 };
 /** Erzeugt den S3-Zugriff; Tests ersetzen ihn durch einen Speicher im Arbeitsspeicher. */
-export type StoreFactory = (c: S3Settings, quick: boolean) => ObjectStore;
-export const createStore: StoreFactory = (c, quick) => s3Objects(s3Client(c, quick), c.bucket);
+export type StoreFactory = (c: S3Settings, quick: boolean, allowPrivate?: boolean) => ObjectStore;
+export const createStore: StoreFactory = (c, quick, allowPrivate = false) =>
+  s3Objects(s3Client(c, quick, allowPrivate ? undefined : guardedLookup), c.bucket);
 
 export type FailReason = "dns" | "auth" | "bucket" | "forbidden" | "other";
 export class BackupTargetError extends Error {
@@ -151,14 +153,22 @@ export function isPrivateIp(ip: string): boolean {
   return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith("ff");
 }
 
+/** Verbindungsauflösung des S3-Zugriffs: lehnt private Adressen genau dann ab, wenn verbunden wird (Rebinding nach checkEndpoint). */
+export const guardedLookup: LookupFunction = (host, options, cb) =>
+  dnsLookup(host, options, (err, address, family) => {
+    const list = Array.isArray(address) ? address.map((a) => a.address) : [address];
+    if (!err && list.some((a) => isPrivateIp(a)))
+      return cb(Object.assign(new Error("endpoint_private"), { code: "EPRIVATE" }), "", 4);
+    cb(err, address as never, family as never);
+  });
+
 export type EndpointCheck =
   | { ok: true; endpoint: string }
   | { ok: false; error: "endpoint_invalid" | "endpoint_private" | "dns" };
 
 /**
  * Nur http(s) ohne Zugangsdaten, Query und Fragment. Private, Loopback- und Link-Local-Adressen (auch über den
- * DNS-Namen) nur mit allowPrivate. shortcut: Auflösung vor dem Verbinden, kein Pinning; ein Namensserver, der
- * zwischen Prüfung und Verbindung die Antwort wechselt (Rebinding), wird nicht erkannt. Upgrade: eigener Agent mit Adressprüfung.
+ * DNS-Namen) nur mit allowPrivate. Die frühe Auflösung liefert die Fehlermeldung; verbindlich ist guardedLookup beim Verbinden.
  */
 export async function checkEndpoint(
   raw: string,
@@ -314,7 +324,11 @@ export async function runConfiguredBackup(
   // Der Fehler eines nie gelesenen Stroms (Speicher scheitert vorher, Datei danach gelöscht) darf den Prozess nicht beenden.
   const body = createReadStream(file).on("error", () => undefined);
   try {
-    const store = make({ ...cfg, endpoint: ep.endpoint }, false);
+    const store = make(
+      { ...cfg, endpoint: ep.endpoint },
+      false,
+      env.BACKUP_S3_ALLOW_PRIVATE === true,
+    );
     await store.put(cfg.prefix + local.name, body, local.sizeBytes);
     try {
       for (const old of expired(
@@ -360,7 +374,12 @@ export async function runScheduledBackup(
     // Unerreichbar: dann ist ein Lauf fällig (er meldet den Fehler im Status).
     if (ep.ok)
       try {
-        newest = (await listS3(make({ ...cfg, endpoint: ep.endpoint }, true), cfg.prefix))
+        newest = (
+          await listS3(
+            make({ ...cfg, endpoint: ep.endpoint }, true, env.BACKUP_S3_ALLOW_PRIVATE === true),
+            cfg.prefix,
+          )
+        )
           .map((o) => backupTime(o.name)!)
           .sort((a, b) => b.getTime() - a.getTime())[0];
       } catch {

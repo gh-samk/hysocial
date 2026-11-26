@@ -255,7 +255,7 @@ describe("Sicherungsziel: Einstellung", () => {
   it("zurück auf den Server: ohne Re-Auth möglich, S3-Angaben bleiben gespeichert", async () => {
     const f = await fixture();
     await f.save();
-    const res = await f.send("PUT", "/api/settings/backup", { target: "local" });
+    const res = await f.send("PUT", "/api/settings/backup", { target: "local" }, { reauth: true });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       target: "local",
@@ -306,7 +306,7 @@ describe("Sicherungen je Ort", () => {
     seedServer(f.dir, new Date("2026-01-01T00:00:00.000Z"));
     await f.save();
     await f.send("POST", "/api/backup/run");
-    await f.send("PUT", "/api/settings/backup", { target: "local" });
+    await f.send("PUT", "/api/settings/backup", { target: "local" }, { reauth: true });
     expect(
       ((await (await f.send("POST", "/api/backup/run")).json()) as { location: string }).location,
     ).toBe("server");
@@ -396,11 +396,21 @@ describe("Sicherungen je Ort", () => {
       ["server", `${s}.db`],
     ])
       expect((await dl(loc!, id!)).status, `${loc}/${id}`).toBe(404);
-    expect((await f.send("DELETE", `/api/backups/server/${s}`)).status).toBe(204);
-    expect((await f.send("DELETE", `/api/backups/server/${s}`)).status).toBe(404);
-    expect((await f.send("DELETE", `/api/backups/s3/${s}`)).status).toBe(204);
+    expect((await f.send("DELETE", `/api/backups/server/${s}`)).status).toBe(403); // ohne Passwort
+    expect((await f.send("PUT", "/api/settings/backup", { target: "local" })).status).toBe(403);
+    expect(
+      (await f.send("DELETE", `/api/backups/server/${s}`, undefined, { reauth: true })).status,
+    ).toBe(204);
+    expect(
+      (await f.send("DELETE", `/api/backups/server/${s}`, undefined, { reauth: true })).status,
+    ).toBe(404);
+    expect(
+      (await f.send("DELETE", `/api/backups/s3/${s}`, undefined, { reauth: true })).status,
+    ).toBe(204);
     expect(f.objects.size).toBe(0);
-    expect((await f.send("DELETE", `/api/backups/s3/${s}`)).status).toBe(404);
+    expect(
+      (await f.send("DELETE", `/api/backups/s3/${s}`, undefined, { reauth: true })).status,
+    ).toBe(404);
     expect(
       (await f.send("DELETE", `/api/backups/server/${s}`, undefined, { auth: false })).status,
     ).toBe(401);

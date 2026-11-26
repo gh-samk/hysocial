@@ -57,11 +57,16 @@ export function checkMeta(type: Type, m: MetaIn) {
   return tags;
 }
 
+/** Werkzeuge, die ins Tageslimit zählen (erfolgreiche Aufrufe im Aktivitätsprotokoll). */
+export const QUOTA_TOOLS = ["upload_media_small", "upload_media_start", "create_note"];
+const held = new Map<string, number>(); // laufende Aufrufe je Schlüssel, deren Protokollzeile noch fehlt
+
 /**
  * Höchstens UPLOADS_PER_DAY neue Beiträge (Medien und Notizen) je Schlüssel in 24 Stunden. Gezählt wird im Aktivitätsprotokoll
  * (erfolgreiche Anlege-Aufrufe), nicht in den Beitragstabellen: Löschen eigener Entwürfe umgeht das Limit so nicht.
+ * Der Platz wird synchron vor dem ersten await reserviert (parallele Aufrufe), releaseQuota gibt ihn nach dem Protokollieren frei.
  */
-export function checkQuota(db: Db, token: AiToken) {
+export function reserveQuota(db: Db, token: AiToken) {
   const n = db
     .select({ n: sql<number>`count(*)` })
     .from(aiActivity)
@@ -69,12 +74,20 @@ export function checkQuota(db: Db, token: AiToken) {
       and(
         eq(aiActivity.tokenId, token.id),
         eq(aiActivity.result, "ok"),
-        inArray(aiActivity.tool, ["upload_media_small", "upload_media_start", "create_note"]),
+        inArray(aiActivity.tool, QUOTA_TOOLS),
         gte(aiActivity.at, new Date(Date.now() - 86_400_000)),
       ),
     )
     .get()!.n;
-  if (n >= UPLOADS_PER_DAY) throw new ToolError("daily_upload_limit", true);
+  const open = held.get(token.id) ?? 0;
+  if (n + open >= UPLOADS_PER_DAY) throw new ToolError("daily_upload_limit", true);
+  held.set(token.id, open + 1);
+}
+
+export function releaseQuota(token: AiToken) {
+  const open = (held.get(token.id) ?? 1) - 1;
+  if (open > 0) held.set(token.id, open);
+  else held.delete(token.id);
 }
 
 /** Platz im Datenordner: bei knappem Speicher (Datei plus 512 MB Reserve) lehnt der Agent-Upload ab, wie beim Import. */
@@ -152,7 +165,6 @@ export async function uploadSmall(
   const data = Buffer.from(a.dataBase64, "base64");
   if (!fits(a.type, sniff(data))) throw new ToolError("unsupported_format");
   const tags = checkMeta(a.type, a);
-  checkQuota(db, token);
   await checkSpace(env, size);
   const id = randomUUID();
   const path = join(uploadDir(env), id);
@@ -183,12 +195,17 @@ export async function uploadStart(
   a: { type: Type; filename: string; size: number },
 ) {
   if (a.size > env.MAX_UPLOAD_MB * 1024 * 1024) throw new ToolError("too_large", true);
-  checkQuota(db, token);
   await checkSpace(env, a.size);
   const pending = db
     .select({ n: sql<number>`count(*)` })
     .from(media)
-    .where(and(eq(media.createdByTokenId, token.id), eq(media.status, "uploading")))
+    .where(
+      and(
+        eq(media.createdByTokenId, token.id),
+        eq(media.status, "uploading"),
+        gte(media.createdAt, new Date(Date.now() - PENDING_TTL_MS)), // abgelaufene Adressen zählen nicht mehr
+      ),
+    )
     .get()!.n;
   if (pending >= PENDING_MAX) throw new ToolError("too_many_pending", true);
   const id = randomUUID();
@@ -310,10 +327,15 @@ export async function receiveUpload(
     await rm(path, { force: true });
     return { status: 400, error: "invalid_length" };
   }
-  const fh = await open(path, "r");
   const head = Buffer.alloc(32);
-  const { bytesRead } = await fh.read(head, 0, 32, 0);
-  await fh.close();
+  let bytesRead: number;
+  try {
+    const fh = await open(path, "r");
+    ({ bytesRead } = await fh.read(head, 0, 32, 0));
+    await fh.close();
+  } catch {
+    return { status: 404, error: "not_found" }; // delete_media während des PUT
+  }
   if (n !== m.sizeBytes || !fits(m.type, sniff(head.subarray(0, bytesRead)))) {
     await rm(path, { force: true });
     db.delete(media).where(eq(media.id, m.id)).run();

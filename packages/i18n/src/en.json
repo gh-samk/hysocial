@@ -1295,6 +1295,7 @@
     "s3Error": "The S3 storage is not reachable right now ({reason}). Only the backups on this server are shown.",
     "deleteTitle": "Delete backup?",
     "deleteBody": "The backup from {date} ({place}) will be deleted. This cannot be undone.",
+    "deleteReauthBody": "A deleted backup cannot be restored. Confirm the deletion with your password.",
     "deleteConfirm": "Delete backup",
     "deleted": "Backup deleted.",
     "deleteError": "The backup could not be deleted.",

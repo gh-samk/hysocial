@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -390,6 +391,116 @@ describe("Entwürfe", () => {
     expect((await t.call(token, "upload_media_small", args)).data.error).toBe("daily_upload_limit");
   }, 30_000);
 
+  it("Tageslimit hält bei parallelen Aufrufen (höchstens 20 Erfolge)", async () => {
+    const t = await setup();
+    const { token } = await t.mint("draft");
+    const args = {
+      type: "video",
+      filename: "a.mp4",
+      mimeType: "video/mp4",
+      dataBase64: MP4.toString("base64"),
+    };
+    const res = await Promise.all(
+      Array.from({ length: 30 }, () => t.call(token, "upload_media_small", args)),
+    );
+    expect(res.filter((r) => !r.isError)).toHaveLength(20);
+    expect(res.filter((r) => r.data.error === "daily_upload_limit")).toHaveLength(10);
+    expect(t.db.select().from(media).all()).toHaveLength(20);
+  }, 30_000);
+
+  it("Lesen wird nicht protokolliert, Schreiben schon", async () => {
+    const t = await setup();
+    const { token } = await t.mint("draft");
+    await t.call(token, "list_collections");
+    expect(t.db.select().from(aiActivity).all()).toHaveLength(0);
+    await t.call(token, "create_note", { text: "n" });
+    expect(t.db.select().from(aiActivity).all()).toHaveLength(1);
+  });
+
+  it("create_collection hat eine Obergrenze je Besitzer", async () => {
+    const t = await setup();
+    const { token } = await t.mint("draft");
+    const ownerId = t.db.select().from(owner).get()!.id;
+    const now = new Date();
+    t.db
+      .insert(collection)
+      .values(
+        Array.from({ length: 500 }, (_, i) => ({
+          id: crypto.randomUUID(),
+          ownerId,
+          publicId: `c${i}`.padEnd(12, "x"),
+          title: "c",
+          description: "",
+          visibility: "private" as const,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .run();
+    expect((await t.call(token, "create_collection", { title: "x" })).data.error).toBe(
+      "collection_limit",
+    );
+  });
+
+  it("Veröffentlichen beendet den KI-Entwurf dauerhaft", async () => {
+    const t = await setup();
+    const { token } = await t.mint("publish");
+    const small = await t.call(token, "upload_media_small", {
+      type: "video",
+      filename: "a.mp4",
+      mimeType: "video/mp4",
+      dataBase64: MP4.toString("base64"),
+    });
+    const id = small.data.id;
+    await t.call(token, "publish_media", { id, visibility: "public" });
+    await t.call(token, "publish_media", { id, visibility: "private" });
+    expect(t.db.select().from(media).where(eq(media.id, id)).get()!.createdVia).toBe("user");
+    const { token: d } = await t.mint("draft");
+    expect((await t.call(d, "delete_media", { id, confirm: true })).data.error).toBe("not_a_draft");
+  });
+
+  it("abgelaufene uploading-Zeilen zählen nicht zu den offenen Uploads; delete während PUT gibt 404", async () => {
+    const t = await setup();
+    const { token } = await t.mint("draft");
+    const start = () =>
+      t.call(token, "upload_media_start", { type: "video", filename: "x.mp4", size: MP4.length });
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await start()).data.uploadId);
+    expect((await start()).data.error).toBe("too_many_pending");
+    t.db
+      .update(media)
+      .set({ createdAt: new Date(Date.now() - 20 * 60_000) })
+      .where(eq(media.id, ids[0]!))
+      .run();
+    const fresh = await start();
+    expect(fresh.isError).toBe(false);
+    // Datei verschwindet (delete_media) mitten im PUT: 404 statt 500
+    const body = new ReadableStream<Uint8Array>({
+      async start(ctrl) {
+        ctrl.enqueue(MP4.subarray(0, 8));
+        await new Promise((r) => setTimeout(r, 100));
+        await rm(join(uploadDir(env), fresh.data.uploadId), { force: true });
+        ctrl.enqueue(MP4.subarray(8));
+        ctrl.close();
+      },
+    });
+    const res = await t.app.request(
+      new URL(fresh.data.uploadUrl).pathname,
+      {
+        method: "PUT",
+        headers: {
+          "x-forwarded-for": "203.0.113.9",
+          authorization: `Bearer ${token}`,
+          "content-length": String(MP4.length),
+        },
+        body,
+        duplex: "half",
+      } as RequestInit,
+      SOCKET,
+    );
+    expect(res.status).toBe(404);
+  }, 30_000);
+
   it("list_collections zeigt nur Sammlungen des Besitzers", async () => {
     const t = await setup();
     const { token } = await t.mint("read");
@@ -609,14 +720,14 @@ describe("Oberfläche und Wartung", () => {
   it("Aktivitätsprotokoll: höchstens 20, Bereinigung nach 90 Tagen", async () => {
     const t = await setup();
     const { token, id } = await t.mint("read");
-    for (let i = 0; i < 25; i++) await t.call(token, "get_profile");
+    for (let i = 0; i < 25; i++) await t.call(token, "get_profile", { x: 1 }); // Fehlaufrufe werden protokolliert, Lesen nicht
     const act = (await (await t.admin("GET", "/api/settings/ai/activity")).json()).items;
     expect(act).toHaveLength(20);
     expect(act[0]).toMatchObject({
       tool: "get_profile",
-      result: "ok",
+      result: "error",
       tokenName: "Test",
-      meta: {},
+      meta: { reason: "invalid_arguments" },
     });
     t.db
       .update(aiActivity)

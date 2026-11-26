@@ -152,7 +152,11 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
     const body = await parse(c, patchBody);
     if (!body) return bad(c);
     db.update(note)
-      .set({ ...body, updatedAt: new Date() })
+      .set({
+        ...body,
+        ...(body.visibility !== "private" && { createdVia: "user" as const }), // Veröffentlichen beendet den KI-Entwurf
+        updatedAt: new Date(),
+      })
       .where(eq(note.id, n.id))
       .run();
     // Ein gleichzeitiges DELETE kann den Beitrag nach dem Lesen entfernt haben.

@@ -164,6 +164,7 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
       publicId: n.publicId,
       body: n.body,
       visibility: n.visibility,
+      createdVia: n.createdVia,
       createdAt: n.createdAt.toISOString(),
     })),
     settings: profile

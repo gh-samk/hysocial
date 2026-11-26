@@ -57,6 +57,7 @@ const noteSchema = z.object({
   publicId,
   body: z.string().refine((s) => [...s].length >= 1 && [...s].length <= 200), // Unicode-Zeichen, nicht UTF-16
   visibility: z.enum(["public", "unlisted", "private"]),
+  createdVia: z.enum(["user", "ai"]).optional(), // fehlt in älteren Archiven (= "user")
   createdAt: iso,
   publishedAt: iso.optional(),
 });

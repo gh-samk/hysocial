@@ -9,6 +9,7 @@ import type { ObjectStore } from "@hysocial/storage";
 import {
   checkEndpoint,
   classify,
+  guardedLookup,
   isPrivateIp,
   normalizePrefix,
   openSecret,
@@ -215,5 +216,19 @@ describe("Zeitplan des Workers (runScheduledBackup)", () => {
     expect(
       await runScheduledBackup(e, db, 7, undefined, new Date(now.getTime() + 3600_000)),
     ).toBeNull();
+  });
+});
+
+describe("guardedLookup (DNS-Rebinding beim Verbinden)", () => {
+  const look = (host: string, all: boolean) =>
+    new Promise<NodeJS.ErrnoException | null>((res) =>
+      guardedLookup(host, { all } as never, (err) => res(err)),
+    );
+  it("lehnt einen Namen ab, der auf Loopback auflöst, auch bei all: true", async () => {
+    expect((await look("localhost", false))?.code).toBe("EPRIVATE");
+    expect((await look("localhost", true))?.code).toBe("EPRIVATE");
+  });
+  it("reicht Auflösungsfehler unverändert durch", async () => {
+    expect((await look("gibt-es.invalid", false))?.code).toMatch(/ENOTFOUND|EAI_AGAIN/);
   });
 });

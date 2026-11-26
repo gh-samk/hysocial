@@ -261,6 +261,7 @@ export async function importArchive(
             ),
             body: prepared.notes[i]!,
             visibility: n.visibility,
+            createdVia: n.createdVia ?? "user",
             createdAt: at,
             updatedAt: now,
           })

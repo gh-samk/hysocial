@@ -11,7 +11,13 @@ import { recordFailure } from "../rate-limit.ts";
 import { ToolError } from "./errors.ts";
 import { TOOLS, type Ctx } from "./tools.ts";
 import { aiEnabled, findToken, LEVEL, type AiToken } from "./tokens.ts";
-import { receiveUpload, type McpUploadEnv } from "./upload.ts";
+import {
+  QUOTA_TOOLS,
+  receiveUpload,
+  releaseQuota,
+  reserveQuota,
+  type McpUploadEnv,
+} from "./upload.ts";
 
 export const MCP_PATH = "/mcp";
 const BODY_MAX = 8 * 1024 * 1024; // 5 MB Datei als Base64 plus Umschlag
@@ -148,9 +154,16 @@ export function mcpRoutes(env: McpUploadEnv, db: Db, storage: Storage, version: 
       };
     }
     const ctx: Ctx = { db, env, storage, token, version };
+    const counted = QUOTA_TOOLS.includes(tool.name);
+    let reserved = false;
     try {
+      if (counted) {
+        reserveQuota(db, token);
+        reserved = true;
+      }
       const out = await tool.run(args.data as never, ctx);
-      log(token, tool.name, "ok", out.meta);
+      // Lesen wird nicht einzeln protokolliert (am Minutenlimit sonst ~86 000 Zeilen am Tag); Schreiben, Fehler und Verweigerungen schon.
+      if (tool.scope !== "read") log(token, tool.name, "ok", out.meta);
       return { result: toolText(out.data) };
     } catch (e) {
       if (e instanceof ToolError) {
@@ -164,6 +177,8 @@ export function mcpRoutes(env: McpUploadEnv, db: Db, storage: Storage, version: 
       );
       log(token, tool.name, "error", { reason: "internal" });
       return { result: toolText({ error: "internal" }, true) };
+    } finally {
+      if (reserved) releaseQuota(token);
     }
   }
 

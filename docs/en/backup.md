@@ -30,7 +30,7 @@ In the admin area (Data, Backups, "Location") you choose whether new backups go 
 - Saving works only after a successful "Test connection" with exactly these values (write, read and delete a probe object) and asks for your password. Errors are named only roughly: `dns`, `auth`, `bucket`, `forbidden`, `other`; the provider's messages are never passed on.
 - The secret is stored in the database encrypted with AES-256-GCM, with the key derived from `CONFIG_KEY`: **do not change `CONFIG_KEY`**, or the secret can no longer be read (enter it again). It is never shown and never appears in responses, logs or the export. Database backups contain it encrypted.
 - Endpoints: `http`/`https` only, no credentials in the address. Addresses in private networks (loopback, `10.x`, `192.168.x`, link-local, Docker network) are rejected, also when a name points there. For a MinIO on your own network set `BACKUP_S3_ALLOW_PRIVATE=true` in `.env`.
-- Changing the target does not move existing backups. The list shows both locations; download and delete work per location. Retention applies per location.
+- Changing the target does not move existing backups. The list shows both locations; download and delete work per location. Retention applies per location. Deleting a backup and switching the target back to "Server" ask for your password, like the download.
 - If a backup to S3 fails, `backups/status.json` holds an error code (`s3_dns`, `s3_auth`, `s3_bucket`, `s3_forbidden`, `s3_other`) and the worker tries again after an hour.
 - Backups contain all data: turn on encryption at the provider.
 
@@ -71,4 +71,4 @@ Sessions from the backup stay valid until they expire (14 days). Someone who sig
 
 ## Losing `.env`
 
-Without `SESSION_SECRET` signed file links and password unlocks can no longer be verified; with a new value they work again (old unlocks expire). `CONFIG_KEY` is not used in this version. `SETUP_TOKEN` is meaningless after setup. Generate new values with `openssl rand -hex 32`.
+Without `SESSION_SECRET` signed file links and password unlocks can no longer be verified; with a new value they work again (old unlocks expire). `CONFIG_KEY` encrypts the S3 secret of the backup target: back it up with the `.env`; without it you have to enter the secret again. `SETUP_TOKEN` is meaningless after setup. Generate new values with `openssl rand -hex 32`.

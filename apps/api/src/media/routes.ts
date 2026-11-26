@@ -243,7 +243,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
       else
         db.transaction((tx) => {
           tx.update(media)
-            .set({ visibility: body.visibility, updatedAt: new Date() })
+            .set({ visibility: body.visibility, createdVia: "user", updatedAt: new Date() })
             .where(eq(media.id, m.id))
             .run();
           reindexMedia(tx, m.id);
@@ -286,6 +286,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
           title: body.title ?? m.title,
           description: body.description ?? m.description,
           visibility,
+          ...(visibility !== "private" && { createdVia: "user" as const }), // Veröffentlichen beendet den KI-Entwurf
           passwordHash,
           season: body.season === undefined ? m.season : body.season,
           episode: body.episode === undefined ? m.episode : body.episode,
