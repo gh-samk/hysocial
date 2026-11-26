@@ -10,14 +10,13 @@ import MediaGrid from "./MediaGrid.tsx";
 import MediaList from "./MediaList.tsx";
 import { MediaThumb } from "./MediaParts.tsx";
 import NewSheet from "./NewSheet.tsx";
-import Mosaic from "./Mosaic.tsx";
+import FilterBar from "./FilterBar.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import NotesList from "./NotesList.tsx";
 import Player from "./Player.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareDialog from "./ShareDialog.tsx";
 import type { GridItem } from "../lib/public.ts";
-import type { MosaicTile } from "../lib/mosaic.ts";
 import type { PodcastItem, StreamItem } from "../lib/stream.ts";
 
 const grid = (type: GridItem["type"], over: Partial<GridItem> = {}): GridItem => ({
@@ -309,54 +308,20 @@ describe("Verwaltung", () => {
   });
 });
 
-describe("Mosaik und Filter-Chips", () => {
-  const tile = (type: MosaicTile["type"], over: Partial<MosaicTile> = {}): MosaicTile => ({
-    id: `id-${type}`,
-    type,
-    title: "Titel",
-    thumbUrl: "/api/files/x/thumb",
-    durationMs: 65_000,
-    text: null,
-    ...over,
-  });
+describe("Filterleiste", () => {
+  const types = { image: true, reel: true, video: true, podcast: false, note: true };
   const html = renderToStaticMarkup(
-    createElement(Mosaic, {
-      locale: "de",
-      items: [
-        tile("reel"),
-        tile("video"),
-        tile("image", { durationMs: null }),
-        tile("podcast", { thumbUrl: null }),
-        tile("note", { title: null, thumbUrl: null, durationMs: null, text: "Ein Gedanke" }),
-      ],
-      nextCursor: "c 1",
-      notesEnabled: true,
-    }),
+    createElement(FilterBar, { locale: "de", types, value: "all" }),
   );
 
-  it("Kacheln: Format als Variable, Link in den Feed, Name am Link, Dauer nur für Zuhören und Sehen", () => {
-    expect(html).toContain("--r:0.5625");
-    expect(html).toContain("--r:1.7778");
-    expect(html).toContain('href="/feed?start=id-reel&amp;lang=de"');
-    expect(html).toContain('aria-label="Titel, Reel, Dauer 1:05"');
-    expect(html).toContain('aria-label="Titel, Podcast-Folge, Dauer 1:05"');
-    expect(html).toContain('aria-label="Gedanke: Ein Gedanke"');
-    expect(html).toContain("tile-none");
-    expect(html.match(/class="dur"/g)).toHaveLength(3);
-    expect(html).toContain('alt=""');
-  });
-
-  it("ohne JS: Link mit Cursor als noscript, kein Autoplay", () => {
-    expect(html).toContain("<noscript>");
-    expect(html).toContain('href="?cursor=c%201&amp;lang=de"');
-    expect(bad(html)).toBe(false);
-  });
-
-  it("Chips: jeder mit aria-label, nur der aktive zeigt das Wort sichtbar, Tooltip-Element einmal", () => {
+  it("jeder Filter mit aria-label, der aktive als gedrückt, abgeschaltete Arten fehlen, Tooltip-Element einmal", () => {
     expect(html.match(/role="tooltip"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Alles" aria-pressed="true"');
-    expect(html).toContain('aria-label="Gedanken" aria-pressed="false"');
-    expect(html.match(/<button[^>]*class="filter-chip"/g)).toHaveLength(6);
+    expect(html).toContain('aria-label="Tweets" aria-pressed="false"');
+    expect(html).not.toContain('aria-label="Podcasts"');
+    expect(html.match(/<button/g)).toHaveLength(5);
+    expect(html).toContain('class="segment filter scroll"');
+    expect(bad(html)).toBe(false);
   });
 
   it("Chip-Leiste ist auch einzeln nutzbar (Feed): Medienvariante", () => {
@@ -369,7 +334,7 @@ describe("Mosaik und Filter-Chips", () => {
         onMedia: true,
       }),
     );
-    expect(feed).toContain('class="filter-chips on-media"');
+    expect(feed).toContain('class="segment filter scroll on-media"');
     expect(feed).toContain('aria-label="Feed filtern"');
   });
 });
@@ -422,6 +387,7 @@ describe("Feed und Podcast-Player", () => {
         origin: "https://hy.example.org",
         siteName: "Hy",
         avatarUrl: null,
+        types: { image: true, reel: true, video: true, podcast: true, note: true },
         ...over,
       }),
     );
@@ -587,7 +553,7 @@ describe("PodcastPage", () => {
       expect(admin).toContain("Nur mit Link");
     });
     it("leer und am Ende", () => {
-      expect(list({ items: [], nextCursor: null })).toContain("Noch keine Gedanken");
+      expect(list({ items: [], nextCursor: null })).toContain("Noch keine Tweets");
       expect(list({ nextCursor: null })).toContain("Das ist alles.");
     });
     it("Editor: Zähler, drei Sichtbarkeiten (Standard Öffentlich), Speichern beim Bearbeiten", () => {
@@ -619,7 +585,7 @@ describe("PodcastPage", () => {
           onClose: () => {},
         }),
       );
-      expect(edit).toContain("Gedanken bearbeiten");
+      expect(edit).toContain("Tweet bearbeiten");
       expect(edit).toContain("3 von 200");
       expect(edit).toMatch(/checked="" value="private"/);
     });
@@ -638,7 +604,7 @@ describe("PodcastPage", () => {
           },
         }),
       );
-      expect(html).toContain("Gedanken anzeigen");
+      expect(html).toContain("Tweets anzeigen");
       expect(html).toContain("Videos im Feed stumm automatisch abspielen");
     });
   });

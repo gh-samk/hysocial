@@ -3,72 +3,105 @@ import { createT } from "@hysocial/i18n";
 import Switchers from "../components/Switchers.astro";
 import { Icon } from "../components/ui.tsx";
 import Base from "../layouts/Base.astro";
-import { MEDIA_TYPES } from "../lib/media.ts";
-import { SECTION_KEY, SECTION_PATH } from "../lib/public.ts";
-import { SOURCE_URL, getMe, localeOf, siteInfo } from "../lib/server.ts";
+import { FILTER_HREF, HOME_ROWS, KIND_NAME } from "../lib/home.ts";
+import { collectionPath } from "../lib/public.ts";
+import { SOURCE_URL, highlights, localeOf, meOf, siteInfo } from "../lib/server.ts";
 
+/** Mehr: Bereiche, Sammlungen, Über, Darstellung (nur Besucher; die Inhaberin stellt in den Einstellungen ein), Konto. */
 const locale = localeOf(Astro);
 const t = createT(locale);
-const [site, me] = await Promise.all([siteInfo(Astro.request), getMe(Astro.request)]);
+const [site, me, hl] = await Promise.all([siteInfo(Astro.request), meOf(Astro.request), highlights()]);
+const owner = typeof me === "object";
+const lang = `?lang=${locale}`;
 ---
 
 <Base locale={locale} title={t("shell.moreTitle")} current="more" feed={null}>
-  <div class="more">
+  <div class="page">
     <h1>{t("shell.moreTitle")}</h1>
 
-    <h2 class="group-title">{t("shell.moreSearch")}</h2>
-    <form class="more-search" action="/search" method="get" role="search">
-      <input type="hidden" name="lang" value={locale} />
-      <div class="field input-row">
-        <label class="visually-hidden" for="more-q">{t("search.label")}</label>
-        <input id="more-q" type="search" name="q" maxlength="100" autocomplete="off" />
-        <button class="btn btn-primary" type="submit">{t("search.submit")}</button>
-      </div>
-    </form>
-
-    <h2 class="group-title">{t("grid.navLabel")}</h2>
-    <ul class="more-list">
+    <h2 class="h-sec first"><Icon name="grid" size={24} />{t("more.areas")}</h2>
+    <div class="tiles">
       {
-        MEDIA_TYPES.map((type) => (
-          <li>
-            <a href={`${SECTION_PATH[type]}?lang=${locale}`}>
-              <Icon name={type} size={24} />
-              {t(SECTION_KEY[type])}
-            </a>
-          </li>
+        HOME_ROWS.filter((k) => site.types[k]).map((k) => (
+          <a class="navcard" href={`${FILTER_HREF[k]}${lang}`}>
+            <Icon name={k} size={24} />
+            {t(KIND_NAME[k])}
+            <Icon name="chevronRight" size={24} />
+          </a>
         ))
       }
-      <li>
-        <a href={`/c?lang=${locale}`}>
-          <Icon name="grid" size={24} />
-          {t("shell.moreCollections")}
-        </a>
-      </li>
-    </ul>
+      <a class="navcard" href={`/c${lang}`}>
+        <Icon name="folders" size={24} />
+        {t("shell.collectionsHeading")}
+        <Icon name="chevronRight" size={24} />
+      </a>
+    </div>
 
-    <h2 class="group-title">{t("shell.moreAbout")}</h2>
-    <p class="more-about">{site.description ?? t("shell.aboutEmpty")}</p>
+    {
+      hl.length > 0 && (
+        <>
+          <h2 class="h-sec"><Icon name="folders" size={24} />{t("shell.collectionsHeading")}</h2>
+          <ul class="cc-grid" lang={site.language ?? locale}>
+            {hl.map((c) => (
+              <li>
+                <a class="cc" href={`${collectionPath(c.publicId)}${lang}`}>
+                  {c.cover ? <img src={c.cover} alt="" loading="lazy" width="48" height="48" /> : <span class="hl-c" aria-hidden="true"><Icon name="grid" size={24} /></span>}
+                  <span class="ct">
+                    <b>{c.title}</b>
+                    {c.description && <small>{c.description}</small>}
+                  </span>
+                  <Icon name="chevronRight" size={24} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
 
-    <h2 class="group-title">{t("shell.moreTheme")}</h2>
-    <Switchers locale={locale} />
+    <h2 class="h-sec"><Icon name="info" size={24} />{t("shell.aboutHeading")}</h2>
+    <p class="muted">{site.bio ?? site.description ?? t("shell.aboutEmpty")}</p>
 
-    <h2 class="group-title">{t("shell.moreAdmin")}</h2>
-    <ul class="more-list">
-      <li>
-        {
-          me === "none" ? (
-            <a href={`/login?lang=${locale}`}>{t("shell.moreLogin")}</a>
-          ) : (
-            <a href={`/admin?lang=${locale}`}>{t("shell.moreAdmin")}</a>
-          )
-        }
-      </li>
-    </ul>
+    {
+      !owner && (
+        <>
+          <h2 class="h-sec"><Icon name="settings" size={24} />{t("app.theme")}</h2>
+          <Switchers locale={locale} segment />
+          <p class="help">{t("more.appearanceHelp")}</p>
+        </>
+      )
+    }
 
-    <footer class="more-foot">
-      <p>{t("home.footerNote")}</p>
-      <a class="text-link" href="/feed.xml">{t("site.footerFeed")}</a>
-      <a class="text-link" href={SOURCE_URL} rel="noopener">{t("home.footerSource")}</a>
-    </footer>
+    <h2 class="h-sec"><Icon name="user" size={24} />{t("more.account")}</h2>
+    <div class="tiles">
+      {
+        owner ? (
+          <>
+            <a class="navcard" href={`/admin${lang}`}>
+              <Icon name="dashboard" size={24} />
+              {t("shell.moreAdmin")}
+              <Icon name="chevronRight" size={24} />
+            </a>
+            <a class="navcard" href={`/admin/settings${lang}`}>
+              <Icon name="settings" size={24} />
+              {t("accountMenu.settings")}
+              <Icon name="chevronRight" size={24} />
+            </a>
+          </>
+        ) : (
+          <a class="navcard" href={`/login${lang}`}>
+            <Icon name="login" size={24} />
+            {t("shell.moreLogin")}
+            <Icon name="chevronRight" size={24} />
+          </a>
+        )
+      }
+    </div>
+
+    <div class="more-links">
+      <a class="linkrow" href="/feed.xml"><Icon name="rss" size={24} />{t("more.rss")}</a>
+      <a class="linkrow" href={SOURCE_URL} rel="noopener"><Icon name="github" size={24} />{t("more.source")}</a>
+    </div>
+    <p class="foot-more">{t("home.footerNote")}</p>
   </div>
 </Base>

@@ -1,9 +1,10 @@
 ---
 import { createT } from "@hysocial/i18n";
+import HomeHead from "../components/HomeHead.astro";
 import NotesList from "../components/NotesList.tsx";
 import { Notice } from "../components/ui.tsx";
 import Base from "../layouts/Base.astro";
-import { adminNotes, appOrigin, getMe, localeOf, publicNotes, siteInfo, siteOrigin } from "../lib/server.ts";
+import { adminNotes, appOrigin, getMe, highlights, localeOf, publicNotes, siteInfo, siteOrigin } from "../lib/server.ts";
 
 /** Gedanken-Liste. Nur bei aktivem Bereich (sonst 404); der angemeldete Besitzer sieht auch Link- und private Gedanken und kann schreiben. ?cursor= ist der Weg ohne JS. */
 const locale = localeOf(Astro);
@@ -12,6 +13,7 @@ const [site, me] = await Promise.all([siteInfo(Astro.request), getMe(Astro.reque
 const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
 const owner = typeof me === "object" ? me : null;
+const hl = site.notesEnabled ? await highlights() : [];
 const cursor = Astro.url.searchParams.get("cursor");
 const res = site.notesEnabled
   ? await (owner ? adminNotes(Astro.request, cursor) : publicNotes(cursor))
@@ -27,12 +29,14 @@ if (owner) Astro.response.headers.set("cache-control", "private, no-store");
   title={site.notesEnabled || site.down ? t("notes.title") : t("notes.disabledTitle")}
   noindex={!site.notesEnabled}
   current="notes"
+  profile={site.notesEnabled}
   feed="/feed/notes.xml"
 >
   <Fragment slot="head">
     {site.notesEnabled && <meta name="description" content={t("seo.siteDescription", { name: siteName })} />}
     {site.notesEnabled && origin && <link rel="canonical" href={`${origin}/notes`} />}
   </Fragment>
+  {site.notesEnabled && !site.down && <HomeHead locale={locale} site={site} name={siteName} highlights={hl} value="note" owner={!!owner} />}
   <div class="notes-page">
     {
       site.down && (
@@ -73,7 +77,7 @@ if (owner) Astro.response.headers.set("cache-control", "private, no-store");
               pagePath="/notes"
               apiPath={owner ? "/api/notes" : "/api/public/notes"}
               name={siteName}
-              avatarUrl={site.coverUrl ?? null}
+              avatarUrl={site.avatarUrl ?? null}
               origin={appOrigin(Astro.url)}
               csrf={owner?.csrf}
             />

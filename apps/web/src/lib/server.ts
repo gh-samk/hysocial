@@ -2,9 +2,16 @@ import { createHmac } from "node:crypto";
 import { isLocale, pickLocale, type Locale } from "@hysocial/i18n";
 import type { FeedData, FeedSite } from "./feed.ts";
 import { relUrl, type MediaType } from "./media.ts";
-import { feedApiUrl, type FeedPage, type MosaicFilter } from "./mosaic.ts";
+import {
+  feedApiUrl,
+  HOME_ROW_SIZE,
+  HOME_ROWS,
+  type HomeFilter,
+  type HomeRow,
+  type TypeFlags,
+} from "./home.ts";
 import type { NoteData, NotePage } from "./notes.ts";
-import type { StreamPage } from "./stream.ts";
+import type { StreamEntry, StreamPage } from "./stream.ts";
 import {
   listUrl,
   searchApiUrl,
@@ -55,6 +62,21 @@ export async function getMe(request: Request): Promise<Me | "none" | "error"> {
   if (!res) return "error";
   if (res.status >= 500) return "error"; // API-Fehler ist keine abgelaufene Sitzung
   return res.ok ? ((await res.json()) as Me) : "none";
+}
+
+const meCache = new WeakMap<Request, Promise<Me | "none" | "error">>();
+const HAS_SESSION = /(^|;\s*)(__Host-)?session=/;
+
+/** getMe, ein Abruf je Seitenaufruf (Layout und Seite teilen ihn); ohne Sitzungs-Cookie "none" ohne API-Aufruf. */
+export function meOf(request: Request): Promise<Me | "none" | "error"> {
+  let p = meCache.get(request);
+  if (!p) {
+    p = HAS_SESSION.test(request.headers.get("cookie") ?? "")
+      ? getMe(request)
+      : Promise.resolve("none" as const);
+    meCache.set(request, p);
+  }
+  return p;
 }
 
 export async function setupNeeded(): Promise<boolean> {
@@ -234,8 +256,16 @@ export type SiteInfo = {
   title?: string;
   theme?: Theme;
   description?: string;
-  /** Pfad des Profilbilds (Podcast-Cover der Instanz), ohne Ursprung. */
+  /** Pfad des Podcast-Covers der Instanz (Feed), ohne Ursprung. */
   coverUrl?: string;
+  /** Pfad des Profilbilds (Avatar), ohne Ursprung; die einzige Quelle für alle Avatare. */
+  avatarUrl?: string;
+  bio?: string;
+  /** Sprache der Inhalte (Bio, Sammlungstitel); steuert Silbentrennung. */
+  language?: Locale;
+  links: { url: string; label: string | null; kind: "web" | "mail" }[];
+  /** Inhaltsarten der Instanz; fehlt die Angabe der API, gilt eine Medienart als an (Tweets nur bei notesEnabled). */
+  types: TypeFlags;
   notesEnabled: boolean;
   /** Instanz-Schalter: Videos im Feed starten stumm von selbst (Standard an). */
   autoplay: boolean;
@@ -252,12 +282,45 @@ export const parseSiteInfo = (
     theme?: unknown;
     description?: unknown;
     coverUrl?: unknown;
+    avatarUrl?: unknown;
+    bio?: unknown;
+    language?: unknown;
+    links?: unknown;
     notesEnabled?: unknown;
     autoplay?: unknown;
+    imagesEnabled?: unknown;
+    reelsEnabled?: unknown;
+    videosEnabled?: unknown;
+    podcastsEnabled?: unknown;
   } | null,
 ): SiteInfo => {
   const cover = text(d?.coverUrl);
+  const avatar = text(d?.avatarUrl);
+  const links = (Array.isArray(d?.links) ? d.links : []).flatMap((l: unknown) => {
+    const o = l as { url?: unknown; label?: unknown; kind?: unknown } | null;
+    const url = text(o?.url);
+    return url && /^(https?:|mailto:)/i.test(url)
+      ? [
+          {
+            url,
+            label: text(o?.label) ?? null,
+            kind: o?.kind === "mail" ? ("mail" as const) : ("web" as const),
+          },
+        ]
+      : [];
+  });
   return {
+    avatarUrl: avatar && relUrl(avatar),
+    bio: text(d?.bio),
+    language: isLocale(d?.language) ? d.language : undefined,
+    links: links.slice(0, 2),
+    types: {
+      image: d?.imagesEnabled !== false,
+      reel: d?.reelsEnabled !== false,
+      video: d?.videosEnabled !== false,
+      podcast: d?.podcastsEnabled !== false,
+      note: d?.notesEnabled === true,
+    },
     title: text(d?.title),
     theme: parseTheme(d?.theme),
     description: text(d?.description),
@@ -287,8 +350,8 @@ export const publicFeedItems = (params: { type?: MediaType; collection?: string 
   apiJson<FeedData>(`/api/public/feed-items?${new URLSearchParams(params)}`);
 
 /** Eine Seite des gemischten Feeds für das Mosaik (Medien, bei aktivem Bereich auch Gedanken). */
-export const publicFeedPage = (filter: MosaicFilter, cursor?: string | null) =>
-  apiJson<FeedPage>(feedApiUrl(filter, cursor));
+export const publicFeedPage = (filter: HomeFilter, cursor?: string | null) =>
+  apiJson<StreamPage>(feedApiUrl(filter, cursor));
 
 /**
  * Eine Seite des Feeds; mit `start` (nur ohne Cursor) beginnt sie in der API bei diesem Beitrag (`?around=`, ein Abruf).
@@ -296,7 +359,7 @@ export const publicFeedPage = (filter: MosaicFilter, cursor?: string | null) =>
  * Unbekannt oder nicht sichtbar: normale erste Seite.
  */
 export const publicStream = (
-  filter: MosaicFilter,
+  filter: HomeFilter,
   cursor?: string | null,
   start?: string | null,
 ): Promise<Got<StreamPage>> =>
@@ -308,7 +371,7 @@ export const publicStream = (
  */
 export async function loadFeed(
   page: { url: URL; response: { status?: number; headers: Headers } },
-  filter: MosaicFilter,
+  filter: HomeFilter,
 ) {
   const param = page.url.searchParams.get("start") ?? "";
   const start = /^[\w-]{1,64}$/.test(param) ? param : null;
@@ -338,3 +401,73 @@ export const publicNote = (publicId: string) =>
 /** Neueste öffentliche Gedanken für RSS und Sitemap (404, wenn der Bereich aus ist). */
 export const publicNoteItems = () =>
   apiJson<{ items: (NoteData & { updatedAt: string })[] }>("/api/public/note-items");
+
+/** Neueste Einträge je Reihe der Startseite (ein Abruf je Art, parallel); eine fehlgeschlagene Art fehlt, `failed` meldet es. */
+export async function homeRows(types: TypeFlags) {
+  const keys = HOME_ROWS.filter((k) => types[k]);
+  const got = await Promise.all(keys.map((k) => publicFeedPage(k)));
+  const rows: Partial<Record<HomeRow, StreamEntry[]>> = {};
+  keys.forEach((k, i) => {
+    const items = got[i]!.data?.items;
+    if (items) rows[k] = items.slice(0, HOME_ROW_SIZE);
+  });
+  return { rows, failed: got.some((g) => !g.data) };
+}
+
+const TAGS_TTL_MS = 60_000;
+const TAGS_SHOWN = 8;
+let tagCache: { at: number; tags: string[] } | null = null;
+/** Für Tests: die Tag-Liste gilt je Prozess. */
+export const clearTagCache = () => {
+  tagCache = null;
+};
+
+/**
+ * Häufigste Tags der neuesten öffentlichen Beiträge für die rechte Spalte (die API hat keine Tag-Liste).
+ * shortcut: nur die erste Feed-Seite, 60 s je Prozess gemerkt; ältere Tags fehlen, bis eine eigene Tag-Abfrage existiert.
+ */
+export async function recentTags(): Promise<string[]> {
+  if (tagCache && Date.now() - tagCache.at < TAGS_TTL_MS) return tagCache.tags;
+  const res = await publicFeedPage("all");
+  if (!res.data) return tagCache?.tags ?? [];
+  const count = new Map<string, number>();
+  for (const e of res.data.items)
+    if (e.kind === "media") for (const t of e.tags ?? []) count.set(t, (count.get(t) ?? 0) + 1);
+  const tags = [...count]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, TAGS_SHOWN)
+    .map(([t]) => t);
+  tagCache = { at: Date.now(), tags };
+  return tags;
+}
+
+export type Highlight = PublicCollectionEntry & { cover: string | null };
+const HIGHLIGHTS_SHOWN = 10;
+const COVER_TTL_MS = 60_000;
+let highlightCache: { at: number; items: Highlight[] } | null = null;
+/** Für Tests: die Sammlungs-Cover gelten je Prozess. */
+export const clearHighlightCache = () => {
+  highlightCache = null;
+};
+
+/**
+ * Öffentliche Sammlungen mit Cover (erstes Bild oder Podcast-Cover, sonst das erste Vorschaubild der Sammlung) für Profilkopf
+ * und "Mehr". Die Liste der API hat kein Cover; je Sammlung ein Abruf, 60 s je Prozess gemerkt, höchstens 10.
+ * shortcut: N+1-Abrufe; bei vielen Sammlungen ein Cover-Feld in der Listen-API ergänzen.
+ */
+export async function highlights(): Promise<Highlight[]> {
+  if (highlightCache && Date.now() - highlightCache.at < COVER_TTL_MS) return highlightCache.items;
+  const list = await publicCollections();
+  if (!list.data) return highlightCache?.items ?? [];
+  const items = await Promise.all(
+    list.data.items.slice(0, HIGHLIGHTS_SHOWN).map(async (c): Promise<Highlight> => {
+      const d = await publicCollection(c.publicId);
+      const pick =
+        d.data?.items.find((i) => (i.type === "image" || i.type === "podcast") && i.previewUrl) ??
+        d.data?.items.find((i) => i.previewUrl);
+      return { ...c, cover: pick?.previewUrl ? relUrl(pick.previewUrl) : null };
+    }),
+  );
+  highlightCache = { at: Date.now(), items };
+  return items;
+}

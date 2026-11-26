@@ -33,7 +33,7 @@ if (list?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=
         pagePath="/admin/notes"
         apiPath="/api/notes"
         name={site.title ?? t("app.name")}
-        avatarUrl={site.coverUrl ?? null}
+        avatarUrl={site.avatarUrl ?? null}
         origin={appOrigin(Astro.url)}
         csrf={g.me?.csrf ?? ""}
         manage

@@ -1,0 +1,45 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import AccountMenu from "./AccountMenu.tsx";
+import Avatar from "./Avatar.astro";
+import SearchOverlay from "./SearchOverlay.tsx";
+import { Icon } from "./ui.tsx";
+
+/**
+ * Kopfzeile: Name links (auf Start und Tweets nach dem Scrollen die Mini-Zeile mit Avatar), rechts Suche (unter 1200) und Konto.
+ * Besucher haben nur das Anmelde-Symbol; Sprache und Hell/Dunkel stehen in den Einstellungen und auf "Mehr".
+ */
+const { locale, siteName, avatarUrl, profile, owner, tags } = Astro.props as {
+  locale: Locale;
+  siteName: string;
+  avatarUrl?: string | null;
+  profile: boolean;
+  owner: { name: string; csrf: string } | null;
+  tags: string[];
+};
+const t = createT(locale);
+---
+
+<header class="stop" data-top>
+  <a class="brand" href={`/?lang=${locale}`}>{siteName}</a>
+  {
+    profile && (
+      <a class="mini" href={`/?lang=${locale}`} aria-label={t("shell.profileLabel", { name: siteName })}>
+        <Avatar url={avatarUrl} name={siteName} size="sm" />
+        <span>{siteName}</span>
+      </a>
+    )
+  }
+  <div class="cluster">
+    <span class="no-xl"><SearchOverlay client:idle locale={locale} tags={tags} /></span>
+    {
+      owner ? (
+        <AccountMenu client:load locale={locale} name={owner.name} avatarUrl={avatarUrl ?? null} csrf={owner.csrf} />
+      ) : (
+        <a class="iconbtn" href={`/login?lang=${locale}`} aria-label={t("login.title")} data-tip={t("login.title")}>
+          <Icon name="user" size={24} />
+        </a>
+      )
+    }
+  </div>
+</header>

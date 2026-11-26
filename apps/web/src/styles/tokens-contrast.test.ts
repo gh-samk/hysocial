@@ -65,7 +65,7 @@ function contrast(a: string, b: string): number {
 
 const TEXT = 4.5;
 const UI = 3;
-// Die 30 Paare aus m3-spec.md 6.2 (Vordergrund, Hintergrund, Grenze).
+// Die 30 Paare aus m3-spec.md 6.2 plus die drei Paare auf --accent-soft aus m5-spec.md Abschnitt 2 (Vordergrund, Hintergrund, Grenze).
 const PAIRS: [string, string, number][] = [
   ...(["bg", "surface", "sunken"] as const).flatMap((bg): [string, string, number][] => [
     ["text", bg, TEXT],
@@ -85,11 +85,14 @@ const PAIRS: [string, string, number][] = [
   ]),
   ["accent", "sunken", UI], // Balken auf Grund
   ["accent", "surface", UI], // Auswahlrand, Balken
+  ["accent", "accent-soft", TEXT], // aktive Navigation, Auswahlkarten
+  ["text", "accent-soft", TEXT],
+  ["text-muted", "accent-soft", TEXT],
 ];
 
 describe("tokens.css Kontrast (WCAG 2.x)", () => {
-  it("prüft 30 Paare je Variante", () => {
-    expect(PAIRS.length).toBe(30);
+  it("prüft 33 Paare je Variante", () => {
+    expect(PAIRS.length).toBe(33);
     expect(new Set(PAIRS.map(([f, b, min]) => `${f}|${b}|${min}`)).size).toBe(PAIRS.length);
   });
 

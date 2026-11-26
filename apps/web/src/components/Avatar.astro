@@ -1,0 +1,19 @@
+---
+/** Rundes Profilbild; ohne Bild die Initialen. Die Quelle ist immer SiteInfo.avatarUrl. */
+const { url, name, size = "md", alt = "" } = Astro.props as {
+  url?: string | null;
+  name: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  alt?: string;
+};
+---
+
+{
+  url ? (
+    <img class={`avatar avatar-${size}`} src={url} alt={alt} width="96" height="96" />
+  ) : (
+    <span class={`avatar avatar-${size} avatar-initial`} aria-hidden="true">
+      {[...name][0]?.toUpperCase()}
+    </span>
+  )
+}

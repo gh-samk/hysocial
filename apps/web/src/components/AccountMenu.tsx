@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from "react";
+import { createT, type Locale } from "@hysocial/i18n";
+import AvatarImg from "./AvatarImg.tsx";
+import { Icon } from "./ui.tsx";
+
+/** Konto-Menü der Inhaberin: Avatar-Knopf, darunter Verwaltung, Einstellungen, Abmelden. Besucher haben kein Menü (nur den Anmelde-Link). */
+export default function AccountMenu({
+  locale,
+  name,
+  avatarUrl,
+  csrf,
+}: {
+  locale: Locale;
+  name: string;
+  avatarUrl: string | null;
+  csrf: string;
+}) {
+  const t = createT(locale);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!host.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  async function logout() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "x-csrf-token": csrf },
+      });
+    } catch {
+      // offline: trotzdem zur Anmeldung, die Sitzung läuft serverseitig ab
+    }
+    location.assign(`/login?status=loggedOut&lang=${locale}`);
+  }
+
+  return (
+    <div className="pophost" ref={host}>
+      <button
+        ref={trigger}
+        type="button"
+        className="acct"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls="acct-menu"
+        aria-label={t("topbar.account")}
+        onClick={() => setOpen(!open)}
+      >
+        <AvatarImg url={avatarUrl} name={name} />
+        <span className="only-lg">{name}</span>
+        <span className="only-lg">
+          <Icon name="chevronDown" size={24} />
+        </span>
+      </button>
+      {open && (
+        <div className="pop" id="acct-menu" role="group" aria-label={t("topbar.account")}>
+          <div className="who">
+            <AvatarImg url={avatarUrl} name={name} />
+            <span>
+              <b>{name}</b>
+              <span className="muted">{t("accountMenu.role")}</span>
+            </span>
+          </div>
+          <hr />
+          <a className="mi" href={`/admin?lang=${locale}`}>
+            <Icon name="dashboard" size={24} />
+            {t("adminBar.label")}
+            <Icon name="chevronRight" size={24} />
+          </a>
+          <a className="mi" href={`/admin/settings?lang=${locale}`}>
+            <Icon name="settings" size={24} />
+            {t("accountMenu.settings")}
+            <Icon name="chevronRight" size={24} />
+          </a>
+          <hr />
+          <button
+            type="button"
+            className="mi danger"
+            aria-busy={busy || undefined}
+            onClick={logout}
+          >
+            <Icon name="logout" size={24} />
+            {t("accountMenu.logout")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

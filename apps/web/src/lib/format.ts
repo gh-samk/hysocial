@@ -32,3 +32,14 @@ export const formatDateTime = (iso: string, locale: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(iso),
   );
+
+/** Tweet-Zeit: Datum und Uhrzeit, DE `25.11.2026, 14:32`, EN `11/25/2026, 2:32 PM`. */
+export const formatNoteTime = (iso: string, locale: string): string =>
+  new Intl.DateTimeFormat(locale === "en" ? "en-US" : "de-DE", {
+    day: "2-digit",
+    month: locale === "en" ? "numeric" : "2-digit",
+    year: "numeric",
+    hour: locale === "en" ? "numeric" : "2-digit",
+    minute: "2-digit",
+    ...(locale === "en" ? {} : { hourCycle: "h23" as const }),
+  }).format(new Date(iso));

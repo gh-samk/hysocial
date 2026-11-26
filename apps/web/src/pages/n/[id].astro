@@ -1,8 +1,9 @@
 ---
 import { createT } from "@hysocial/i18n";
 import ShareButton from "../../components/ShareButton.tsx";
+import { Icon } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
-import { formatDate } from "../../lib/format.ts";
+import { formatNoteTime } from "../../lib/format.ts";
 import { noteSeo } from "../../lib/seo.ts";
 import { appOrigin, countView, localeOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
 
@@ -22,7 +23,7 @@ if (!n) {
 }
 const origin = siteOrigin();
 const seo = n && origin ? noteSeo({ ...n, visibility: n.visibility }, { origin, t, siteName }) : null;
-const date = n ? formatDate(n.createdAt, locale) : "";
+const date = n ? formatNoteTime(n.createdAt, locale) : "";
 ---
 
 <Base
@@ -40,11 +41,10 @@ const date = n ? formatDate(n.createdAt, locale) : "";
   {
     n && (
       <article class="post note-page">
-        <p>
-          <a class="text-link back-link" href={`/notes?lang=${locale}`}>
-            {t("notes.backTo")}
-          </a>
-        </p>
+        <a class="backlink" href={`/notes?lang=${locale}`}>
+          <Icon name="back" size={24} />
+          {t("notes.backTo")}
+        </a>
         <h1 class="visually-hidden">{t("notes.pageTitle", { date })}</h1>
         <p class="note-big">{n.body}</p>
         <p class="muted post-meta">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration } from "./format.ts";
+import { formatBytes, formatDuration, formatNoteTime } from "./format.ts";
 
 describe("formatBytes", () => {
   it("wählt die Einheit und rundet je Sprache", () => {
@@ -21,4 +21,12 @@ describe("formatDuration", () => {
     [3_723_000, "1:02:03"],
     [-1, "0:00"],
   ])("%i ms -> %s", (ms, text) => expect(formatDuration(ms)).toBe(text));
+});
+
+describe("formatNoteTime", () => {
+  it("DE 25.11.2026, 14:32 und EN 11/25/2026, 2:32 PM", () => {
+    const iso = new Date(2026, 10, 25, 14, 32).toISOString();
+    expect(formatNoteTime(iso, "de")).toBe("25.11.2026, 14:32");
+    expect(formatNoteTime(iso, "en")).toMatch(/^11\/25\/2026, 2:32\sPM$/);
+  });
 });

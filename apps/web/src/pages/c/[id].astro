@@ -2,7 +2,7 @@
 import { createT } from "@hysocial/i18n";
 import FeedHint from "../../components/FeedHint.astro";
 import MediaGrid from "../../components/MediaGrid.tsx";
-import { Notice } from "../../components/ui.tsx";
+import { Icon, Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { collectionPath, feedPath, toGridItem } from "../../lib/public.ts";
 import { collectionSeo } from "../../lib/seo.ts";
@@ -45,11 +45,10 @@ const feed = c ? feedPath({ kind: "collection", publicId: c.publicId, visibility
     {
       c && (
         <>
-          <p>
-            <a class="text-link" href={`/c?lang=${locale}`}>
-              {t("collection.pageBack")}
-            </a>
-          </p>
+          <a class="backlink" href={`/c?lang=${locale}`}>
+            <Icon name="back" size={24} />
+            {t("collection.pageBack")}
+          </a>
           <h1>{c.title}</h1>
           {c.description && <p class="post-desc">{c.description}</p>}
           {feed && (

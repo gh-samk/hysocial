@@ -1,34 +1,55 @@
 ---
 import { createT, type Key, type Locale } from "@hysocial/i18n";
+import NewSheet from "./NewSheet.tsx";
 import { Icon } from "./ui.tsx";
 
-export type NavCurrent = "home" | "feed" | "notes" | "more";
-const { locale, current, notesEnabled, siteName, onMedia = false } = Astro.props as {
+export type NavCurrent = "home" | "notes" | "more";
+/** Start, Tweets, Mehr; "Feed" ist kein Punkt mehr (Filter der Startseite). Inhaberin: Verwaltung (ab 1024) und "Neu erstellen" (ab 768). */
+const { locale, current, notesEnabled, siteName, owner } = Astro.props as {
   locale: Locale;
   current?: NavCurrent;
   notesEnabled: boolean;
   siteName: string;
-  /** Feed: dunkle Variante, nahtlos zur Medienfläche. */
-  onMedia?: boolean;
+  owner: { csrf: string; maxBytes: number } | null;
 };
 const t = createT(locale);
-const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "play" | "note" | "menu" }[] = [
+const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" | "menu" }[] = [
   { key: "home", href: "/", label: "shell.tabHome", icon: "home" },
-  { key: "feed", href: "/feed", label: "shell.tabFeed", icon: "play" },
   ...(notesEnabled ? [{ key: "notes" as const, href: "/notes", label: "shell.tabNotes" as const, icon: "note" as const }] : []),
   { key: "more", href: "/more", label: "shell.tabMore", icon: "menu" },
 ];
 ---
 
-<nav class:list={["app-nav", { "on-media": onMedia }]} aria-label={t("shell.navLabel")}>
-  <div class="nav-brand">{siteName}</div>
+<nav class="snav" aria-label={t("shell.navLabel")}>
+  <a class="sn-brand" href={`/?lang=${locale}`} aria-label={siteName}>
+    <span class="sn-mono" aria-hidden="true">{[...siteName].slice(0, 2).join("").toUpperCase()}</span>
+    <span class="sn-name">{siteName}</span>
+  </a>
   {
     tabs.map((tab) => (
-      <a class="nav-item" href={`${tab.href}?lang=${locale}`} aria-current={tab.key === current ? "page" : undefined}>
-        <span class="nav-ic"><Icon name={tab.icon} size={24} /></span>
-        <span class="nav-label">{t(tab.label)}</span>
+      <a class="sn-item" href={`${tab.href}?lang=${locale}`} aria-current={tab.key === current ? "page" : undefined}>
+        <Icon name={tab.icon} size={24} />
+        <span>{t(tab.label)}</span>
       </a>
     ))
   }
-  <div class="nav-foot">{t("home.footerNote")}</div>
+  {
+    owner && (
+      <>
+        <div class="sn-sep"></div>
+        <a class="sn-item only-lg" href={`/admin?lang=${locale}`}>
+          <Icon name="dashboard" size={24} />
+          <span>{t("adminBar.label")}</span>
+        </a>
+        <button class="sn-new" type="button" data-new aria-label={t("adminBar.new")} aria-haspopup="dialog">
+          <Icon name="add" size={24} />
+          <span>{t("adminBar.new")}</span>
+        </button>
+        <NewSheet client:idle trigger={false} locale={locale} csrf={owner.csrf} notesEnabled={notesEnabled} maxBytes={owner.maxBytes} />
+      </>
+    )
+  }
 </nav>
+<script>
+  document.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () => window.dispatchEvent(new Event("hysocial:new"))));
+</script>
