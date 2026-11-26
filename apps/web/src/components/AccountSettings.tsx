@@ -6,12 +6,20 @@ import { post, type ApiResult } from "../lib/client.ts";
 import { classify, messageFor } from "../lib/outcome.ts";
 import { dialogResult, reauthStep } from "../lib/reauth.ts";
 import { rules, useForm } from "../lib/useForm.ts";
+import { passwordPair } from "../lib/password.ts";
 import PasskeyList from "./PasskeyList.tsx";
 import ReauthDialog from "./ReauthDialog.tsx";
+import PasswordPair from "./PasswordPair.tsx";
 import RecoveryCodes from "./RecoveryCodes.tsx";
 import { Button, ErrorSummary, Field, Notice, type T } from "./ui.tsx";
 
-type Props = { locale: Locale; csrf: string; credentials: Credential[] };
+type Props = {
+  locale: Locale;
+  csrf: string;
+  credentials: Credential[];
+  name: string;
+  email: string;
+};
 
 /** Aktion, die Re-Auth verlangen kann; `action` wird mit dem Passwort (oder ohne) wiederholt. */
 type Pending = {
@@ -40,7 +48,7 @@ function Say({ kind, children }: { kind: "success" | "danger"; children: ReactNo
 
 const toLogin = (locale: string) => location.assign(`/login?lang=${locale}&status=expired`);
 
-export default function AccountSettings({ locale, csrf, credentials }: Props) {
+export default function AccountSettings({ locale, csrf, credentials, name, email }: Props) {
   const t: T = createT(locale);
   const [items, setItems] = useState(credentials);
   const [listState, setListState] = useState<"ready" | "loading" | "error">("ready");
@@ -192,7 +200,8 @@ export default function AccountSettings({ locale, csrf, credentials }: Props) {
 
   async function changePassword(e: React.SyntheticEvent) {
     e.preventDefault();
-    if (saving || !f.validate(["currentPassword", "newPassword", "repeatPassword"])) return;
+    if (saving || !passwordPair(f.values.newPassword, f.values.repeatPassword).ok) return;
+    if (!f.validate(["currentPassword"])) return;
     setSaving(true);
     setPwError(null);
     const { currentPassword, newPassword } = f.values;
@@ -251,9 +260,28 @@ export default function AccountSettings({ locale, csrf, credentials }: Props) {
   };
 
   return (
-    <>
-      <section aria-labelledby="methods-title" className="settings-part">
-        <h3 id="methods-title">{t("account.methodsTitle")}</h3>
+    <div className="grid12">
+      <section aria-labelledby="who-title" className="panel s12 stack4">
+        <h2 className="panel-h" id="who-title">
+          {t("account.whoTitle")}
+        </h2>
+        <dl className="kv">
+          <div>
+            <dt>{t("setup.name")}</dt>
+            <dd>{name}</dd>
+          </div>
+          <div>
+            <dt>{t("setup.email")}</dt>
+            <dd>{email}</dd>
+          </div>
+        </dl>
+        <p className="help">{t("account.whoHelp")}</p>
+      </section>
+
+      <section aria-labelledby="methods-title" className="panel s7 stack4">
+        <h2 className="panel-h" id="methods-title">
+          {t("account.methodsTitle")}
+        </h2>
         <p className="help">{t("account.methodsIntro")}</p>
         <PasskeyList
           t={t}
@@ -271,57 +299,11 @@ export default function AccountSettings({ locale, csrf, credentials }: Props) {
         />
       </section>
 
-      <section aria-labelledby="password-title" className="settings-part">
-        <h3 id="password-title">{t("account.passwordTitle")}</h3>
-        {!password ? (
-          <p className="help">{t("account.passwordNone")}</p>
-        ) : changed ? (
-          <>
-            <Say kind="success">{t("account.passwordChanged")}</Say>
-            <a className="btn btn-primary" href={`/login?lang=${locale}`}>
-              {t("account.passwordToLogin")}
-            </a>
-          </>
-        ) : (
-          <form ref={f.root} className="narrow-form" onSubmit={changePassword} noValidate>
-            <p>{t("account.passwordIntro")}</p>
-            <ErrorSummary t={t} errors={f.summary} labels={labels} />
-            <Field
-              t={t}
-              type="password"
-              label={labels.currentPassword}
-              autoComplete="current-password"
-              readOnly={saving}
-              {...f.bind("currentPassword")}
-            />
-            <Field
-              t={t}
-              type="password"
-              label={labels.newPassword}
-              help={t("account.passwordNewHelp")}
-              autoComplete="new-password"
-              readOnly={saving}
-              {...f.bind("newPassword")}
-            />
-            <Field
-              t={t}
-              type="password"
-              label={labels.repeatPassword}
-              autoComplete="new-password"
-              readOnly={saving}
-              {...f.bind("repeatPassword")}
-            />
-            {pwError && <Notice kind="danger">{pwError}</Notice>}
-            <Button type="submit" busy={saving} busyLabel={t("account.passwordSaving")}>
-              {t("account.passwordSave")}
-            </Button>
-          </form>
-        )}
-      </section>
-
-      <section aria-labelledby="codes-title" className="settings-part">
-        <h3 id="codes-title">{t("account.codesTitle")}</h3>
-        <p>{t("account.codesIntro")}</p>
+      <section aria-labelledby="codes-title" className="panel s5 stack4">
+        <h2 className="panel-h" id="codes-title">
+          {t("account.codesTitle")}
+        </h2>
+        <p className="help">{t("account.codesIntro")}</p>
         {codes ? (
           <RecoveryCodes
             t={t}
@@ -349,6 +331,64 @@ export default function AccountSettings({ locale, csrf, credentials }: Props) {
         )}
       </section>
 
+      <section aria-labelledby="password-title" className="panel s12 stack4">
+        <h2 className="panel-h" id="password-title">
+          {t("account.passwordTitle")}
+        </h2>
+        {!password ? (
+          <p className="help">{t("account.passwordNone")}</p>
+        ) : changed ? (
+          <>
+            <Say kind="success">{t("account.passwordChanged")}</Say>
+            <a className="btn btn-primary" href={`/login?lang=${locale}`}>
+              {t("account.passwordToLogin")}
+            </a>
+          </>
+        ) : (
+          <form ref={f.root} className="stack4" onSubmit={changePassword} noValidate>
+            <p className="help">{t("account.passwordIntro")}</p>
+            <ErrorSummary t={t} errors={f.summary} labels={labels} />
+            <Field
+              t={t}
+              type="password"
+              label={labels.currentPassword}
+              autoComplete="current-password"
+              readOnly={saving}
+              {...f.bind("currentPassword")}
+            />
+            <PasswordPair
+              t={t}
+              id="account-pw"
+              value={f.values.newPassword}
+              confirm={f.values.repeatPassword}
+              onChange={(field, v) =>
+                f.setValues((s) => ({
+                  ...s,
+                  [field === "password" ? "newPassword" : "repeatPassword"]: v,
+                }))
+              }
+              newLabel={labels.newPassword}
+              confirmLabel={labels.repeatPassword}
+              help={t("account.passwordNewHelp")}
+            />
+            {pwError && <Notice kind="danger">{pwError}</Notice>}
+            <Button
+              type="submit"
+              busy={saving}
+              busyLabel={t("account.passwordSaving")}
+              aria-disabled={
+                !f.values.currentPassword ||
+                !passwordPair(f.values.newPassword, f.values.repeatPassword).ok
+                  ? true
+                  : undefined
+              }
+            >
+              {t("account.passwordSave")}
+            </Button>
+          </form>
+        )}
+      </section>
+
       <ReauthDialog
         t={t}
         locale={locale}
@@ -365,6 +405,6 @@ export default function AccountSettings({ locale, csrf, credentials }: Props) {
           setPending(null);
         }}
       />
-    </>
+    </div>
   );
 }

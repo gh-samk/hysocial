@@ -175,8 +175,10 @@ export default function ImportPanel({ t, locale, csrf, maxBytes, settingsDefault
   }
 
   return (
-    <section id="import" aria-labelledby="import-title" className="data-section">
-      <h2 id="import-title">{t("import.title")}</h2>
+    <section id="import" aria-labelledby="import-title" className="panel s6 stack4">
+      <h2 className="panel-h" id="import-title">
+        {t("import.title")}
+      </h2>
       <p>{t("import.intro")}</p>
       <ul>
         <li>{t("import.noteAdditive")}</li>

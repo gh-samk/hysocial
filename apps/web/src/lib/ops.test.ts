@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  backupReasonKey,
   backupRows,
+  backupTestOutcome,
   backupRunFailure,
   fillSeries,
   importFailure,
@@ -235,5 +237,37 @@ describe("Archiv im Browser prüfen", () => {
         settings: null,
       }),
     ).toMatchObject({ media: 2, byType: { image: 0, reel: 0, video: 0, podcast: 0 } });
+  });
+});
+
+describe("Sicherungsziel (S3)", () => {
+  it("Gründe der Verbindungsprüfung haben je einen Text, Unbekanntes fällt auf 'other'", () => {
+    expect(backupReasonKey("dns")).toBe("backupLoc.reasonDns");
+    expect(backupReasonKey("endpoint_private")).toBe("backupLoc.reasonEndpointPrivate");
+    expect(backupReasonKey("forbidden")).toBe("backupLoc.reasonForbidden");
+    expect(backupReasonKey("irgendwas")).toBe("backupLoc.reasonOther");
+    expect(backupReasonKey(undefined)).toBe("backupLoc.reasonOther");
+  });
+  it("Antworten des Tests: ok, Grund im 200, Grund im 400, fehlende Felder, Netz", () => {
+    expect(backupTestOutcome({ status: 200, data: { ok: true } })).toEqual({ ok: true });
+    expect(backupTestOutcome({ status: 200, data: { ok: false, reason: "auth" } })).toEqual({
+      ok: false,
+      key: "backupLoc.reasonAuth",
+    });
+    expect(
+      backupTestOutcome({ status: 400, data: { error: "invalid", reason: "endpoint_invalid" } }),
+    ).toEqual({ ok: false, key: "backupLoc.reasonEndpointInvalid" });
+    expect(backupTestOutcome({ status: 400, data: { error: "secret_required" } })).toEqual({
+      ok: false,
+      key: "backupLoc.secretRequired",
+    });
+    expect(backupTestOutcome({ status: 400, data: { error: "invalid" } })).toEqual({
+      ok: false,
+      key: "backupLoc.fieldsRequired",
+    });
+    expect(backupTestOutcome({ status: 0, data: {} })).toEqual({
+      ok: false,
+      key: "backupLoc.testNetwork",
+    });
   });
 });

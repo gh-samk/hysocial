@@ -23,7 +23,7 @@ import {
 } from "../lib/share.ts";
 import CopyField from "./CopyField.tsx";
 import MediaPicker from "./MediaPicker.tsx";
-import { Button, Icon, Notice, TextField } from "./ui.tsx";
+import { Button, Icon, Notice, SwitchRow, TextField } from "./ui.tsx";
 
 type Props = {
   locale: Locale;
@@ -55,6 +55,8 @@ const valuesOf = (s: SiteSettings): Values => ({
   embedPolicy: s.embedPolicy,
   origins: s.embedOrigins.join("\n"),
 });
+
+const POLICY_ICON = { any: "world", list: "stack", off: "circleX" } as const;
 
 export default function ShareSettings({ locale, csrf, initial, cover: firstCover, origin }: Props) {
   const t = createT(locale);
@@ -196,279 +198,302 @@ export default function ShareSettings({ locale, csrf, initial, cover: firstCover
           </Notice>
         )}
 
-        <section aria-labelledby="show-title" className="share-section">
-          <h2 id="show-title">{t("share.showTitle")}</h2>
-          <p className="help">{t("share.showIntro")}</p>
-          <TextField
-            t={t}
-            id="title"
-            label={t("share.fieldTitle")}
-            required
-            value={values.title}
-            max={SITE_TITLE_MAX}
-            help={t("share.fieldTitleHelp", { max: SITE_TITLE_MAX })}
-            readOnly={saving}
-            error={errors.title}
-            onChange={(title) => change({ title })}
-            onBlur={blur("title")}
-          />
-          <TextField
-            t={t}
-            id="description"
-            label={t("share.fieldDescription")}
-            rows={4}
-            value={values.description}
-            max={SITE_DESCRIPTION_MAX}
-            help={t("share.fieldDescriptionHelp", { max: SITE_DESCRIPTION_MAX })}
-            readOnly={saving}
-            error={errors.description}
-            onChange={(description) => change({ description })}
-            onBlur={blur("description")}
-          />
-          <div className="field">
-            <label htmlFor="language">{t("share.fieldLanguage")}</label>
-            <select
-              id="language"
-              value={values.language}
-              disabled={saving}
-              onChange={(e) => change({ language: e.target.value as "de" | "en" })}
-            >
-              <option value="de">{t("share.langDe")}</option>
-              <option value="en">{t("share.langEn")}</option>
-            </select>
-          </div>
-          <TextField
-            t={t}
-            id="author"
-            label={t("share.fieldAuthor")}
-            value={values.author}
-            max={SITE_AUTHOR_MAX}
-            help={t("share.fieldAuthorHelp")}
-            readOnly={saving}
-            error={errors.author}
-            onChange={(author) => change({ author })}
-            onBlur={blur("author")}
-          />
-          <div className="field">
-            <label htmlFor="category">{t("share.fieldCategory")}</label>
-            <select
-              id="category"
-              aria-describedby="category-help"
-              value={values.category}
-              disabled={saving}
-              onChange={(e) => change({ category: e.target.value })}
-            >
-              <option value="">{t("share.categoryNone")}</option>
-              {CATEGORIES.map(([value, key]) => (
-                <option key={value} value={value}>
-                  {t(key)}
-                </option>
-              ))}
-            </select>
-            <p id="category-help" className="help">
-              {t("share.fieldCategoryHelp")}
-            </p>
-          </div>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={values.explicit}
-              aria-describedby="explicit-help"
-              disabled={saving}
-              onChange={(e) => change({ explicit: e.target.checked })}
-            />
-            <span>{t("share.fieldExplicit")}</span>
-          </label>
-          <p id="explicit-help" className="help">
-            {t("share.fieldExplicitHelp")}
-          </p>
-        </section>
+        <div className="grid12">
+          <section aria-labelledby="feeds-title" className="panel s7 stack4">
+            <div>
+              <h2 className="panel-h" id="feeds-title">
+                {t("share.feedsTitle")}
+              </h2>
+              <p className="help">{t("share.feedsIntro", { max: FEED_MAX })}</p>
+            </div>
+            <ul className="feed-list stack4">
+              {FEEDS.map(([key, path]) => {
+                const podcast = path === "/feed/podcasts.xml";
+                return (
+                  <li key={path}>
+                    <CopyField
+                      locale={locale}
+                      label={t(key)}
+                      value={`${origin}${path}`}
+                      copyLabel={t("share.copy")}
+                      copyAria={t("share.copyAria", { what: t(key) })}
+                      describedBy={
+                        podcast ? `podcast-hint${warn ? " podcast-warn" : ""}` : undefined
+                      }
+                    />
+                    {podcast && (
+                      <>
+                        <p id="podcast-hint" className="help">
+                          {t("share.feedsPodcastHint")}
+                        </p>
+                        {warn && (
+                          <p id="podcast-warn" className="feed-warn">
+                            <Icon name="warning" size={16} />
+                            {t("share.feedsPodcastWarn")}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-        <section aria-labelledby="cover-title" className="share-section">
-          <h2 id="cover-title">{t("share.coverTitle")}</h2>
-          <p className="help">{t("share.coverHelp", { min: COVER_MIN })}</p>
-          <div className="cover-row">
-            <div className="cover-img">
-              {cover?.thumbUrl ? (
-                <img src={cover.thumbUrl} alt="" />
-              ) : (
-                <span>{!cover && t("share.coverNone")}</span>
-              )}
+          <section aria-labelledby="embed-title" className="panel s5 stack4">
+            <div>
+              <h2 className="panel-h" id="embed-title">
+                {t("share.embedTitle")}
+              </h2>
+              <p className="help">{t("share.embedIntro")}</p>
             </div>
-            <div className="cover-side">
-              {cover && (
-                <>
-                  <p className="help">{t("share.coverCurrent")}</p>
-                  <p className={`cover-name${cover.title ? "" : " muted"}`}>
-                    {cover.title || t("media.untitled")}
-                  </p>
-                </>
-              )}
-              <button
-                id="cover-btn"
-                type="button"
-                className="btn btn-secondary"
-                aria-disabled={saving || undefined}
-                onClick={() => !saving && setPickerOpen(true)}
-              >
-                {cover ? t("share.coverChange") : t("share.coverChoose")}
-              </button>
-              {cover && (
-                <button
-                  type="button"
-                  className="link-btn"
-                  aria-disabled={saving || undefined}
-                  onClick={() => {
-                    if (saving) return;
-                    setCover(null);
-                    setDone(false);
-                    setFocusId({ id: "cover-btn" });
-                  }}
-                >
-                  {t("share.coverRemove")}
-                </button>
-              )}
-            </div>
-          </div>
-          {coverFailed && <Notice kind="danger">{t("admin.loadError")}</Notice>}
-          {warn && (
-            <div role="status">
-              <Notice kind="warning">{t(warn, { min: COVER_MIN })}</Notice>
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="embed-title" className="share-section">
-          <h2 id="embed-title">{t("share.embedTitle")}</h2>
-          <p className="help">{t("share.embedIntro")}</p>
-          <fieldset className="methods">
-            <legend>{t("share.policyLegend")}</legend>
-            {EMBED_POLICIES.map((p) => {
-              const [label, help] = policyKeys(p);
-              return (
-                <label key={p} className="radio-card">
-                  <input
-                    type="radio"
-                    name="embedPolicy"
-                    value={p}
-                    checked={policy === p}
-                    aria-describedby={`policy-help-${p}`}
-                    aria-controls={p === "list" && policy === "list" ? "origins" : undefined}
-                    onChange={() => !saving && change({ embedPolicy: p })}
+            <fieldset className="choices-set">
+              <legend className="visually-hidden">{t("share.policyLegend")}</legend>
+              <div className="choices one">
+                {EMBED_POLICIES.map((p) => {
+                  const [label, help] = policyKeys(p);
+                  return (
+                    <label key={p} className="choice">
+                      <input
+                        type="radio"
+                        name="embedPolicy"
+                        value={p}
+                        checked={policy === p}
+                        aria-describedby={`policy-help-${p}`}
+                        aria-controls={p === "list" && policy === "list" ? "origins" : undefined}
+                        onChange={() => !saving && change({ embedPolicy: p })}
+                      />
+                      <Icon name={POLICY_ICON[p]} size={24} />
+                      <b>{t(label)}</b>
+                      <small id={`policy-help-${p}`}>{t(help)}</small>
+                    </label>
+                  );
+                })}
+              </div>
+              {policy === "list" && (
+                <div className="field">
+                  <label htmlFor="origins">{t("share.originsLabel")}</label>
+                  <textarea
+                    id="origins"
+                    name="origins"
+                    className="mono"
+                    rows={5}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    value={values.origins}
+                    readOnly={saving}
+                    aria-invalid={showOrigins && originMessages().length ? true : undefined}
+                    aria-describedby={`origins-help${showOrigins && originMessages().length ? " origins-error" : ""}`}
+                    onChange={(e) => change({ origins: e.target.value })}
+                    onBlur={() => setShowOrigins(true)}
                   />
-                  <span>
-                    <strong>{t(label)}</strong>
-                    <span id={`policy-help-${p}`} className="help">
-                      {t(help)}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-            {policy === "list" && (
-              <div className="field">
-                <label htmlFor="origins">{t("share.originsLabel")}</label>
-                <textarea
-                  id="origins"
-                  name="origins"
-                  className="mono"
-                  rows={5}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  value={values.origins}
-                  readOnly={saving}
-                  aria-invalid={showOrigins && originMessages().length ? true : undefined}
-                  aria-describedby={`origins-help${showOrigins && originMessages().length ? " origins-error" : ""}`}
-                  onChange={(e) => change({ origins: e.target.value })}
-                  onBlur={() => setShowOrigins(true)}
-                />
-                <p id="origins-help" className="help">
-                  {t("share.originsHelp")}
-                </p>
-                <div id="origins-error" aria-live="polite">
-                  {showOrigins && originMessages().length > 0 && (
-                    <div className="field-error">
-                      <Icon name="danger" />
-                      <div>
-                        {!listEmpty && <p>{t("share.originErrorsIntro")}</p>}
-                        <ul>
-                          {originMessages().map((m) => (
-                            <li key={m}>{m}</li>
-                          ))}
-                        </ul>
+                  <p id="origins-help" className="help">
+                    {t("share.originsHelp")}
+                  </p>
+                  <div id="origins-error" aria-live="polite">
+                    {showOrigins && originMessages().length > 0 && (
+                      <div className="field-error">
+                        <Icon name="danger" />
+                        <div>
+                          {!listEmpty && <p>{t("share.originErrorsIntro")}</p>}
+                          <ul>
+                            {originMessages().map((m) => (
+                              <li key={m}>{m}</li>
+                            ))}
+                          </ul>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                </div>
+              )}
+              {policyTightened(saved.embedPolicy, policy) && (
+                <div role="status">
+                  <Notice kind="warning">{t("share.changedNote")}</Notice>
+                </div>
+              )}
+            </fieldset>
+          </section>
+
+          <section aria-labelledby="show-title" className="panel s12 stack4">
+            <div>
+              <h2 className="panel-h" id="show-title">
+                {t("share.showTitle")}
+              </h2>
+              <p className="help">{t("share.showIntro")}</p>
+            </div>
+            <div className="cols2">
+              <div className="stack4">
+                <TextField
+                  t={t}
+                  id="title"
+                  label={t("share.fieldTitle")}
+                  required
+                  value={values.title}
+                  max={SITE_TITLE_MAX}
+                  help={t("share.fieldTitleHelp", { max: SITE_TITLE_MAX })}
+                  readOnly={saving}
+                  error={errors.title}
+                  onChange={(title) => change({ title })}
+                  onBlur={blur("title")}
+                />
+                <TextField
+                  t={t}
+                  id="description"
+                  label={t("share.fieldDescription")}
+                  rows={4}
+                  value={values.description}
+                  max={SITE_DESCRIPTION_MAX}
+                  help={t("share.fieldDescriptionHelp", { max: SITE_DESCRIPTION_MAX })}
+                  readOnly={saving}
+                  error={errors.description}
+                  onChange={(description) => change({ description })}
+                  onBlur={blur("description")}
+                />
+                <div className="field">
+                  <label htmlFor="language">{t("share.fieldLanguage")}</label>
+                  <select
+                    id="language"
+                    className="input"
+                    value={values.language}
+                    disabled={saving}
+                    onChange={(e) => change({ language: e.target.value as "de" | "en" })}
+                  >
+                    <option value="de">{t("share.langDe")}</option>
+                    <option value="en">{t("share.langEn")}</option>
+                  </select>
+                </div>
+                <TextField
+                  t={t}
+                  id="author"
+                  label={t("share.fieldAuthor")}
+                  value={values.author}
+                  max={SITE_AUTHOR_MAX}
+                  help={t("share.fieldAuthorHelp")}
+                  readOnly={saving}
+                  error={errors.author}
+                  onChange={(author) => change({ author })}
+                  onBlur={blur("author")}
+                />
+                <div className="field">
+                  <label htmlFor="category">{t("share.fieldCategory")}</label>
+                  <select
+                    id="category"
+                    className="input"
+                    aria-describedby="category-help"
+                    value={values.category}
+                    disabled={saving}
+                    onChange={(e) => change({ category: e.target.value })}
+                  >
+                    <option value="">{t("share.categoryNone")}</option>
+                    {CATEGORIES.map(([value, key]) => (
+                      <option key={value} value={value}>
+                        {t(key)}
+                      </option>
+                    ))}
+                  </select>
+                  <p id="category-help" className="help">
+                    {t("share.fieldCategoryHelp")}
+                  </p>
+                </div>
+                <div className="setbox">
+                  <SwitchRow
+                    id="explicit"
+                    label={t("share.fieldExplicit")}
+                    help={t("share.fieldExplicitHelp")}
+                    checked={values.explicit}
+                    disabled={saving}
+                    onChange={(explicit) => change({ explicit })}
+                  />
                 </div>
               </div>
-            )}
-            {policyTightened(saved.embedPolicy, policy) && (
-              <div role="status">
-                <Notice kind="warning">{t("share.changedNote")}</Notice>
+              <div className="stack4">
+                <div>
+                  <h3 className="grp-t" id="cover-title">
+                    {t("share.coverTitle")}
+                  </h3>
+                  <p className="help">{t("share.coverHelp", { min: COVER_MIN })}</p>
+                </div>
+                <div className="cover-row">
+                  <div className="cover-img">
+                    {cover?.thumbUrl ? (
+                      <img src={cover.thumbUrl} alt="" />
+                    ) : (
+                      <span>{!cover && t("share.coverNone")}</span>
+                    )}
+                  </div>
+                  <div className="cover-side">
+                    {cover && (
+                      <>
+                        <p className="help">{t("share.coverCurrent")}</p>
+                        <p className={`cover-name${cover.title ? "" : " muted"}`}>
+                          {cover.title || t("media.untitled")}
+                        </p>
+                      </>
+                    )}
+                    <button
+                      id="cover-btn"
+                      type="button"
+                      className="btn btn-secondary"
+                      aria-disabled={saving || undefined}
+                      onClick={() => !saving && setPickerOpen(true)}
+                    >
+                      {cover ? t("share.coverChange") : t("share.coverChoose")}
+                    </button>
+                    {cover && (
+                      <button
+                        type="button"
+                        className="link-btn"
+                        aria-disabled={saving || undefined}
+                        onClick={() => {
+                          if (saving) return;
+                          setCover(null);
+                          setDone(false);
+                          setFocusId({ id: "cover-btn" });
+                        }}
+                      >
+                        {t("share.coverRemove")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {coverFailed && <Notice kind="danger">{t("admin.loadError")}</Notice>}
+                {warn && (
+                  <div role="status">
+                    <Notice kind="warning">{t(warn, { min: COVER_MIN })}</Notice>
+                  </div>
+                )}
               </div>
-            )}
-          </fieldset>
+            </div>
+          </section>
+        </div>
 
+        <div className="save-bar" aria-live="polite">
           {dirty && <p className="help">{t("media.unsaved")}</p>}
           {saveFailed && <Notice kind="danger">{t("share.saveError")}</Notice>}
           {done && !dirty && <Notice kind="success">{t("share.saved")}</Notice>}
-          <div className="actions">
-            <Button type="submit" busy={saving} busyLabel={t("share.saving")}>
-              {t("share.save")}
+        </div>
+        <div className="actions">
+          <Button type="submit" busy={saving} busyLabel={t("share.saving")}>
+            {t("share.save")}
+          </Button>
+          {dirty && (
+            <Button
+              kind="secondary"
+              type="button"
+              onClick={() => {
+                setValues(valuesOf(saved));
+                setCover(savedCover);
+                setErrors({});
+                setSummary([]);
+                setShowOrigins(false);
+              }}
+            >
+              {t("media.discard")}
             </Button>
-            {dirty && (
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={() => {
-                  setValues(valuesOf(saved));
-                  setCover(savedCover);
-                  setErrors({});
-                  setSummary([]);
-                  setShowOrigins(false);
-                }}
-              >
-                {t("media.discard")}
-              </Button>
-            )}
-          </div>
-        </section>
+          )}
+        </div>
       </form>
-
-      <section aria-labelledby="feeds-title" className="share-section">
-        <h2 id="feeds-title">{t("share.feedsTitle")}</h2>
-        <p className="help">{t("share.feedsIntro", { max: FEED_MAX })}</p>
-        <ul className="feed-list">
-          {FEEDS.map(([key, path]) => {
-            const podcast = path === "/feed/podcasts.xml";
-            return (
-              <li key={path}>
-                <CopyField
-                  locale={locale}
-                  label={t(key)}
-                  value={`${origin}${path}`}
-                  copyLabel={t("share.copy")}
-                  copyAria={t("share.copyAria", { what: t(key) })}
-                  describedBy={podcast ? `podcast-hint${warn ? " podcast-warn" : ""}` : undefined}
-                />
-                {podcast && (
-                  <>
-                    <p id="podcast-hint" className="help">
-                      {t("share.feedsPodcastHint")}
-                    </p>
-                    {warn && (
-                      <p id="podcast-warn" className="feed-warn">
-                        <Icon name="warning" size={16} />
-                        {t("share.feedsPodcastWarn")}
-                      </p>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
 
       <MediaPicker
         locale={locale}

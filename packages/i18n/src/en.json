@@ -746,7 +746,9 @@
     "instanceSave": "Save",
     "instanceSaving": "Saving …",
     "instanceSaved": "Saved. The change applies to all visitors immediately.",
-    "instanceError": "Could not save. Your input is kept, please try again."
+    "instanceError": "Could not save. Your input is kept, please try again.",
+    "whoTitle": "Account",
+    "whoHelp": "Name and email address cannot be changed here yet."
   },
   "reauth": {
     "title": "Please confirm it is you",
@@ -919,7 +921,10 @@
     "noPlays": "{type} have no plays, only views are counted.",
     "uniqueNote": "Unique visits are counted: the same visitor counts once per post within 30 minutes. There are no cookies and no stored identifier, only a short-lived daily key in memory.",
     "rowLabel": "{type}: {views} views, {plays} plays. Select to filter.",
-    "none": "none"
+    "none": "none",
+    "chartSummaryRange": "{label}: {total} in {n} days, most on {day} with {max}.",
+    "chartSummaryRangeZero": "{label}: 0 in {n} days.",
+    "topEmpty": "No views in this period."
   },
   "notFound": {
     "code": "Error 404",
@@ -1204,10 +1209,39 @@
     "tabSecurity": "Security and account",
     "browserTitle": "This browser",
     "browserHelp": "Language and appearance apply to this browser only and are not in the header.",
-    "tabAi": "AI access"
+    "tabAi": "AI access",
+    "tabProfile": "Profile",
+    "tabContent": "Content"
   },
   "profile": {
-    "links": "Links"
+    "links": "Links",
+    "title": "Profile",
+    "intro": "Visitors see this at the top of your site.",
+    "avatarTitle": "Profile picture",
+    "avatarHelp": "JPG, PNG, WebP, GIF, AVIF or HEIC up to 8 MB. It is cropped to a square and shown round.",
+    "avatarUpload": "Upload picture",
+    "avatarChange": "Change picture",
+    "avatarRemove": "Remove picture",
+    "avatarUploading": "Uploading …",
+    "avatarSaved": "Profile picture saved.",
+    "avatarRemoved": "Profile picture removed.",
+    "avatarError": "The picture could not be saved. Use a photo in one of the listed formats.",
+    "avatarTooBig": "The file is larger than 8 MB.",
+    "avatarAlt": "Preview of the profile picture",
+    "bio": "Short bio",
+    "bioHelp": "Shown in the profile header. Up to {max} characters.",
+    "bioCount": "{n} of {max} characters",
+    "bioLong": "The text is too long. Up to {max} characters.",
+    "linksHelp": "Up to two links under your name: a web address (https://) or an email address (mailto:).",
+    "linkUrl": "Address {n}",
+    "linkLabel": "Label {n} (optional)",
+    "linkLabelHelp": "Up to {max} characters. Without a label the address is shown.",
+    "linkAdd": "Add link",
+    "linkRemove": "Remove link {n}",
+    "linkInvalid": "That is not a valid address. Allowed are https://, http:// and mailto:.",
+    "linkLabelLong": "The label is too long. Up to {max} characters.",
+    "linkKindWeb": "Website",
+    "linkKindMail": "Email"
   },
   "backupLoc": {
     "title": "Storage location",
@@ -1243,7 +1277,37 @@
     "placeS3": "S3",
     "download": "Download backup",
     "delete": "Delete backup",
-    "needTest": "Test the connection first, then you can save."
+    "needTest": "Test the connection first, then you can save.",
+    "reasonDns": "The server at this address was not found. Check the endpoint.",
+    "reasonAuth": "The access key or secret was rejected. Check both.",
+    "reasonBucket": "The bucket was not found. Check the bucket name and the region.",
+    "reasonForbidden": "Access denied. This access is not allowed to read or write in this bucket.",
+    "reasonOther": "The connection failed. Check endpoint, region and network.",
+    "reasonEndpointInvalid": "The endpoint is not a valid address. Example: https://s3.example.com",
+    "reasonEndpointPrivate": "Addresses in a private network are not allowed. Use the public address of the storage.",
+    "reasonPrefixInvalid": "The prefix contains invalid characters. Allowed are letters, digits, dot, hyphen, underscore and slash.",
+    "secretRequired": "Enter the secret.",
+    "fieldsRequired": "Fill in endpoint, bucket and access key.",
+    "testNetwork": "The test could not be run. Check your connection and try again.",
+    "saveError": "The location could not be saved. Try again.",
+    "reauthTitle": "Change storage location",
+    "reauthBody": "Backups contain all the data. Confirm the change with your password.",
+    "s3Error": "The S3 storage is not reachable right now ({reason}). Only the backups on this server are shown.",
+    "deleteTitle": "Delete backup?",
+    "deleteBody": "The backup from {date} ({place}) will be deleted. This cannot be undone.",
+    "deleteConfirm": "Delete backup",
+    "deleted": "Backup deleted.",
+    "deleteError": "The backup could not be deleted.",
+    "downloadReauthTitle": "Download backup",
+    "downloadReauthBody": "A backup contains all data including password hashes. Confirm with your password.",
+    "downloading": "Preparing the download …",
+    "downloaded": "The backup was downloaded.",
+    "downloadError": "The backup could not be downloaded.",
+    "runDoneAt": "The backup was created ({place}).",
+    "loadError": "The backups could not be loaded.",
+    "listEmpty": "No backup yet. The first one is made automatically or with “Back up now”.",
+    "current": "Current",
+    "older": "Older"
   },
   "types": {
     "groupTitle": "Content types",
@@ -1434,6 +1498,15 @@
     "detailUpload": "{type}, {size}",
     "denyBig": "too large for direct upload",
     "denyLimit": "daily limit reached",
-    "draftsOnly": "No drafts by AI."
+    "draftsOnly": "No drafts by AI.",
+    "loadError": "AI access could not be loaded.",
+    "actionError": "That did not work. Try again.",
+    "tooMany": "There are already 10 active keys. Revoke one first.",
+    "denyScope": "level too low",
+    "snippetLabel": "Configuration to copy",
+    "noDetail": "none",
+    "cancel": "Cancel",
+    "resError": "error",
+    "rateInfo": "Each key may make at most 60 requests per minute."
   }
 }

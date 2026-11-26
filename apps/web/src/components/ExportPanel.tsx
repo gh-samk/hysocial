@@ -58,8 +58,10 @@ export default function ExportPanel({ t, csrf, guard }: Props) {
   }
 
   return (
-    <section id="export" aria-labelledby="export-title" className="data-section">
-      <h2 id="export-title">{t("export.title")}</h2>
+    <section id="export" aria-labelledby="export-title" className="panel s6 stack4">
+      <h2 className="panel-h" id="export-title">
+        {t("export.title")}
+      </h2>
       <p>{t("export.intro")}</p>
       <ul className="check-list">
         <li>

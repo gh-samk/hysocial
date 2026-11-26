@@ -1,5 +1,6 @@
 ---
 import { createT } from "@hysocial/i18n";
+import PageHead from "../../components/PageHead.astro";
 import DataPanel from "../../components/DataPanel.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { hasPassword, type Credential } from "../../lib/account.ts";
@@ -20,14 +21,7 @@ const loaded = creds?.data && media?.data ? { items: creds.data.items, empty: me
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="data" title="data.title">
-  <div class="settings">
-    <h1>{t("data.title")}</h1>
-    <p>{t("data.intro")}</p>
-    <nav class="jump" aria-label={t("data.jumpLabel")}>
-      <a class="text-link" href="#export-title">{t("export.title")}</a>
-      <a class="text-link" href="#import-title">{t("import.title")}</a>
-      <a class="text-link" href="#backup-title">{t("backup.title")}</a>
-    </nav>
+  <PageHead locale={g.locale} title={t("data.title")} icon="database" sub={t("data.intro")} />
     {
       loaded ? (
         <DataPanel
@@ -47,5 +41,4 @@ const loaded = creds?.data && media?.data ? { items: creds.data.items, empty: me
         </div>
       )
     }
-  </div>
 </AdminLayout>

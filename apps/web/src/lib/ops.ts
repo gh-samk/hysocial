@@ -4,6 +4,8 @@ import { MEDIA_TYPES, type MediaType } from "./media.ts";
 
 const DAY_MS = 86_400_000;
 export const STATS_DAYS = 30;
+export const STATS_RANGES = [7, 30, 90] as const;
+export type StatsRange = (typeof STATS_RANGES)[number];
 export const BACKUP_LIST_MAX = 14;
 export const BACKUP_STALE_MS = 2 * DAY_MS;
 const MIB = 1024 * 1024;
@@ -68,7 +70,8 @@ export function peakOf(
 
 export type BackupItem = { createdAt: string; sizeBytes: number };
 
-export const backupRows = (items: readonly BackupItem[]) => items.slice(0, BACKUP_LIST_MAX);
+export const backupRows = <T extends BackupItem>(items: readonly T[]): T[] =>
+  items.slice(0, BACKUP_LIST_MAX);
 
 /** Neueste Sicherung (Liste: neueste zuerst) älter als zwei Tage; ohne Sicherung gilt der Leerzustand. */
 export const isStale = (items: readonly BackupItem[], now = Date.now()) =>
@@ -77,6 +80,57 @@ export const isStale = (items: readonly BackupItem[], now = Date.now()) =>
 /** Antwort von POST /api/backup/run auf den Meldungstext (409 busy, sonst Fehler). */
 export const backupRunFailure = ({ status, data }: ApiResult): Key =>
   status === 409 && data.error === "busy" ? "backup.runBusy" : "backup.runError";
+
+/** Eintrag aus GET /api/backups: Ort und Kennung (Zeitstempel) ergeben den Pfad zum Herunterladen und Löschen. */
+export type BackupRow = {
+  id: string;
+  location: "server" | "s3";
+  createdAt: string;
+  sizeBytes: number;
+};
+
+/** Gespeichertes Sicherungsziel (ohne Secret, `secretSet` sagt nur, ob eines gespeichert ist). */
+export type BackupTargetView = {
+  target: "local" | "s3";
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  accessKey: string;
+  secretSet: boolean;
+};
+
+const REASON_KEYS = {
+  dns: "backupLoc.reasonDns",
+  auth: "backupLoc.reasonAuth",
+  bucket: "backupLoc.reasonBucket",
+  forbidden: "backupLoc.reasonForbidden",
+  endpoint_invalid: "backupLoc.reasonEndpointInvalid",
+  endpoint_private: "backupLoc.reasonEndpointPrivate",
+  prefix_invalid: "backupLoc.reasonPrefixInvalid",
+  secret_required: "backupLoc.secretRequired",
+} as const satisfies Record<string, Key>;
+
+/** Grund einer fehlgeschlagenen Verbindungsprüfung (apps/api/src/backup.ts) als Textschlüssel; unbekannt = "other". */
+export const backupReasonKey = (reason: unknown): Key =>
+  REASON_KEYS[reason as keyof typeof REASON_KEYS] ?? "backupLoc.reasonOther";
+
+/** Antwort von POST /api/settings/backup/test (200 mit ok/reason, 400 mit error/reason, sonst Netz/Limit) auf Erfolg oder Textschlüssel. */
+export function backupTestOutcome({
+  status,
+  data,
+}: ApiResult): { ok: true } | { ok: false; key: Key } {
+  if (status === 200 && data.ok === true) return { ok: true };
+  if (status === 0) return { ok: false, key: "backupLoc.testNetwork" };
+  if (status === 200 || data.error === "invalid" || data.error === "secret_required") {
+    const reason =
+      status === 200
+        ? data.reason
+        : (data.reason ?? (data.error === "secret_required" ? data.error : undefined));
+    return { ok: false, key: reason ? backupReasonKey(reason) : "backupLoc.fieldsRequired" };
+  }
+  return { ok: false, key: "backupLoc.testNetwork" };
+}
 
 // ---------- Import ----------
 

@@ -734,23 +734,36 @@ describe("PodcastPage", () => {
       expect(edit).toContain("3 / 200");
       expect(edit).toMatch(/aria-pressed="true"[^>]*>(<svg.*?<\/svg>)?Privat/);
     });
-    it("Instanz-Einstellungen: Schalter Gedanken und Autoplay", () => {
-      const html = renderToStaticMarkup(
-        createElement(InstanceSettings, {
-          locale: "de",
-          csrf: "x",
-          profile: {
-            title: "Hy",
-            language: "de",
-            theme: "standard",
-            statsEnabled: true,
-            notesEnabled: true,
-            autoplay: false,
-          },
-        }),
-      );
-      expect(html).toContain("Tweets anzeigen");
+    it("Instanz-Einstellungen: fünf Inhaltsarten, der letzte aktive Schalter ist gesperrt, Autoplay", () => {
+      const props = {
+        locale: "de" as const,
+        csrf: "x",
+        avatarUrl: null,
+        name: "Hy",
+        tab: "content" as const,
+        visible: true,
+        profile: {
+          title: "Hy",
+          language: "de" as const,
+          theme: "standard" as const,
+          statsEnabled: true,
+          autoplay: false,
+          bio: "",
+          links: [],
+          imagesEnabled: true,
+          reelsEnabled: false,
+          videosEnabled: false,
+          podcastsEnabled: false,
+          notesEnabled: false,
+        },
+      };
+      const html = renderToStaticMarkup(createElement(InstanceSettings, props));
+      for (const name of ["Bilder", "Reels", "Videos", "Podcasts", "Tweets"])
+        expect(html).toContain(`>${name}<`);
       expect(html).toContain("Videos im Feed stumm automatisch abspielen");
+      // genau ein gesperrter Schalter (Bilder) mit sichtbarem Grund
+      expect(html.match(/role="switch"[^>]*aria-disabled="true"/g)).toHaveLength(1);
+      expect(html).toContain("Mindestens eine Art muss eingeschaltet bleiben.");
     });
   });
 });

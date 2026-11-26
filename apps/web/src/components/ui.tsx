@@ -584,3 +584,58 @@ export function TextField({
     </div>
   );
 }
+
+/** Schalter-Zeile im Apple-Stil (role=switch, runde Kapsel); Name und Hilfe sind über aria-labelledby/-describedby verbunden. */
+export function SwitchRow({
+  id,
+  icon,
+  label,
+  help,
+  note,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  icon?: keyof typeof ICONS;
+  label: string;
+  help?: string;
+  /** Grund, warum der Schalter gesperrt ist (immer sichtbar, nicht nur als Tooltip). */
+  note?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div className="swrow">
+      <div className="sw-l">
+        {icon && <Icon name={icon} size={24} />}
+        <div className="sw-t">
+          <span id={`${id}-l`}>{label}</span>
+          {help && (
+            <span id={`${id}-h`} className="help">
+              {help}
+            </span>
+          )}
+          {note && (
+            <span id={`${id}-n`} className="help">
+              {note}
+            </span>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        className="swt"
+        aria-checked={checked}
+        aria-labelledby={`${id}-l`}
+        aria-describedby={
+          [help && `${id}-h`, note && `${id}-n`].filter(Boolean).join(" ") || undefined
+        }
+        aria-disabled={disabled || undefined}
+        onClick={() => !disabled && onChange(!checked)}
+      />
+    </div>
+  );
+}

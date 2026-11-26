@@ -40,7 +40,7 @@ export default function DataPanel({ locale, csrf, hasPassword, maxBytes, setting
   }
 
   return (
-    <>
+    <div className="grid12">
       <ExportPanel t={t} csrf={csrf} guard={guard} />
       <ImportPanel
         t={t}
@@ -50,7 +50,7 @@ export default function DataPanel({ locale, csrf, hasPassword, maxBytes, setting
         settingsDefault={settingsDefault}
         guard={guard}
       />
-      <BackupList t={t} locale={locale} csrf={csrf} />
+      <BackupList t={t} locale={locale} csrf={csrf} guard={guard} />
       <ReauthDialog
         t={t}
         open={pending !== null}
@@ -64,6 +64,6 @@ export default function DataPanel({ locale, csrf, hasPassword, maxBytes, setting
           setPending(null);
         }}
       />
-    </>
+    </div>
   );
 }

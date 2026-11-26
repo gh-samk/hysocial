@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
+import { locales } from "@hysocial/i18n";
 import { THEMES, type Theme } from "../lib/settings.ts";
-import type { T } from "./ui.tsx";
+import { Icon, type T } from "./ui.tsx";
 
 type Props = {
   t: T;
@@ -11,9 +12,9 @@ type Props = {
 };
 
 const MODES = [
-  ["system", "app.themeSystem"],
-  ["light", "app.themeLight"],
-  ["dark", "app.themeDark"],
+  ["system", "app.themeSystem", "desktop"],
+  ["light", "app.themeLight", "sun"],
+  ["dark", "app.themeDark", "moon"],
 ] as const;
 const HELP = {
   standard: "theme.standardHelp",
@@ -25,10 +26,57 @@ const NAME = {
   warm: "theme.warm",
   kontrast: "theme.kontrast",
 } as const;
+/** Sprachnamen stehen in der eigenen Sprache, unabhängig von der Oberflächensprache. */
+const AUTONYM = { de: "Deutsch", en: "English" } as const;
 
-/** Farbwelt der Instanz (gespeichert) und Hell/Dunkel/System (nur dieser Browser, Logik und Speicher wie Switchers/Base.astro). */
+/** Farbwelt der Instanz (gespeichert, gilt für alle Besucher): drei Karten mit Farbstreifen aus den Tokens der jeweiligen Farbwelt. */
 export default function ThemePicker({ t, value, onChange, readOnly, name }: Props) {
   const uid = useId();
+  return (
+    <section className="panel stack4" aria-labelledby={`${uid}-title`}>
+      <div>
+        <h2 className="panel-h" id={`${uid}-title`}>
+          {t("theme.skinLegend")}
+        </h2>
+        <p className="help">{t("theme.skinHelp")}</p>
+      </div>
+      <div className="skins" role="radiogroup" aria-labelledby={`${uid}-title`}>
+        {THEMES.map((s) => (
+          <label key={s} className="skin" aria-disabled={readOnly || undefined}>
+            <input
+              type="radio"
+              name={name}
+              value={s}
+              checked={value === s}
+              disabled={readOnly}
+              aria-describedby={`${uid}-${s}-help`}
+              onChange={() => onChange(s)}
+            />
+            <span className="sw" data-skin={s} aria-hidden="true">
+              <i style={{ background: "var(--bg)" }} />
+              <i style={{ background: "var(--surface)" }} />
+              <i style={{ background: "var(--accent)" }} />
+              <i style={{ background: "var(--text)" }} />
+            </span>
+            <b>
+              {value === s && <Icon name="circleCheck" size={16} />}
+              {t(NAME[s])}
+            </b>
+            <span id={`${uid}-${s}-help`} className="help">
+              {t(HELP[s])}
+            </span>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * "Dieser Browser": Sprache und Hell/Dunkel/System. Die Wahl speichern Base.astro (data-lang, data-theme-set) im
+ * Browser; hier steht sie als einziger Ort, an dem die Inhaberin sie einstellt.
+ */
+export function BrowserPrefs({ t, locale }: { t: T; locale: string }) {
   const [mode, setMode] = useState<string>("system");
   // Nach dem Hydrieren aus dem Speicher lesen: der Server kennt die Wahl des Browsers nicht.
   useEffect(() => {
@@ -38,64 +86,49 @@ export default function ThemePicker({ t, value, onChange, readOnly, name }: Prop
       // Speicher gesperrt: bleibt "System"
     }
   }, []);
-
   return (
-    <section className="theme-picker" aria-labelledby={`${uid}-title`}>
-      <h3 id={`${uid}-title`}>{t("theme.title")}</h3>
-      <fieldset className="theme-skins">
-        <legend>{t("theme.skinLegend")}</legend>
-        <p className="help" id={`${uid}-skin-help`}>
-          {t("theme.skinHelp")}
-        </p>
-        <div className="theme-grid">
-          {THEMES.map((s) => (
-            <label key={s} className="radio-card theme-card" aria-disabled={readOnly || undefined}>
-              <span className="skin-preview" data-skin={s} aria-hidden="true">
-                <span className="skin-card">
-                  <span className="skin-sample">{t("theme.sample")}</span>
-                  <span className="skin-muted">{t(NAME[s])}</span>
-                  <span className="skin-accent" />
-                </span>
-              </span>
-              <span className="theme-row">
-                <input
-                  type="radio"
-                  name={name}
-                  value={s}
-                  checked={value === s}
-                  disabled={readOnly}
-                  aria-describedby={`${uid}-${s}-help`}
-                  onChange={() => onChange(s)}
-                />
-                <span>
-                  <strong>{t(NAME[s])}</strong>
-                  <span id={`${uid}-${s}-help`} className="help">
-                    {t(HELP[s])}
-                  </span>
-                </span>
-              </span>
-            </label>
-          ))}
+    <section className="panel stack4" aria-labelledby="h-browser">
+      <div>
+        <h2 className="panel-h" id="h-browser">
+          {t("settings.browserTitle")}
+        </h2>
+        <p className="help">{t("settings.browserHelp")}</p>
+      </div>
+      <div className="setbox">
+        <div className="setrow">
+          <span id="browser-lang">{t("app.language")}</span>
+          <div className="segment" role="group" aria-labelledby="browser-lang">
+            {locales.map((l) => (
+              <a
+                key={l}
+                href={`/admin/settings?tab=look&lang=${l}`}
+                hrefLang={l}
+                lang={l}
+                data-lang={l}
+                aria-current={l === locale ? "true" : undefined}
+              >
+                {AUTONYM[l]}
+              </a>
+            ))}
+          </div>
         </div>
-      </fieldset>
-
-      <div role="group" aria-labelledby={`${uid}-mode`} className="theme-mode">
-        <p id={`${uid}-mode`} className="theme-legend">
-          {t("theme.modeLegend")}
-        </p>
-        <p className="help">{t("theme.modeHelp")}</p>
-        <div className="switch">
-          {MODES.map(([id, key]) => (
-            <button
-              key={id}
-              type="button"
-              data-theme-set={id}
-              aria-pressed={mode === id}
-              onClick={() => setMode(id)}
-            >
-              {t(key)}
-            </button>
-          ))}
+        <div className="setrow">
+          <span id="browser-mode">{t("theme.modeLegend")}</span>
+          <div className="segment" role="group" aria-labelledby="browser-mode">
+            {MODES.map(([id, key, icon]) => (
+              <button
+                key={id}
+                type="button"
+                data-theme-set={id}
+                aria-pressed={mode === id}
+                aria-label={t(key)}
+                data-tip={t(key)}
+                onClick={() => setMode(id)}
+              >
+                <Icon name={icon} size={24} />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </section>

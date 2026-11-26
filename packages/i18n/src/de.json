@@ -746,7 +746,9 @@
     "instanceSave": "Speichern",
     "instanceSaving": "Wird gespeichert …",
     "instanceSaved": "Gespeichert. Die Änderung gilt sofort für alle Besucher.",
-    "instanceError": "Speichern nicht möglich. Deine Eingaben bleiben erhalten, bitte versuche es erneut."
+    "instanceError": "Speichern nicht möglich. Deine Eingaben bleiben erhalten, bitte versuche es erneut.",
+    "whoTitle": "Konto",
+    "whoHelp": "Name und E-Mail-Adresse lassen sich hier noch nicht ändern."
   },
   "reauth": {
     "title": "Bitte bestätige, dass du es bist",
@@ -919,7 +921,10 @@
     "noPlays": "Für {type} gibt es keine Wiedergaben, gezählt werden nur Aufrufe.",
     "uniqueNote": "Gezählt werden eindeutige Besuche: Derselbe Besucher zählt innerhalb von 30 Minuten einmal je Beitrag. Es gibt keine Cookies und keine gespeicherte Kennung, nur einen flüchtigen Tagesschlüssel im Arbeitsspeicher.",
     "rowLabel": "{type}: {views} Aufrufe, {plays} Wiedergaben. Auswählen, um zu filtern.",
-    "none": "keine"
+    "none": "keine",
+    "chartSummaryRange": "{label}: {total} in {n} Tagen, am meisten am {day} mit {max}.",
+    "chartSummaryRangeZero": "{label}: 0 in {n} Tagen.",
+    "topEmpty": "Keine Aufrufe in diesem Zeitraum."
   },
   "notFound": {
     "code": "Fehler 404",
@@ -1204,10 +1209,39 @@
     "tabSecurity": "Sicherheit und Konto",
     "browserTitle": "Dieser Browser",
     "browserHelp": "Sprache und Darstellung gelten nur für diesen Browser und stehen nicht in der Kopfzeile.",
-    "tabAi": "KI-Zugang"
+    "tabAi": "KI-Zugang",
+    "tabProfile": "Profil",
+    "tabContent": "Inhalt"
   },
   "profile": {
-    "links": "Links"
+    "links": "Links",
+    "title": "Profil",
+    "intro": "Das sehen Besucher im Kopf deiner Seite.",
+    "avatarTitle": "Profilbild",
+    "avatarHelp": "JPG, PNG, WebP, GIF, AVIF oder HEIC bis 8 MB. Es wird quadratisch zugeschnitten und rund gezeigt.",
+    "avatarUpload": "Bild hochladen",
+    "avatarChange": "Bild ändern",
+    "avatarRemove": "Bild entfernen",
+    "avatarUploading": "Wird hochgeladen …",
+    "avatarSaved": "Profilbild gespeichert.",
+    "avatarRemoved": "Profilbild entfernt.",
+    "avatarError": "Das Bild konnte nicht gespeichert werden. Nimm ein Foto in einem der genannten Formate.",
+    "avatarTooBig": "Die Datei ist größer als 8 MB.",
+    "avatarAlt": "Vorschau des Profilbilds",
+    "bio": "Kurztext",
+    "bioHelp": "Erscheint im Profilkopf. Höchstens {max} Zeichen.",
+    "bioCount": "{n} von {max} Zeichen",
+    "bioLong": "Der Text ist zu lang. Höchstens {max} Zeichen.",
+    "linksHelp": "Bis zu zwei Links unter deinem Namen: eine Webadresse (https://) oder eine E-Mail-Adresse (mailto:).",
+    "linkUrl": "Adresse {n}",
+    "linkLabel": "Beschriftung {n} (optional)",
+    "linkLabelHelp": "Höchstens {max} Zeichen. Ohne Beschriftung steht die Adresse.",
+    "linkAdd": "Link hinzufügen",
+    "linkRemove": "Link {n} entfernen",
+    "linkInvalid": "Das ist keine gültige Adresse. Erlaubt sind https://, http:// und mailto:.",
+    "linkLabelLong": "Die Beschriftung ist zu lang. Höchstens {max} Zeichen.",
+    "linkKindWeb": "Webseite",
+    "linkKindMail": "E-Mail"
   },
   "backupLoc": {
     "title": "Speicherort",
@@ -1243,7 +1277,37 @@
     "placeS3": "S3",
     "download": "Sicherung herunterladen",
     "delete": "Sicherung löschen",
-    "needTest": "Teste zuerst die Verbindung, dann kannst du speichern."
+    "needTest": "Teste zuerst die Verbindung, dann kannst du speichern.",
+    "reasonDns": "Der Server unter dieser Adresse wurde nicht gefunden. Prüfe den Endpunkt.",
+    "reasonAuth": "Access Key oder Secret werden abgelehnt. Prüfe beide Angaben.",
+    "reasonBucket": "Der Bucket wurde nicht gefunden. Prüfe Bucket-Name und Region.",
+    "reasonForbidden": "Zugriff verweigert. Der Zugang darf in diesem Bucket nicht lesen oder schreiben.",
+    "reasonOther": "Die Verbindung ist fehlgeschlagen. Prüfe Endpunkt, Region und Netzwerk.",
+    "reasonEndpointInvalid": "Der Endpunkt ist keine gültige Adresse. Beispiel: https://s3.example.com",
+    "reasonEndpointPrivate": "Adressen im privaten Netz sind nicht erlaubt. Nimm die öffentliche Adresse des Speichers.",
+    "reasonPrefixInvalid": "Das Präfix enthält ungültige Zeichen. Erlaubt sind Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich und Schrägstrich.",
+    "secretRequired": "Gib das Secret ein.",
+    "fieldsRequired": "Fülle Endpunkt, Bucket und Access Key aus.",
+    "testNetwork": "Der Test konnte nicht ausgeführt werden. Prüfe deine Verbindung und versuche es erneut.",
+    "saveError": "Der Speicherort konnte nicht gespeichert werden. Versuche es erneut.",
+    "reauthTitle": "Speicherort ändern",
+    "reauthBody": "Sicherungen enthalten alle Daten. Bestätige die Änderung mit deinem Passwort.",
+    "s3Error": "Der S3-Speicher ist gerade nicht erreichbar ({reason}). Gezeigt werden nur die Sicherungen auf diesem Server.",
+    "deleteTitle": "Sicherung löschen?",
+    "deleteBody": "Die Sicherung vom {date} ({place}) wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Sicherung löschen",
+    "deleted": "Sicherung gelöscht.",
+    "deleteError": "Die Sicherung konnte nicht gelöscht werden.",
+    "downloadReauthTitle": "Sicherung herunterladen",
+    "downloadReauthBody": "Eine Sicherung enthält alle Daten samt Passwort-Hashes. Bestätige mit deinem Passwort.",
+    "downloading": "Der Download wird vorbereitet …",
+    "downloaded": "Die Sicherung wurde heruntergeladen.",
+    "downloadError": "Die Sicherung konnte nicht heruntergeladen werden.",
+    "runDoneAt": "Die Sicherung wurde angelegt ({place}).",
+    "loadError": "Die Sicherungen konnten nicht geladen werden.",
+    "listEmpty": "Noch keine Sicherung. Die erste entsteht automatisch oder über „Jetzt sichern“.",
+    "current": "Aktuell",
+    "older": "Älter"
   },
   "types": {
     "groupTitle": "Inhaltsarten",
@@ -1434,6 +1498,15 @@
     "detailUpload": "{type}, {size}",
     "denyBig": "zu groß für direkten Upload",
     "denyLimit": "Tageslimit erreicht",
-    "draftsOnly": "Keine Entwürfe von KI."
+    "draftsOnly": "Keine Entwürfe von KI.",
+    "loadError": "Der KI-Zugang konnte nicht geladen werden.",
+    "actionError": "Das hat nicht geklappt. Versuche es erneut.",
+    "tooMany": "Es gibt schon 10 aktive Schlüssel. Widerrufe zuerst einen.",
+    "denyScope": "Stufe reicht nicht",
+    "snippetLabel": "Konfiguration zum Kopieren",
+    "noDetail": "keine",
+    "cancel": "Abbrechen",
+    "resError": "Fehler",
+    "rateInfo": "Jeder Schlüssel darf höchstens 60 Anfragen pro Minute stellen."
   }
 }
