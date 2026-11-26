@@ -68,6 +68,20 @@ export function collectionRoutes(env: MediaRoutesEnv, db: Db) {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
   });
+  /** Bis zu vier Vorschau-URLs der ersten Beiträge für die Karten der Verwaltung. */
+  const covers = (id: string) => {
+    const rows = db
+      .select({ m: media })
+      .from(collectionItem)
+      .innerJoin(media, eq(media.id, collectionItem.mediaId))
+      .where(eq(collectionItem.collectionId, id))
+      .orderBy(asc(collectionItem.position))
+      .limit(4)
+      .all()
+      .map((x) => x.m);
+    const prev = previews(rows);
+    return rows.flatMap((m) => prev.get(m.id) ?? []);
+  };
   const own = (c: Context) => {
     const id = c.req.param("id") ?? "";
     return UUID.test(id)
@@ -84,7 +98,7 @@ export function collectionRoutes(env: MediaRoutesEnv, db: Db) {
         .from(collection)
         .orderBy(asc(collection.createdAt), asc(collection.id))
         .all()
-        .map(adminView),
+        .map((col) => ({ ...adminView(col), covers: covers(col.id) })),
     }),
   );
 

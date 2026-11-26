@@ -1,60 +1,122 @@
 ---
 import { createT, type Key, type Locale } from "@hysocial/i18n";
+import AccountMenu from "../components/AccountMenu.tsx";
 import NewSheet from "../components/NewSheet.tsx";
 import { Icon } from "../components/ui.tsx";
 import Base from "./Base.astro";
-import { maxUploadBytes, siteInfo, type Me } from "../lib/server.ts";
+import "../styles/admin.css";
+import { siteInfo, type Me } from "../lib/server.ts";
 
+export type AdminCurrent =
+  | "overview"
+  | "media"
+  | "notes"
+  | "collections"
+  | "share"
+  | "stats"
+  | "data"
+  | "settings"
+  | "more";
 interface Props {
   locale: Locale;
   me: Me | null;
-  current: "overview" | "media" | "collections" | "notes" | "share" | "data" | "settings" | "more";
+  current: AdminCurrent;
   title: Key;
 }
 const { locale, me, current, title } = Astro.props;
 const t = createT(locale);
 const site = await siteInfo(Astro.request);
 const siteName = site.title ?? t("app.name");
-// Übersicht, Gedanken, Einstellungen und Daten liegen unter „Mehr“.
-const active = ["media", "collections", "share"].includes(current) ? current : "more";
-const items = [
-  ["media", "/admin/media", "adminBar.media", "image"],
-  ["collections", "/admin/collections", "adminBar.collections", "grid"],
-  ["share", "/admin/share", "adminBar.share", "share"],
-  ["more", "/admin/more", "adminBar.more", "menu"],
-] as const;
+const q = `?lang=${locale}`;
+type Item = { id: AdminCurrent; href: string; label: Key; icon: Parameters<typeof Icon>[0]["name"]; core?: boolean };
+// Drei Gruppen, acht Ziele (m5-spec 5). Mobil bleiben Übersicht, Beiträge, Tweets; der Rest steht unter "Mehr".
+const groups: { label?: Key; items: Item[] }[] = [
+  { items: [{ id: "overview", href: "/admin", label: "adminNav.overview", icon: "dashboard", core: true }] },
+  {
+    label: "adminNav.groupContent",
+    items: [
+      { id: "media", href: "/admin/media", label: "adminNav.posts", icon: "stack", core: true },
+      ...(site.types.note
+        ? [{ id: "notes" as const, href: "/admin/notes", label: "adminNav.notes" as const, icon: "note" as const, core: true }]
+        : []),
+      { id: "collections", href: "/admin/collections", label: "adminNav.collections", icon: "folders" },
+    ],
+  },
+  {
+    label: "adminNav.groupPublish",
+    items: [
+      { id: "share", href: "/admin/share", label: "adminNav.share", icon: "rss" },
+      { id: "stats", href: "/admin/stats", label: "adminNav.stats", icon: "stats" },
+    ],
+  },
+  {
+    label: "adminNav.groupSystem",
+    items: [
+      { id: "data", href: "/admin/data", label: "adminNav.data", icon: "database" },
+      { id: "settings", href: "/admin/settings", label: "adminNav.settings", icon: "settings" },
+    ],
+  },
+];
+const moreActive = !groups.some((g) => g.items.some((i) => i.core && i.id === current));
 ---
 
 <Base locale={locale} title={t(title)} chrome={false}>
-  <div class="app app-admin" id="shell" data-csrf={me?.csrf}>
-    <nav class="app-nav" aria-label={t("adminBar.label")}>
-      <div class="nav-brand">{siteName}</div>
+  <div class="site is-admin" id="shell" data-csrf={me?.csrf}>
+    <header class="stop" data-top>
+      <a class="brand" href={`/admin${q}`}>{t("adminNav.title")}</a>
+      <span class="crumb"><Icon name="dashboard" size={24} />{t("adminNav.title")}</span>
+      <div class="cluster">
+        {
+          me && (
+            <AccountMenu client:load locale={locale} name={me.name} avatarUrl={site.avatarUrl ?? null} csrf={me.csrf} admin />
+          )
+        }
+      </div>
+    </header>
+    <nav class="snav" aria-label={t("adminBar.label")}>
+      <a class="sn-brand" href={`/admin${q}`} aria-label={siteName}>
+        <span class="sn-mono" aria-hidden="true">{[...siteName].slice(0, 2).join("").toUpperCase()}</span>
+        <span class="sn-name">{siteName}</span>
+      </a>
+      <button class="sn-new" type="button" data-new aria-label={t("adminBar.new")} aria-haspopup="dialog" disabled={!me}>
+        <Icon name="add" size={24} />
+        <span>{t("adminBar.new")}</span>
+      </button>
       {
-        items.map(([id, href, label, icon], n) => (
+        groups.map((g) => (
           <>
-            {n === 2 && me && (
-              <NewSheet client:load locale={locale} csrf={me.csrf} notesEnabled={site.notesEnabled} maxBytes={maxUploadBytes()} />
-            )}
-            <a class="nav-item" href={`${href}?lang=${locale}`} aria-current={id === active ? "page" : undefined}>
-              <span class="nav-ic"><Icon name={icon} size={24} /></span>
-              <span class="nav-label">{t(label)}</span>
-            </a>
+            {g.label && <div class="sn-group">{t(g.label)}</div>}
+            {g.items.map((i) => (
+              <>
+                <a class:list={["sn-item", { "only-d": !i.core }]} href={`${i.href}${q}`} aria-current={i.id === current ? "page" : undefined}>
+                  <Icon name={i.icon} size={24} />
+                  <span>{t(i.label)}</span>
+                </a>
+                {i.id === "media" && (
+                  <button class="sn-item sn-plus" type="button" data-new aria-label={t("adminBar.new")} aria-haspopup="dialog" disabled={!me}>
+                    <Icon name="add" size={24} />
+                    <span>{t("adminBar.new")}</span>
+                  </button>
+                )}
+              </>
+            ))}
           </>
         ))
       }
+      <a class="sn-item sn-more only-m" href={`/admin/more${q}`} aria-current={moreActive ? "page" : undefined}>
+        <Icon name="menu" size={24} />
+        <span>{t("adminBar.more")}</span>
+      </a>
+      {me && <NewSheet client:idle locale={locale} csrf={me.csrf} notesEnabled={site.types.note} />}
     </nav>
-    <main id="main" class="main" tabindex="-1">
-      <header class="admin-head">
-        <a class="wordmark" href={`/admin?lang=${locale}`}>{siteName}</a>
-        <a class="text-link" href={`/?lang=${locale}`}>{t("adminBar.toSite")}</a>
-      </header>
+    <main id="main" class="admin-main" tabindex="-1">
       {
         me ? (
-          <div class="admin-body">
+          <div class="apage">
             <slot />
           </div>
         ) : (
-          <div class="notice notice-danger" role="alert">
+          <div class="notice notice-danger loaderr" role="alert">
             <div>
               <p>{t("admin.loadError")}</p>
               <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
@@ -66,11 +128,11 @@ const items = [
   </div>
   <script>
     const shell = document.getElementById("shell")!;
-    const logout = document.getElementById("logout") as HTMLButtonElement | null; // nur auf der Seite „Mehr“
+    const logout = document.getElementById("logout") as HTMLButtonElement | null; // nur auf der Seite "Mehr"
     logout?.addEventListener("click", async () => {
       if (logout.getAttribute("aria-busy")) return;
       logout.setAttribute("aria-busy", "true");
-      logout.textContent = logout.dataset.busyLabel!;
+      logout.lastChild!.textContent = logout.dataset.busyLabel!;
       try {
         await fetch("/api/auth/logout", {
           method: "POST",
@@ -82,5 +144,6 @@ const items = [
       }
       location.assign(`/login?status=loggedOut&lang=${document.documentElement.lang}`);
     });
+    document.querySelectorAll("[data-new]").forEach((b) => b.addEventListener("click", () => window.dispatchEvent(new Event("hysocial:new"))));
   </script>
 </Base>

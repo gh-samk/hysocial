@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { collectionItem, media, owner } from "@hysocial/db";
+import { collectionItem, media, mediaFile, owner } from "@hysocial/db";
 import { describe, expect, it } from "vitest";
 import { fixture } from "./media/test-fixture.ts";
 
@@ -206,6 +206,30 @@ describe("Sammlungen: öffentliche Sicht", () => {
     ]);
     expect(JSON.stringify(list)).not.toContain("Geheim");
     expect(list.items[0]!.id).toBeUndefined();
+  });
+
+  it("Verwaltungsliste: covers mit Vorschau-URLs der ersten Beiträge, höchstens vier", async () => {
+    const f = await withCollection();
+    const ids = Array.from({ length: 5 }, () => f.add());
+    for (const id of ids)
+      f.db
+        .insert(mediaFile)
+        .values({
+          id: crypto.randomUUID(),
+          ownerId: f.ownerId,
+          mediaId: id,
+          variant: "thumb",
+          mime: "image/webp",
+          storageKey: `k/${id}`,
+          sizeBytes: 1,
+        })
+        .run();
+    await f.put(ids);
+    const list = (await (await f.req("GET", "/api/collections", undefined, true)).json()) as {
+      items: { covers: string[] }[];
+    };
+    expect(list.items[0]!.covers).toHaveLength(4);
+    expect(list.items[0]!.covers[0]).toContain("/thumb");
   });
 
   it("Sichtbarkeitswechsel eines Mediums wirkt sofort; ein Medium in zwei Sammlungen", async () => {

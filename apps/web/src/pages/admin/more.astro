@@ -1,39 +1,48 @@
 ---
 import { createT, type Key } from "@hysocial/i18n";
-import Switchers from "../../components/Switchers.astro";
+import PageHead from "../../components/PageHead.astro";
+import { Icon } from "../../components/ui.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { adminGuard, siteInfo } from "../../lib/server.ts";
+import { adminGuard } from "../../lib/server.ts";
 
+/** Mehr (mobil): die Ziele, die nicht in der unteren Leiste stehen, "Zur Seite" und Abmelden (abgesetzt, Gefahr). Sprache und Darstellung stehen in den Einstellungen. */
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);
-const site = await siteInfo(Astro.request);
 const q = `?lang=${g.locale}`;
-const links: [string, Key][] = [
-  ["/admin", "admin.navOverview"],
-  ...(site.notesEnabled ? [["/admin/notes", "notes.title"] as [string, Key]] : []),
-  ["/admin/settings", "admin.navSettings"],
-  ["/admin/data", "data.nav"],
-  ["/", "adminBar.toSite"],
+const links: [string, Key, Parameters<typeof Icon>[0]["name"]][] = [
+  ["/admin/collections", "adminNav.collections", "folders"],
+  ["/admin/share", "adminNav.share", "rss"],
+  ["/admin/stats", "adminNav.stats", "stats"],
+  ["/admin/data", "adminNav.data", "database"],
+  ["/admin/settings", "adminNav.settings", "settings"],
 ];
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="more" title="adminBar.more">
-  <h1>{t("adminBar.more")}</h1>
-  <ul class="more-list">
-    {links.map(([href, key]) => (
-      <li>
-        <a href={`${href}${q}`}>{t(key)}</a>
-      </li>
+  <PageHead locale={g.locale} title={t("adminBar.more")} icon="menu" />
+  <div class="tiles">
+    {links.map(([href, label, icon]) => (
+      <a class="navcard" href={`${href}${q}`}>
+        <Icon name={icon} size={24} />
+        {t(label)}
+        <Icon name="chevronRight" size={24} />
+      </a>
     ))}
-  </ul>
+  </div>
 
-  <h2 class="group-title">{t("shell.moreTheme")}</h2>
-  <Switchers locale={g.locale} />
-
-  <h2 class="group-title">{t("admin.account")}</h2>
+  <h2 class="h-sec"><Icon name="user" size={24} />{t("admin.account")}</h2>
   {g.me && <p class="account-name">{g.me.name}</p>}
-  <button type="button" id="logout" class="btn btn-secondary btn-danger-outline" data-busy-label={t("admin.loggingOut")} disabled={!g.me}>
-    {t("admin.logout")}
-  </button>
+  <div class="tiles">
+    <a class="navcard" href={`/${q}`}>
+      <Icon name="externalLink" size={24} />
+      {t("adminBar.toSite")}
+      <Icon name="chevronRight" size={24} />
+    </a>
+  </div>
+  <div class="logout-row">
+    <button type="button" id="logout" class="btn btn-danger outline" data-busy-label={t("admin.loggingOut")} disabled={!g.me}>
+      <Icon name="logout" size={24} />{t("admin.logout")}
+    </button>
+  </div>
 </AdminLayout>

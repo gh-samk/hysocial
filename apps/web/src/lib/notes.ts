@@ -13,8 +13,12 @@ export type NoteData = {
   createdAt: string;
   id?: string;
   visibility?: NoteVisibility;
+  /** Nur Verwaltung: Herkunft (wie bei Beiträgen); draft = von KI angelegt und noch privat. */
+  createdVia?: "user" | "ai";
+  createdBy?: { via: "user" | "ai"; tokenName?: string | null };
+  draft?: boolean;
 };
-export type NotePage = { items: NoteData[]; nextCursor: string | null };
+export type NotePage = { items: NoteData[]; nextCursor: string | null; draftCount?: number };
 
 const clean = (s: string) => s.replace(/\r\n?/g, "\n").normalize("NFC").trim();
 

@@ -1,0 +1,17 @@
+---
+import { createT } from "@hysocial/i18n";
+import PageHead from "../../components/PageHead.astro";
+import UploadPanel from "../../components/UploadPanel.tsx";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminGuard, maxUploadBytes } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const podcast = Astro.url.searchParams.get("type") === "podcast";
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="media" title={podcast ? "newSheet.podcast" : "newSheet.media"}>
+  <PageHead locale={g.locale} title={t(podcast ? "newSheet.podcast" : "newSheet.media")} back={`/admin/media?lang=${g.locale}`} />
+  <UploadPanel client:load locale={g.locale} csrf={g.me?.csrf ?? ""} maxBytes={maxUploadBytes()} initialType={podcast ? "podcast" : "image"} />
+</AdminLayout>

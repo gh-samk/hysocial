@@ -13,6 +13,7 @@ import NewSheet from "./NewSheet.tsx";
 import FilterBar from "./FilterBar.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import NotesList from "./NotesList.tsx";
+import NotesTable from "./NotesTable.tsx";
 import SearchForm from "./SearchForm.tsx";
 import ShareButton from "./ShareButton.tsx";
 import { Sheet, SpeedSheet, swipeCloses } from "./Sheet.tsx";
@@ -290,7 +291,7 @@ describe("Teilen", () => {
     for (const type of ["image", "video", "reel", "podcast"] as const) {
       const html = renderToStaticMarkup(createElement(MediaThumb, { type, previewUrl: null }));
       expect(html).not.toContain("<img");
-      expect(html).toContain("media-thumb-empty");
+      expect(html).toContain(`data-type="${type}"`);
       expect(html).toContain("<svg");
     }
   });
@@ -317,6 +318,10 @@ describe("Verwaltung", () => {
     season: null,
     episode: null,
     explicit: false,
+    posterSource: "auto",
+    createdVia: "user",
+    createdBy: { via: "user" },
+    draft: false,
     ...over,
   });
   const list = (items: unknown[]) =>
@@ -328,42 +333,125 @@ describe("Verwaltung", () => {
       }),
     );
 
-  it("Medienliste: Kachel-Raster mit Statuschips, Vorschau je Typ, 44-px-Aktionen als Links und Knöpfe", () => {
+  it("Medienliste: Tabelle und Kartenliste, Pills mit Symbol, Vorschau je Typ, vier Icon-Aktionen mit Namen", () => {
     const html = list([
       item("reel"),
       item("video", { status: "failed", error: "corrupt" }),
       item("image", { status: "processing" }),
     ]);
-    expect(html).not.toContain("<table");
-    expect(html.match(/class="media-tile"/g)).toHaveLength(3);
+    expect(html).toContain("<table");
+    expect(html).toContain('class="rows cards panel"');
+    expect(html.match(/<tr>/g)).toHaveLength(4); // Kopf plus drei Zeilen
     for (const type of ["reel", "video", "image"]) expect(html).toContain(`data-type="${type}"`);
-    expect(html).toContain("chip-ready");
-    expect(html).toContain("chip-failed");
-    expect(html).toContain("chip-processing");
-    expect(html).toContain("aspect-ratio:var(--ratio-reel)");
-    expect(html).toContain("aspect-ratio:var(--ratio-video)");
-    expect(html).toContain("aspect-ratio:1 / 1");
-    expect(html).toContain("Bearbeiten");
+    expect(html).toContain("Privat");
+    expect(html).toContain("Fehlgeschlagen");
+    expect(html).toContain("Wird verarbeitet");
+    expect(html).toContain('aria-label="T reel bearbeiten"');
+    expect(html).toContain('data-tip="Link kopieren"');
+    expect(html).toContain("Titel suchen");
+    expect(html).not.toContain("Entwurf von KI"); // kein Zähler, solange es keine Entwürfe gibt
+    expect(html).not.toMatch(/<a[^>]*class="text-link"/);
   });
 
-  it("Medienliste: leer zeigt Hinweis und Neu-erstellen statt Raster; Ladefehler zeigt Wiederholen", () => {
+  it("Medienliste: KI-Entwurf zeigt Pill, Roboter-Abzeichen und Prüfen, Veröffentlichen, Verwerfen; Filter mit Zähler", () => {
+    const draft = item("image", {
+      visibility: "private",
+      draft: true,
+      createdVia: "ai",
+      createdBy: { via: "ai", tokenName: "Claude" },
+    });
+    const html = renderToStaticMarkup(
+      createElement(MediaList, {
+        locale: "de",
+        csrf: "x",
+        initial: { items: [draft], nextCursor: null, draftCount: 3 } as never,
+      }),
+    );
+    expect(html).toContain("Entwurf von KI");
+    expect(html).toContain("Entwurf von KI (3)");
+    expect(html).toContain("aib");
+    for (const name of ["Prüfen", "Veröffentlichen", "Verwerfen"])
+      expect(html).toContain(`data-tip="${name}"`);
+    expect(html).not.toContain("Alle veröffentlichen"); // Sammelaktionen nur bei aktivem Filter
+  });
+
+  it("Medienliste: leer zeigt Hinweis und Neu-erstellen statt Tabelle; Ladefehler zeigt Wiederholen", () => {
     const empty = list([]);
     expect(empty).toContain("Noch keine Medien");
     expect(empty).toContain("Neu erstellen");
-    expect(empty).not.toContain("media-grid");
+    expect(empty).not.toContain("<table");
     const failed = renderToStaticMarkup(
       createElement(MediaList, { locale: "de", csrf: "x", initial: null }),
     );
     expect(failed).toContain("Erneut versuchen");
   });
 
-  it('"+" der Admin-Leiste: Knopf mit Namen, Sheet erst nach dem Öffnen', () => {
+  it('"+" der Navigation: ohne Auslöser nichts im Markup, das Sheet erst nach dem Öffnen', () => {
     const html = renderToStaticMarkup(
-      createElement(NewSheet, { locale: "de", csrf: "x", notesEnabled: false, maxBytes: 1024 }),
+      createElement(NewSheet, { locale: "de", csrf: "x", notesEnabled: false }),
     );
-    expect(html).toContain("Neu erstellen");
-    expect(html).toContain('aria-haspopup="dialog"');
-    expect(html).not.toContain("<dialog");
+    expect(html).toBe("");
+  });
+
+  it("Notizen-Verwaltung: Tabelle mit Text, Datum mit Uhrzeit, Pills und vier Aktionen; KI-Entwurf mit Pill", () => {
+    const html = renderToStaticMarkup(
+      createElement(NotesTable, {
+        locale: "de",
+        csrf: "x",
+        initial: {
+          nextCursor: null,
+          items: [
+            {
+              id: "i1",
+              publicId: "p1",
+              body: "Hallo <b>Welt</b>",
+              createdAt: "2026-11-25T13:32:00.000Z",
+              visibility: "unlisted",
+              createdVia: "user",
+              draft: false,
+            },
+            {
+              id: "i2",
+              publicId: "p2",
+              body: "Von KI",
+              createdAt: "2026-11-25T13:32:00.000Z",
+              visibility: "private",
+              createdVia: "ai",
+              draft: true,
+            },
+          ],
+        },
+      }),
+    );
+    expect(html).toContain("<table");
+    expect(html).toContain("Hallo &lt;b&gt;Welt&lt;/b&gt;");
+    expect(html).toContain("Neuer Tweet");
+    expect(html).toContain("Nur mit Link");
+    expect(html).toContain("Entwurf von KI");
+    for (const name of [
+      "Bearbeiten",
+      "Ansehen",
+      "Link kopieren",
+      "Löschen",
+      "Prüfen",
+      "Veröffentlichen",
+      "Verwerfen",
+    ])
+      expect(html).toContain(`data-tip="${name}"`);
+    expect(html).toMatch(/\d{2}\.\d{2}\.2026, \d{2}:\d{2}/);
+    expect(html).not.toContain("Tweet bearbeiten"); // der Editor öffnet erst auf Klick
+    const empty = renderToStaticMarkup(
+      createElement(NotesTable, {
+        locale: "de",
+        csrf: "x",
+        initial: { items: [], nextCursor: null },
+      }),
+    );
+    expect(empty).toContain("Noch keine Tweets");
+    const failed = renderToStaticMarkup(
+      createElement(NotesTable, { locale: "de", csrf: "x", initial: null }),
+    );
+    expect(failed).toContain("Erneut versuchen");
   });
 });
 
@@ -603,21 +691,11 @@ describe("PodcastPage", () => {
       expect(html).toContain('href="/notes?cursor=c1&amp;lang=de"');
       expect(html).not.toContain("compose-pill");
     });
-    it("Besitzer: Schreiben-Zeile; Verwaltung mit Bearbeiten und Löschen; Gast ohne beides", () => {
+    it("Besitzer: Schreiben-Zeile, Gast ohne; Bearbeiten und Löschen gehören der Verwaltung", () => {
       const owner = list({ csrf: "x" });
       expect(owner).toContain("compose-pill");
       expect(owner).not.toContain(">Bearbeiten<");
-      const item = {
-        publicId: "nnnnnnnnnnnnnnnn",
-        id: "11111111-1111-4111-8111-111111111111",
-        body: "T",
-        createdAt: "2026-01-01T00:00:00.000Z",
-        visibility: "unlisted" as const,
-      };
-      const admin = list({ csrf: "x", manage: true, items: [item] });
-      expect(admin).toContain(">Bearbeiten<");
-      expect(admin).toContain(">Löschen<");
-      expect(admin).toContain("Nur mit Link");
+      expect(owner).not.toContain(">Löschen<");
     });
     it("leer und am Ende", () => {
       expect(list({ items: [], nextCursor: null })).toContain("Noch keine Tweets");
@@ -632,9 +710,9 @@ describe("PodcastPage", () => {
           onClose: () => {},
         }),
       );
-      expect(html).toContain("0 von 200");
+      expect(html).toContain("0 / 200");
       expect(html).toContain("Veröffentlichen");
-      expect(html).toMatch(/checked="" value="public"/);
+      expect(html).toMatch(/aria-pressed="true"[^>]*>(<svg.*?<\/svg>)?Öffentlich/);
       for (const v of ["Öffentlich", "Nur mit Link", "Privat"]) expect(html).toContain(v);
       expect(html).toContain("disabled");
       const edit = renderToStaticMarkup(
@@ -653,8 +731,8 @@ describe("PodcastPage", () => {
         }),
       );
       expect(edit).toContain("Tweet bearbeiten");
-      expect(edit).toContain("3 von 200");
-      expect(edit).toMatch(/checked="" value="private"/);
+      expect(edit).toContain("3 / 200");
+      expect(edit).toMatch(/aria-pressed="true"[^>]*>(<svg.*?<\/svg>)?Privat/);
     });
     it("Instanz-Einstellungen: Schalter Gedanken und Autoplay", () => {
       const html = renderToStaticMarkup(

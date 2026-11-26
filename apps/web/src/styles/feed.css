@@ -1340,3 +1340,17 @@ textarea.input {
 .state {
   padding-block: var(--space-5);
 }
+
+/* Zeichenzähler unter Textfeldern (Tweet-Editor, Beschreibung) */
+.mcount {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  text-align: right;
+}
+.mcount.warn {
+  color: var(--warning);
+}
+.mcount.bad {
+  color: var(--danger);
+}

@@ -28,7 +28,7 @@ import { collectionFeedPath } from "../lib/share.ts";
 import CopyField from "./CopyField.tsx";
 import MediaPicker from "./MediaPicker.tsx";
 import { Chip, DeleteDialog } from "./MediaParts.tsx";
-import { Button, Icon, Notice, TextField } from "./ui.tsx";
+import { Button, Icon, IconBtn, Notice, Pill, TextField } from "./ui.tsx";
 
 type Props = {
   locale: Locale;
@@ -228,18 +228,55 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
   const showLinks = id && publicId && base.visibility !== "private";
 
   return gone ? (
-    <div>
-      <h2>{t("collection.notFoundTitle")}</h2>
+    <div className="empty">
+      <Icon name="alertCircle" size={24} />
+      <h1>{t("collection.notFoundTitle")}</h1>
       <p>{t("collection.notFoundBody")}</p>
-      <a className="text-link" href={`/admin/collections?lang=${locale}`}>
+      <a className="btn btn-secondary" href={`/admin/collections?lang=${locale}`}>
         {t("collection.notFoundLink")}
       </a>
     </div>
   ) : (
     <div className="collection-form">
+      <div className="phead">
+        <div className="ttl">
+          <a
+            className="iconbtn"
+            href={`/admin/collections?lang=${locale}`}
+            aria-label={t("app.back")}
+            data-tip={t("app.back")}
+          >
+            <Icon name="back" size={24} />
+          </a>
+          <h1>{t(collection ? "collection.editTitle" : "collection.newTitle")}</h1>
+        </div>
+        <div className="acts">
+          {dirty && (
+            <Pill kind="warn" icon="warning">
+              {t("media.unsaved")}
+            </Pill>
+          )}
+          {showLinks && base.visibility !== "private" && (
+            <a className="btn btn-secondary" href={`/c/${publicId}`}>
+              <Icon name="externalLink" size={24} />
+              {t("media.rowView")}
+            </a>
+          )}
+          <Button
+            type="submit"
+            form="collection-form"
+            busy={saving}
+            busyLabel={t("collection.saving")}
+          >
+            <Icon name="floppy" size={24} />
+            {t("collection.save")}
+          </Button>
+        </div>
+        {collection && <p className="sub">{values.title || base.title}</p>}
+      </div>
       {created && !dirty && <Notice kind="success">{t("collection.created")}</Notice>}
-      <form onSubmit={submit} noValidate>
-        <div className="collection-fields">
+      <form id="collection-form" className="stack4" onSubmit={submit} noValidate>
+        <div className="panel stack4 collection-fields">
           {summary.length > 1 && (
             <Notice kind="danger">
               <p>{t("errors.summary", { count: summary.length })}</p>
@@ -317,7 +354,7 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
           </fieldset>
         </div>
 
-        <section className="order-section" aria-labelledby="items-title">
+        <section className="panel order-section" aria-labelledby="items-title">
           <h2 id="items-title">{t("collection.itemsTitle")}</h2>
           <p id="items-help" className="help">
             {t("collection.itemsHelp")}
@@ -366,36 +403,28 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
                     )}
                   </span>
                   <span className="order-actions">
-                    <button
+                    <IconBtn
                       id={`up-${it.id}`}
-                      type="button"
-                      className="icon-btn"
-                      aria-label={t("collection.moveUpAria", { title: titleOf(it) })}
+                      icon="up"
+                      label={t("collection.moveUpAria", { title: titleOf(it) })}
                       aria-disabled={i === 0 || saving || undefined}
                       onClick={() => shift(i, -1)}
-                    >
-                      <Icon name="up" />
-                    </button>
-                    <button
+                    />
+                    <IconBtn
                       id={`down-${it.id}`}
-                      type="button"
-                      className="icon-btn"
-                      aria-label={t("collection.moveDownAria", { title: titleOf(it) })}
+                      icon="down"
+                      label={t("collection.moveDownAria", { title: titleOf(it) })}
                       aria-disabled={i === items.length - 1 || saving || undefined}
                       onClick={() => shift(i, 1)}
-                    >
-                      <Icon name="down" />
-                    </button>
-                    <button
+                    />
+                    <IconBtn
                       id={`rm-${it.id}`}
-                      type="button"
-                      className="link-btn"
-                      aria-label={t("collection.removeAria", { title: titleOf(it) })}
+                      icon="trash"
+                      danger
+                      label={t("collection.removeAria", { title: titleOf(it) })}
                       aria-disabled={saving || undefined}
                       onClick={() => remove(i)}
-                    >
-                      {t("collection.remove")}
-                    </button>
+                    />
                   </span>
                 </li>
               ))}
@@ -406,7 +435,7 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
           </span>
         </section>
 
-        <div className="collection-fields">
+        <div className="panel stack4 collection-fields">
           {showLinks && (
             <>
               <CopyField
@@ -429,13 +458,9 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
               )}
             </>
           )}
-          {dirty && <p className="help">{t("media.unsaved")}</p>}
           {saveFailed && <Notice kind="danger">{t("collection.saveError")}</Notice>}
           {saved && !dirty && <Notice kind="success">{t("collection.saved")}</Notice>}
           <div className="actions">
-            <Button type="submit" busy={saving} busyLabel={t("collection.saving")}>
-              {t("collection.save")}
-            </Button>
             {dirty && (
               <Button
                 kind="secondary"
@@ -456,18 +481,24 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
       </form>
 
       {id && (
-        <div className="danger-zone">
-          <button
-            type="button"
-            className="btn btn-secondary btn-danger-outline"
-            onClick={() => {
-              setDeleteFailed(false);
-              setDeleteOpen(true);
-            }}
-          >
+        <section className="panel danger-zone stack4" aria-labelledby="h-danger">
+          <h2 className="panel-h" id="h-danger">
             {t("collection.delete")}
-          </button>
-        </div>
+          </h2>
+          <div>
+            <button
+              type="button"
+              className="btn btn-danger outline"
+              onClick={() => {
+                setDeleteFailed(false);
+                setDeleteOpen(true);
+              }}
+            >
+              <Icon name="trash" size={24} />
+              {t("collection.deleteConfirm")}
+            </button>
+          </div>
+        </section>
       )}
 
       <MediaPicker

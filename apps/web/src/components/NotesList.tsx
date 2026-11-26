@@ -7,7 +7,6 @@ import type { NoteData, NotePage } from "../lib/notes.ts";
 import AvatarImg from "./AvatarImg.tsx";
 import NoteComposer from "./NoteComposer.tsx";
 import ShareButton from "./ShareButton.tsx";
-import { Sheet } from "./Sheet.tsx";
 import { Icon, Notice } from "./ui.tsx";
 
 type Props = {
@@ -20,22 +19,19 @@ type Props = {
   name: string;
   avatarUrl: string | null;
   origin: string;
-  /** Nur für den eingeloggten Besitzer: schreiben (und mit manage bearbeiten, löschen). */
+  /** Nur für den eingeloggten Besitzer: schreiben. Bearbeiten und Löschen liegen in der Verwaltung (NotesTable). */
   csrf?: string;
-  manage?: boolean;
 };
 
-/** Gedanken-Liste im Threads-Stil mit Nachladen (Beobachter, sonst Link) und für den Besitzer Schreiben, Bearbeiten, Löschen. */
+/** Tweet-Liste im Threads-Stil mit Nachladen (Beobachter, sonst Link) und für den Besitzer Schreiben. */
 export default function NotesList(props: Props) {
-  const { locale, name, avatarUrl, origin, csrf, manage } = props;
+  const { locale, name, avatarUrl, origin, csrf } = props;
   const t = createT(locale);
   const [list, setList] = useState(props.items);
   const [cursor, setCursor] = useState(props.nextCursor);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [editing, setEditing] = useState<NoteData | "new" | null>(null);
-  const [deleting, setDeleting] = useState<NoteData | null>(null);
-  const [delFailed, setDelFailed] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [said, setSaid] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
   const more = useRef(async () => {});
@@ -70,26 +66,14 @@ export default function NotesList(props: Props) {
   }, [cursor, failed, list.length]);
 
   const saved = (n: NoteData) => {
-    const isNew = editing === "new";
-    setList((l) => (isNew ? [n, ...l] : l.map((x) => (x.publicId === n.publicId ? n : x))));
-    setSaid(t(isNew ? "composer.published" : "prefs.saved"));
+    setList((l) => [n, ...l]);
+    setSaid(t("composer.published"));
   };
-
-  async function remove(n: NoteData) {
-    setDelFailed(false);
-    const r = await post(`/api/notes/${n.id}`, undefined, csrf, "DELETE");
-    if (r.status === 401) return location.assign(`/login?lang=${locale}&status=expired`);
-    if (r.status !== 204 && r.status !== 404) return setDelFailed(true);
-    setList((l) => l.filter((x) => x.publicId !== n.publicId));
-    setSaid(t("notes.deleted"));
-    setDeleting(null);
-    setTimeout(() => document.getElementById("main")?.focus(), 0); // der Auslöser ist weg: Fokus nicht verlieren
-  }
 
   return (
     <>
       {csrf && (
-        <button type="button" className="compose-pill" onClick={() => setEditing("new")}>
+        <button type="button" className="compose-pill" onClick={() => setComposing(true)}>
           <Icon name="note" size={24} />
           {t("composer.placeholder")}
         </button>
@@ -130,24 +114,6 @@ export default function NotesList(props: Props) {
                     <time dateTime={n.createdAt}>{date}</time>
                   </a>
                   <div className="acts">
-                    {manage && n.id && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => setEditing(n)}
-                        >
-                          {t("notes.edit")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => (setDelFailed(false), setDeleting(n))}
-                        >
-                          {t("notes.delete")}
-                        </button>
-                      </>
-                    )}
                     <ShareButton locale={locale} url={`${origin}/n/${n.publicId}`} title={n.body} />
                   </div>
                 </div>
@@ -175,29 +141,13 @@ export default function NotesList(props: Props) {
       ) : (
         list.length > 0 && <p className="end-note">{t("notes.end")}</p>
       )}
-      {csrf && editing && (
+      {csrf && composing && (
         <NoteComposer
           locale={locale}
           csrf={csrf}
-          note={editing === "new" ? undefined : editing}
           onSaved={saved}
-          onClose={() => setEditing(null)}
+          onClose={() => setComposing(false)}
         />
-      )}
-      {deleting && (
-        <Sheet locale={locale} title={t("notes.deleteTitle")} onClose={() => setDeleting(null)}>
-          <p>{t("notes.deleteBody")}</p>
-          {delFailed && (
-            <Notice kind="danger">
-              <p>{t("errors.server")}</p>
-            </Notice>
-          )}
-          <div className="actions">
-            <button type="button" className="btn btn-danger" onClick={() => void remove(deleting)}>
-              {t("notes.deleteConfirm")}
-            </button>
-          </div>
-        </Sheet>
       )}
     </>
   );

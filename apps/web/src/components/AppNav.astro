@@ -10,7 +10,7 @@ const { locale, current, notesEnabled, siteName, owner } = Astro.props as {
   current?: NavCurrent;
   notesEnabled: boolean;
   siteName: string;
-  owner: { csrf: string; maxBytes: number } | null;
+  owner: { csrf: string } | null;
 };
 const t = createT(locale);
 const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" | "menu" }[] = [
@@ -45,7 +45,7 @@ const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" |
           <Icon name="add" size={24} />
           <span>{t("adminBar.new")}</span>
         </button>
-        <NewSheet client:idle trigger={false} locale={locale} csrf={owner.csrf} notesEnabled={notesEnabled} maxBytes={owner.maxBytes} />
+        <NewSheet client:idle locale={locale} csrf={owner.csrf} notesEnabled={notesEnabled} />
       </>
     )
   }

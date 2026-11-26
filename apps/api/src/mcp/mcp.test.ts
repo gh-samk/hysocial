@@ -263,9 +263,13 @@ describe("JSON-RPC", () => {
 describe("Entwürfe", () => {
   it("create_note: immer privat; Regeln der Notes-API; Protokoll ohne Inhalt", async () => {
     const t = await setup();
-    const { token } = await t.mint("draft");
+    const { token, id } = await t.mint("draft");
     const ok = await t.call(token, "create_note", { text: "Geheimer Gedanke" });
     expect(ok.data).toMatchObject({ visibility: "private", body: "Geheimer Gedanke" });
+    expect(t.db.select().from(note).get()).toMatchObject({
+      createdVia: "ai",
+      createdByTokenId: id,
+    });
     expect((await t.call(token, "create_note", { text: "x".repeat(201) })).isError).toBe(true);
     expect((await t.call(token, "create_note", { text: "a", visibility: "public" })).isError).toBe(
       true,

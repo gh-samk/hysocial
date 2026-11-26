@@ -1,7 +1,7 @@
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, lt, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { note, noteVisibilities, type Db } from "@hysocial/db";
+import { aiToken, mediaCreators, note, noteVisibilities, type Db } from "@hysocial/db";
 import { bad, parse } from "./http.ts";
 import { PUBLIC_ID, publicId } from "./media/domain.ts";
 import type { MediaRoutesEnv } from "./media/routes.ts";
@@ -27,6 +27,7 @@ const patchBody = z
   .partial()
   .refine((b) => Object.keys(b).length > 0);
 const cursorQuery = z.object({ cursor: z.string().max(100).optional() });
+const adminQuery = cursorQuery.extend({ created_via: z.enum(mediaCreators).optional() });
 const itemsQuery = z.object({
   limit: z
     .string()
@@ -46,11 +47,29 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
     ...publicView(n),
     id: n.id,
     visibility: n.visibility,
+    createdVia: n.createdVia,
+    // Herkunft samt Schlüsselname (auch nach Widerruf), wie bei Medien.
+    createdBy: {
+      via: n.createdVia,
+      ...(n.createdByTokenId && {
+        tokenName:
+          db
+            .select({ n: aiToken.name })
+            .from(aiToken)
+            .where(eq(aiToken.id, n.createdByTokenId))
+            .get()?.n ?? null,
+      }),
+    },
+    draft: n.createdVia === "ai" && n.visibility === "private",
     updatedAt: n.updatedAt,
   });
 
   /** Seite nach (created_at, id) absteigend, wie page() der Medien. */
-  function page(cursor: string | undefined, visibility: Note["visibility"] | undefined) {
+  function page(
+    cursor: string | undefined,
+    visibility: Note["visibility"] | undefined,
+    via?: Note["createdVia"],
+  ) {
     const cur = cursor === undefined ? undefined : decodeCursor(cursor);
     if (cur === null) return null;
     const rows = db
@@ -59,6 +78,7 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
       .where(
         and(
           visibility ? eq(note.visibility, visibility) : undefined,
+          via ? eq(note.createdVia, via) : undefined,
           cur
             ? or(lt(note.createdAt, cur.at), and(eq(note.createdAt, cur.at), lt(note.id, cur.id)))
             : undefined,
@@ -87,9 +107,20 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
   // ---------- Verwaltung ----------
 
   r.get("/notes", authed, (c) => {
-    const q = cursorQuery.safeParse(c.req.query());
-    const res = q.success ? page(q.data.cursor, undefined) : null;
-    return res ? c.json({ items: res.rows.map(adminView), nextCursor: res.nextCursor }) : bad(c);
+    const q = adminQuery.safeParse(c.req.query());
+    const res = q.success ? page(q.data.cursor, undefined, q.data.created_via) : null;
+    return res
+      ? c.json({
+          items: res.rows.map(adminView),
+          nextCursor: res.nextCursor,
+          // Zähler "Entwurf von KI" wie bei den Medien.
+          draftCount: db
+            .select({ n: sql<number>`count(*)` })
+            .from(note)
+            .where(and(eq(note.createdVia, "ai"), eq(note.visibility, "private")))
+            .get()!.n,
+        })
+      : bad(c);
   });
 
   r.post("/notes", authed, async (c) => {
@@ -100,6 +131,8 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
       id: crypto.randomUUID(),
       ownerId: c.get("ownerId"),
       publicId: publicId(),
+      createdVia: "user" as const,
+      createdByTokenId: null,
       createdAt: now,
       updatedAt: now,
       ...body,

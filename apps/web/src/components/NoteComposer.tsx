@@ -11,10 +11,11 @@ import {
   type NoteVisibility,
 } from "../lib/notes.ts";
 import { Sheet } from "./Sheet.tsx";
-import { Button, FieldError, Notice } from "./ui.tsx";
+import { Button, FieldError, Icon, Notice } from "./ui.tsx";
 
-/** Ab so vielen verbleibenden Zeichen erscheint "Noch n Zeichen". */
+/** Warnfarbe ab 180 von 200 Zeichen (m5-spec 0.9). */
 const WARN_FROM = 20;
+const VIS_ICON = { public: "world", unlisted: "link", private: "lock" } as const;
 
 /** Editor für Gedanken als Sheet: neu (ohne `note`) oder bearbeiten. onSaved bekommt die Antwort der API. */
 export default function NoteComposer({
@@ -113,7 +114,7 @@ export default function NoteComposer({
             </div>
           </div>
         ) : (
-          <form className="composer" onSubmit={submit} noValidate>
+          <form className="composer stack4" onSubmit={submit} noValidate>
             <div className="field">
               <label htmlFor="note-text">{t("composer.fieldLabel")}</label>
               <textarea
@@ -129,38 +130,41 @@ export default function NoteComposer({
                 aria-describedby={`note-count${shown ? " note-text-error" : ""}`}
                 onChange={(e) => setText(e.target.value)}
               />
-              <div className="composer-count">
-                <span className="meter" aria-hidden="true">
-                  <span style={{ transform: `scaleX(${Math.min(chars / NOTE_MAX, 1)})` }} />
+              <p
+                id="note-count"
+                className={`mcount${left < 0 ? " bad" : left <= WARN_FROM ? " warn" : ""}`}
+              >
+                <span className="visually-hidden">
+                  {t("composer.counterAria", { count: chars, max: NOTE_MAX })}
                 </span>
-                <p id="note-count" className={left < 0 ? "over" : left <= WARN_FROM ? "near" : ""}>
-                  {t("composer.counter", { count: chars, max: NOTE_MAX })}
-                  {left >= 0 &&
-                    left <= WARN_FROM &&
-                    ` · ${t("composer.remaining", { remaining: left })}`}
-                </p>
-              </div>
+                <span aria-hidden="true">
+                  {chars} / {NOTE_MAX}
+                </span>
+              </p>
               <FieldError id="note-text" text={shown} />
               <span className="visually-hidden" aria-live="polite">
                 {said}
               </span>
             </div>
-            <fieldset className="seg">
-              <legend>{t("composer.visibilityLegend")}</legend>
-              {NOTE_VISIBILITIES.map((v) => (
-                <label key={v}>
-                  <input
-                    type="radio"
-                    name="note-visibility"
-                    value={v}
-                    checked={visibility === v}
+            <div className="field">
+              <span className="lbl-t" id="note-vis">
+                {t("composer.visibilityLegend")}
+              </span>
+              <div className="segment" role="group" aria-labelledby="note-vis">
+                {NOTE_VISIBILITIES.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={visibility === v}
                     disabled={busy}
-                    onChange={() => setVisibility(v)}
-                  />
-                  {t(`visibility.${v}`)}
-                </label>
-              ))}
-            </fieldset>
+                    onClick={() => setVisibility(v)}
+                  >
+                    <Icon name={VIS_ICON[v]} size={24} />
+                    {t(`visibility.${v}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
             {failed && (
               <Notice kind="danger">
                 <p>{t("composer.error")}</p>

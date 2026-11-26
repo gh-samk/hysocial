@@ -156,16 +156,21 @@ describe("Verwaltungs-API: Zugriff", () => {
     expect(list).not.toMatch(/argon2|passwordHash|storageKey/);
   });
 
-  it("Liste: Filter auf Typ/Status, ungültiger Filter 400", async () => {
+  it("Liste: Filter auf Typ/Status/Sichtbarkeit und Titelsuche, ungültiger Filter 400", async () => {
     const f = await fixture();
-    await f.add({ type: "image" });
-    await f.add({ type: "video", status: "processing" });
+    await f.add({ type: "image", visibility: "private", title: "Hafen 100%" });
+    await f.add({ type: "video", status: "processing", visibility: "public", title: "Wellen" });
     const q = async (s: string) =>
       ((await (await f.admin("GET", `/api/media?${s}`)).json()) as Page).items;
     expect(await q("")).toHaveLength(2);
     expect(await q("type=image")).toHaveLength(1);
     expect(await q("status=processing")).toHaveLength(1);
+    expect(await q("visibility=public")).toHaveLength(1);
+    expect(await q("q=hafen")).toHaveLength(1);
+    expect(await q("q=%25")).toHaveLength(1); // "%" gilt wörtlich, nicht als Platzhalter
+    expect(await q("q=_")).toHaveLength(0);
     expect((await f.admin("GET", "/api/media?type=zzz")).status).toBe(400);
+    expect((await f.admin("GET", "/api/media?visibility=zzz")).status).toBe(400);
   });
 });
 

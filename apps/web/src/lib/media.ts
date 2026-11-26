@@ -28,10 +28,18 @@ export type MediaItem = {
   season: number | null;
   episode: number | null;
   explicit: boolean;
+  /** Titelbild von Video und Reel: "custom" = eigenes Bild, sonst automatisch aus dem Video. */
+  posterSource: "auto" | "custom";
+  createdVia: "user" | "ai";
+  /** Herkunft samt Schlüsselname (auch nach Widerruf); tokenName fehlt, wenn kein Schlüssel verknüpft ist. */
+  createdBy: { via: "user" | "ai"; tokenName?: string | null };
+  /** KI-Entwurf: von einem Agenten angelegt und noch privat. */
+  draft: boolean;
   /** Nur in der Einzelabfrage (GET /api/media/:id), nicht in der Liste. */
   tags?: string[];
 };
-export type MediaPage = { items: MediaItem[]; nextCursor: string | null };
+/** draftCount: alle KI-Entwürfe der Instanz (nicht nur die geladene Seite), nur in der Verwaltungsliste. */
+export type MediaPage = { items: MediaItem[]; nextCursor: string | null; draftCount?: number };
 export type MediaFile = {
   variant: string;
   mime: string;
@@ -233,3 +241,26 @@ export const editDirty = (v: EditValues, item: EditBase) => {
 /** Ansage des Zeichenzählers nur in Zehnerschritten (unter 10 genau), damit Screenreader nicht pro Taste sprechen. */
 export const charsLeftAnnounce = (left: number) =>
   left > 10 ? Math.floor(left / 10) * 10 : Math.max(0, left);
+
+/** Auswahl "Status" der Beitragsliste: eine Sichtbarkeit oder ein Verarbeitungszustand (die API kennt beides getrennt). */
+export const LIST_STATUSES = [...VISIBILITIES, "processing", "failed"] as const;
+export type ListStatus = (typeof LIST_STATUSES)[number];
+export const listStatusKey = (s: ListStatus): Key =>
+  s === "processing" || s === "failed" ? statusKey(s) : visibilityKey(s);
+
+export type ListFilter = { type: MediaType | ""; status: ListStatus | ""; q: string; ai: boolean };
+export const NO_FILTER: ListFilter = { type: "", status: "", q: "", ai: false };
+export const isFiltered = (f: ListFilter) =>
+  f.type !== "" || f.status !== "" || f.q.trim() !== "" || f.ai;
+
+/** Abfrage für GET /api/media. */
+export function listUrl(f: ListFilter, cursor?: string | null): string {
+  const p = new URLSearchParams();
+  if (f.type) p.set("type", f.type);
+  if (f.status === "processing" || f.status === "failed") p.set("status", f.status);
+  else if (f.status) p.set("visibility", f.status);
+  if (f.q.trim()) p.set("q", f.q.trim());
+  if (f.ai) p.set("created_via", "ai");
+  if (cursor) p.set("cursor", cursor);
+  return `/api/media?${p}`;
+}
