@@ -40,38 +40,49 @@ async function exportArchive(page: Page) {
   throw new Error("Export-Ticket nicht zu bekommen (busy)");
 }
 
-test("Einstellungsseite komplett per Tastatur bedienen", async ({ page }) => {
+test("Einstellungen komplett per Tastatur bedienen: Reiter, Farbwelt, Hell/Dunkel, Schalter", async ({
+  page,
+}) => {
   await login(page);
   await page.goto("/admin/settings?lang=de");
   const name = page.getByLabel(label("account.fieldName"));
   await name.focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("E2E Tastatur");
-  // Farbwelt: Radiogruppe per Tab erreichen, per Pfeiltaste wechseln
-  await tabTo(page, '.theme-skins input[type="radio"]');
+  // Reiter: ein Tab-Stopp, Pfeiltaste wechselt und trägt ?tab= in die Adresse ein
+  await page.getByRole("tab", { name: t("settings.tabProfile") }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator('.theme-skins input[value="warm"]')).toBeChecked();
+  await expect(page.getByRole("tab", { name: t("settings.tabLook") })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page).toHaveURL(/tab=look/);
+  // Farbwelt: Radiogruppe per Tab erreichen, per Pfeiltaste wechseln
+  await tabTo(page, '.skins input[type="radio"]');
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('.skins input[value="warm"]')).toBeChecked();
   // Hell/Dunkel/System: Schaltflächen mit aria-pressed, Enter schaltet
-  await tabTo(page, '#main [data-theme-set="dark"]');
+  await tabTo(page, '#panel-look [data-theme-set="dark"]');
   await page.keyboard.press("Enter");
-  await expect(page.locator('#main [data-theme-set="dark"]')).toHaveAttribute(
+  await expect(page.locator('#panel-look [data-theme-set="dark"]')).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  // Zähl-Schalter per Leertaste
-  await tabTo(page, "#stats-switch input");
-  const was = await page.locator("#stats-switch input").isChecked();
+  // Inhalt: Zähl-Schalter per Leertaste
+  await page.getByRole("tab", { name: t("settings.tabLook") }).focus();
+  await page.keyboard.press("ArrowRight");
+  const stats = page.getByRole("switch", { name: t("account.statsLabel") });
+  await tabTo(page, 'button[role="switch"][aria-labelledby="stats-l"]');
+  const was = await stats.isChecked();
   await page.keyboard.press("Space");
-  expect(await page.locator("#stats-switch input").isChecked()).toBe(!was);
+  expect(await stats.isChecked()).toBe(!was);
   await page.keyboard.press("Space");
   await tabTo(page, 'form.instance-form button[type="submit"]');
   await page.keyboard.press("Enter");
-  const saved = page.getByText(t("account.instanceSaved"));
-  await expect(saved).toBeVisible();
   // Meldung wird als Statusbereich angesagt
   await expect(
-    page.locator('[role="status"]', { hasText: t("account.instanceSaved") }),
+    page.locator('[aria-live="polite"]', { hasText: t("account.instanceSaved") }),
   ).toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute("data-skin", "warm");
   await page.evaluate(() => localStorage.removeItem("theme"));
@@ -242,45 +253,61 @@ test("Import mit Fortschritt und Fehlerliste", async ({ page }) => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("Statistik: Diagramm und Tabellenalternative", async ({ page, browser }) => {
+test("Statistik: Diagramme, Medienart-Filter und Tabellenalternative", async ({
+  page,
+  browser,
+}) => {
   await login(page);
   const a = await api(page);
   await ensurePublic(a, "image", 1);
   const post = (
     (await (await a.get("/api/public/media")).json()) as { items: { publicId: string }[] }
   ).items[0]!.publicId;
-  // Besucher ohne Session: dreimal ansehen (der Besitzer zählt nicht)
+  // Besucher ohne Session: ansehen (die Inhaberin zählt nicht; derselbe Besucher zählt je Beitrag einmal)
   const guest = await browser.newContext({ baseURL: cfg().base, locale: "de-DE" });
-  const g = await guest.newPage();
-  for (let i = 0; i < 3; i++) await g.goto(`/p/${post}?lang=de`);
+  await (await guest.newPage()).goto(`/p/${post}?lang=de`);
   await guest.close();
-  await page.goto("/admin?lang=de");
-  const stats = page.locator("section.stats");
-  await expect(stats.getByRole("heading", { name: t("stats.title") })).toBeVisible();
-  await expect(stats.locator(".stat-summary").first()).toContainText(/\d/);
-  // Diagramm ist für Hilfstechnik stumm, die Zusammenfassung und die Tabelle tragen die Werte
-  await expect(stats.locator(".bars").first()).toHaveAttribute("aria-hidden", "true");
-  await stats.getByText(t("stats.tableToggle")).click();
-  const table = stats.getByRole("table", { name: t("stats.tableCaption") });
+  await page.goto("/admin/stats?lang=de");
+  const views = page.getByRole("region", { name: t("stats.viewsUnique"), exact: true });
+  await expect(views).toContainText(/\d/);
+  // Diagramm ist ein Bild mit Textzusammenfassung, die Tabelle trägt die Werte
+  await expect(views.getByRole("img")).toHaveAttribute("aria-label", /\d/);
+  await page.getByText(t("stats.tableToggle")).click();
+  const table = page.getByRole("table", { name: t("stats.tableCaption") });
   await expect(table).toBeVisible();
-  const total = await table.locator("tbody tr td:nth-child(2)").allTextContents();
-  const sum = total.reduce((s, v) => s + Number(v.replace(/\D/g, "")), 0);
-  const shown = await stats.locator(".stat-list dd").first().textContent();
-  expect(Number((shown ?? "").replace(/\D/g, ""))).toBe(sum);
-  expect(sum).toBeGreaterThanOrEqual(3);
-  expect(await axeSerious(page, "section.stats")).toEqual([]);
+  const col = await table.locator("tbody tr td:nth-child(2)").allTextContents();
+  const sum = col.reduce((s, v) => s + Number(v.replace(/\D/g, "")), 0);
+  const shown = (await views.locator(".panel-head .muted").textContent()) ?? "";
+  expect(Number(shown.replace(/\D/g, ""))).toBe(sum);
+  expect(sum).toBeGreaterThanOrEqual(1);
+  // Medienart-Filter: ein Filter wirkt auf die Summe (Bilder haben keine Wiedergaben), abgeschaltete Arten fehlen
+  const type = page.getByRole("group", { name: t("stats.typeFilter") });
+  await type.getByRole("button", { name: t("mosaic.chipImages"), exact: true }).click();
+  await expect(
+    type.getByRole("button", { name: t("mosaic.chipImages"), exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("region", { name: t("stats.playsUnique"), exact: true }).getByRole("img"),
+  ).toHaveCount(0);
+  expect(await axeSerious(page, "main")).toEqual([]);
 });
 
 test("Backup „Jetzt sichern“", async ({ page }) => {
   await login(page);
   await page.goto("/admin/data?lang=de");
-  const rows = () => page.locator(".backup-table tbody tr").count();
+  const rows = () =>
+    page
+      .getByRole("table", { name: t("backup.listLabel") })
+      .locator("tbody tr")
+      .count();
   await expect(page.getByRole("heading", { name: t("backup.title") })).toBeVisible();
   const run = page.getByRole("button", { name: t("backup.runNow") });
   await expect(run).toBeVisible();
   const before = await rows();
   await run.click();
-  await expect(page.getByText(t("backup.runDone"))).toBeVisible();
+  await expect(
+    page.getByText(t("backupLoc.runDoneAt", { place: t("backupLoc.placeServer") })),
+  ).toBeVisible();
   // Name und Zeitstempel sind auf Sekunden genau: eine zweite Sicherung in derselben Sekunde ersetzt die erste
   await expect.poll(rows).toBeGreaterThanOrEqual(Math.max(before, 1));
 });

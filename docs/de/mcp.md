@@ -4,7 +4,7 @@ HySocial kann von einem KI-Agenten außerhalb bedient werden, über das Model Co
 
 ## Freigabe und Schlüssel
 
-1. Verwaltung, Einstellungen, "KI-Zugang": Schalter "KI-Zugang erlauben" einschalten. Aus: die Adresse `/mcp` antwortet 404, alle Schlüssel sind wirkungslos.
+1. Verwaltung, Einstellungen, Reiter "KI-Zugang" (`/admin/settings?tab=ai`): Schalter "KI-Zugang erlauben" einschalten. Aus: die Adresse `/mcp` antwortet 404, alle Schlüssel sind wirkungslos.
 2. Einen Zugangsschlüssel erstellen: Name, Berechtigung, Ablauf (30, 90, 365 Tage oder nie) und dein Passwort zur Bestätigung. Der Schlüssel (`hsmcp_...`) wird **genau einmal** angezeigt. Gespeichert werden nur sein SHA-256 und die letzten 4 Zeichen. Höchstens 10 aktive Schlüssel.
 3. Widerrufen geht jederzeit und wirkt sofort.
 
@@ -12,9 +12,9 @@ HySocial kann von einem KI-Agenten außerhalb bedient werden, über das Model Co
 
 | Stufe     | Darf                                                                                                                                                                                                        |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`    | Lesen: Profil, Beiträge, Gedanken, Sammlungen, Statistik, Suche, Instanz-Infos.                                                                                                                             |
-| `draft`   | Zusätzlich Entwürfe anlegen (Gedanke, Bild, Reel, Video, Podcast-Folge hochladen), Entwürfe von KI ändern, privat sammeln und eigene Entwürfe von KI verwerfen. **Nie** Sichtbarkeit ändern, nie Fremdes löschen. |
-| `publish` | Zusätzlich Sichtbarkeit ändern (veröffentlichen), beliebige Beiträge ändern und löschen, Gedanken löschen. Standard aus, im Dialog mit Warnung.                                                              |
+| `read`    | Lesen: Profil, Beiträge, Tweets, Sammlungen, Statistik, Suche, Instanz-Infos.                                                                                                                             |
+| `draft`   | Zusätzlich Entwürfe anlegen (Tweet, Bild, Reel, Video, Podcast-Folge hochladen), Entwürfe von KI ändern, privat sammeln und eigene Entwürfe von KI verwerfen. **Nie** Sichtbarkeit ändern, nie Fremdes löschen. |
+| `publish` | Zusätzlich Sichtbarkeit ändern (veröffentlichen), beliebige Beiträge ändern und löschen, Tweets löschen. Standard aus, im Dialog mit Warnung.                                                              |
 
 Alles, was ein Agent anlegt, ist **immer ein Entwurf**: Sichtbarkeit privat, gekennzeichnet "Von KI erstellt" (`createdVia: "ai"`). Veröffentlichen kannst du selbst oder ein Schlüssel der Stufe `publish`. Die Stufe wird bei jedem Aufruf serverseitig geprüft, nicht nur beim Auflisten.
 
@@ -30,7 +30,7 @@ Passwort, Passkeys, Sitzungen, Wiederherstellungscodes, Export, Import, Sicherun
 | `draft`   | `create_note`, `update_draft_metadata`, `create_collection`, `add_to_collection`, `remove_from_collection`, `upload_media_small`, `upload_media_start`, `upload_media_finish`, `delete_media` (nur Entwürfe von KI) |
 | `publish` | `publish_media`, `update_media_metadata`, `delete_media` (alles, mit `confirm: true`; es gibt keinen Papierkorb), `delete_note`                                                |
 
-Gedanken haben höchstens 200 Zeichen wie in der Oberfläche. `search` findet nur öffentliche, fertige Beiträge (der Suchindex).
+Tweets haben höchstens 200 Zeichen wie in der Oberfläche. `search` findet nur öffentliche, fertige Beiträge (der Suchindex).
 
 ## Hochladen
 

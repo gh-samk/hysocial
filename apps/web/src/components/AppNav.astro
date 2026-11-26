@@ -22,7 +22,7 @@ const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" |
 
 <nav class="snav" aria-label={t("shell.navLabel")}>
   <a class="sn-brand" href={`/?lang=${locale}`} aria-label={siteName}>
-    <span class="sn-mono" aria-hidden="true">{[...siteName].slice(0, 2).join("").toUpperCase()}</span>
+    <span class="sn-mono" aria-hidden="true" data-i={[...siteName].slice(0, 2).join("").toUpperCase()}></span>
     <span class="sn-name">{siteName}</span>
   </a>
   {

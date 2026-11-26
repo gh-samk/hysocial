@@ -12,9 +12,9 @@ HySocial can be operated by an external AI agent through the Model Context Proto
 
 | Level     | May                                                                                                                                                                                                      |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`    | Read: profile, posts, thoughts, collections, statistics, search, instance info.                                                                                                                          |
-| `draft`   | Also create drafts (thought, image, reel, video, podcast episode upload), edit AI drafts, collect privately and discard its own AI drafts. **Never** change visibility, never delete anything else.     |
-| `publish` | Also change visibility (publish), edit and delete any post, delete thoughts. Off by default, with a warning in the dialog.                                                                               |
+| `read`    | Read: profile, posts, tweets, collections, statistics, search, instance info.                                                                                                                          |
+| `draft`   | Also create drafts (tweet, image, reel, video, podcast episode upload), edit AI drafts, collect privately and discard its own AI drafts. **Never** change visibility, never delete anything else.     |
+| `publish` | Also change visibility (publish), edit and delete any post, delete tweets. Off by default, with a warning in the dialog.                                                                               |
 
 Everything an agent creates is **always a draft**: private, marked "Created by AI" (`createdVia: "ai"`). You publish it yourself, or a `publish` key does. The level is checked on the server on every call, not only when listing.
 
@@ -30,7 +30,7 @@ Password, passkeys, sessions, recovery codes, export, import, backups and backup
 | `draft`   | `create_note`, `update_draft_metadata`, `create_collection`, `add_to_collection`, `remove_from_collection`, `upload_media_small`, `upload_media_start`, `upload_media_finish`, `delete_media` (AI drafts only) |
 | `publish` | `publish_media`, `update_media_metadata`, `delete_media` (anything, with `confirm: true`; there is no trash), `delete_note`                                                        |
 
-Thoughts have at most 200 characters, as in the interface. `search` finds public, finished posts only (the search index).
+Tweets have at most 200 characters, as in the interface. `search` finds public, finished posts only (the search index).
 
 ## Uploading
 

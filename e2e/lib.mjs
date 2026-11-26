@@ -75,7 +75,7 @@ export async function login(page, { base, email, password }) {
   });
 }
 
-/** Platzhalter {post}, {collection}, {note}, {adminMedia} aus der API; null, wenn die Instanz dafür nichts hat. */
+/** Platzhalter {post}, {postReel}, {postVideo}, {postPodcast}, {collection}, {note}, {adminMedia}, {adminVideo} aus der API; null, wenn die Instanz dafür nichts hat. */
 const SOURCES = {
   post: ["/api/public/media", "publicId"],
   postReel: ["/api/public/media?type=reel", "publicId"],
@@ -84,6 +84,7 @@ const SOURCES = {
   collection: ["/api/public/collections", "publicId"],
   note: ["/api/public/notes", "publicId"],
   adminMedia: ["/api/media", "id"],
+  adminVideo: ["/api/media?type=video&status=ready", "id"],
 };
 export async function resolve(route, getJson) {
   let path = route.path;
@@ -109,12 +110,12 @@ export function jsonGetter(context, base) {
 }
 
 /** Zustandsändernder API-Aufruf mit Session, CSRF und Origin (wie der Browser); wirft bei Fehlstatus. */
-export async function sendJson(context, base, method, path, data) {
+export async function sendJson(context, base, method, path, data, headers = {}) {
   const me = await (await context.request.get(`${base}/api/auth/me`)).json();
   const r = await context.request.fetch(`${base}${path}`, {
     method,
     data,
-    headers: { origin: base, "x-csrf-token": me.csrf },
+    headers: { origin: base, "x-csrf-token": me.csrf, ...headers },
   });
   if (!r.ok()) throw new Error(`${method} ${path} → ${r.status()}`);
   return r.json().catch(() => null);

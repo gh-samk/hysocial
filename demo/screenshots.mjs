@@ -2,6 +2,8 @@
 // Aufruf: pnpm demo:screenshots [Namensteil ...]  (ohne Argument alle, sonst nur passende Dateinamen)
 // Nutzt das Playwright aus e2e/ mit dem installierten Google Chrome (kein Download). Nur lesend gegen die Demo,
 // außer dem Theme-Wechsel für die Farbwelten (am Ende immer zurück auf "standard").
+// Das Bild des KI-Zugangs (Datei "ki") ändert die Instanz: es schaltet den Zugang kurz ein, legt einen Schlüssel an und
+// widerruft ihn danach. Deshalb läuft es nur gegen eine Wegwerf-Instanz (DEMO_DIR gesetzt) oder auf ausdrücklichen Namen.
 // Zugangsdaten werden nur aus demo/.data/credentials.txt gelesen und nie ausgegeben oder fotografiert.
 // DEMO_DIR zeigt auf eine andere Demo (Wegwerf-Instanz mit eigenem .data und .run), siehe demo/run.mjs.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
@@ -43,6 +45,10 @@ async function settle(page) {
       { timeout: 10_000 },
     )
     .catch(() => {});
+  // Sheets und Übergänge fertig, sonst zeigt das Bild halb eingeblendete Flächen
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))),
+  );
   await page.waitForTimeout(300);
 }
 
@@ -52,7 +58,7 @@ async function shot(page, name, { full = false } = {}) {
   if (!wanted(name)) return;
   await settle(page);
   const file = join(OUT, `${name}.png`);
-  // Ganze Seite über ein hohes Fenster statt fullPage: Seitenleiste und Leiste sind fixiert und würden sonst mittendrin stehen.
+  // Ganze Seite über ein hohes Fenster statt fullPage: Navigation und Leisten sind fixiert und würden sonst mittendrin stehen.
   const view = page.viewportSize();
   if (full)
     await page.setViewportSize({
@@ -86,9 +92,9 @@ const phone = (extra = {}) =>
 let admin;
 try {
   // Anmeldung über das echte Formular, danach nur die Sitzung weitergeben.
-  admin = await browser.newContext(ctxOpts());
+  admin = await browser.newContext(phone());
   const loginPage = await admin.newPage();
-  await visit(loginPage, "/login", "26-desktop-login");
+  await visit(loginPage, "/login", "14-mobil-anmeldung");
   await login(loginPage, { base, email, password });
   const state = await admin.storageState();
   await loginPage.close();
@@ -99,77 +105,73 @@ try {
   const notes = (await getJson("/api/public/notes")).items;
   const firstOf = (type) => pub.find((i) => i.type === type)?.publicId;
   const reel = pub.find((i) => i.title === "Wellen am Abend")?.publicId ?? firstOf("reel");
+  const video = pub.find((i) => i.title === "Waldweg im Herbst")?.publicId ?? firstOf("video");
+  const image = pub.find((i) => i.title === "Herbstlaub")?.publicId ?? firstOf("image");
   const podcast = pub.find((i) => i.title.startsWith("Folge 1"))?.publicId ?? firstOf("podcast");
   const note = (notes.find((n) => [...n.body].length >= 190) ?? notes[0])?.publicId;
-  const editId = items.find((i) => i.title === "Herbstlaub")?.id ?? items[0]?.id;
+  const editVideo = items.find((i) => i.title === "Waldweg im Herbst")?.id;
   const collection = (await getJson("/api/public/collections")).items[0]?.publicId;
-  if (!reel || !podcast || !note || !collection || !editId)
-    throw new Error("Demo-Inhalte unvollständig: Reel, Podcast, Gedanke oder Sammlung fehlt.");
+  if (!reel || !video || !image || !podcast || !note || !collection || !editVideo)
+    throw new Error(
+      "Demo-Inhalte unvollständig: Reel, Video, Bild, Podcast, Tweet oder Sammlung fehlt.",
+    );
 
   // ---------- Öffentlich, mobil, hell (ohne Anmeldung) ----------
   const pubMobile = await browser.newContext(phone());
   const m = await pubMobile.newPage();
   await visit(m, "/", "01-mobil-start");
-  await visit(m, `/feed?start=${reel}`, "02-mobil-feed");
-  await visit(m, "/videos", "03-mobil-videos");
-  await visit(m, "/images", "04-mobil-bilder");
+  await visit(m, `/reels?start=${reel}`, "02-mobil-feed-reel");
+  await visit(m, "/videos", "03-mobil-feed-video");
+  await visit(m, "/images", "04-mobil-feed-bild");
   await visit(m, `/podcast/${podcast}`, "05-mobil-podcast");
-  await visit(m, "/notes", "06-mobil-gedanken");
-  await visit(m, `/n/${note}`, "07-mobil-gedanke");
-  await visit(m, "/more", "08-mobil-mehr");
+  await visit(m, "/notes", "06-mobil-tweets");
+  await visit(m, `/n/${note}`, "07-mobil-tweet");
+  await visit(m, `/c/${collection}`, "08-mobil-sammlung");
   await visit(m, "/search?q=herbst", "09-mobil-suche");
-  await visit(m, `/c/${collection}`, "10-mobil-sammlung");
+  await visit(m, "/more", "10-mobil-mehr");
+  // Teilen-Sheet und Einbetten-Dialog an einem Bild, Tempo-Sheet an einem Video
+  if (wanted("11-mobil-teilen") || wanted("12-mobil-einbetten")) {
+    await m.goto(`${base}/p/${image}?lang=de`);
+    await m.getByRole("button", { name: t("stream.share") }).click();
+    await m.locator("dialog[open]").waitFor();
+    await shot(m, "11-mobil-teilen");
+    await m
+      .locator("dialog[open]")
+      .getByRole("button", { name: t("embed.button") })
+      .click();
+    await shot(m, "12-mobil-einbetten");
+  }
+  if (wanted("13-mobil-tempo")) {
+    await m.goto(`${base}/p/${video}?lang=de`);
+    await m.getByRole("button", { name: /Geschwindigkeit/ }).click();
+    await m.locator("dialog[open]").waitFor();
+    await m.keyboard.press("ArrowRight");
+    await m.keyboard.press("ArrowRight");
+    await shot(m, "13-mobil-tempo");
+  }
   await pubMobile.close();
 
-  // ---------- Öffentlich, Tablet und Desktop: Start und Feed ----------
+  // ---------- Öffentlich, Tablet und Desktop ----------
   for (const [size, view, first] of [
-    ["tablet", TABLET, 11],
-    ["desktop", DESKTOP, 13],
+    ["tablet", TABLET, 15],
+    ["desktop", DESKTOP, 16],
   ]) {
     const ctx = await browser.newContext(ctxOpts({ viewport: view }));
     const p = await ctx.newPage();
     await visit(p, "/", `${first}-${size}-start`);
-    await visit(p, `/feed?start=${reel}`, `${first + 1}-${size}-feed`);
+    if (size === "desktop") {
+      await visit(p, `/videos?start=${video}`, "17-desktop-feed-video");
+      await visit(p, "/login", "18-desktop-anmeldung");
+    }
     await ctx.close();
   }
-
-  // ---------- Verwaltung, mobil ----------
-  const admMobile = await browser.newContext(phone({ storageState: state }));
-  const a = await admMobile.newPage();
-  await visit(a, "/admin/media", "15-mobil-admin-medien");
-  if (wanted("16-mobil-admin-neu") || wanted("17-mobil-admin-gedanke")) {
-    const plus = () =>
-      a
-        .getByRole("navigation", { name: t("adminBar.label") })
-        .getByRole("button", { name: t("adminBar.new") });
-    await a.goto(`${base}/admin/media?lang=de`);
-    await plus().click();
-    await a.locator("dialog[open]").waitFor();
-    await shot(a, "16-mobil-admin-neu");
-    await a.getByRole("button", { name: t("newSheet.note") }).click();
-    const text = "Heute früh Nebel über dem See. Kein Plan, kein Termin, nur Kaffee.";
-    await a.locator("dialog[open]").getByRole("textbox").fill(text); // wird nie gespeichert
-    await shot(a, "17-mobil-admin-gedanke");
-  }
-  await visit(a, "/admin/settings", "18-mobil-admin-einstellungen", { full: true });
-  await admMobile.close();
-
-  // ---------- Verwaltung, Desktop ----------
-  const adm = await browser.newContext(ctxOpts({ storageState: state }));
-  const d = await adm.newPage();
-  await visit(d, "/admin/media", "19-desktop-admin-medien");
-  // Einstellungen: nur bis vor die Wiederherstellungscodes fotografieren, die Seite zeigt sie nur nach Aktion.
-  await visit(d, "/admin/settings", "20-desktop-admin-einstellungen", { full: true });
-  await visit(d, "/admin", "27-desktop-admin-uebersicht", { full: true });
-  await visit(d, "/admin/data", "28-desktop-admin-daten", { full: true });
-  await visit(d, "/admin/share", "29-desktop-admin-teilen", { full: true });
-  await adm.close();
 
   // ---------- Dunkelmodus, mobil ----------
   const dark = await browser.newContext(phone({ colorScheme: "dark" }));
   const k = await dark.newPage();
-  await visit(k, "/", "21-mobil-dunkel-start");
-  await visit(k, "/notes", "22-mobil-dunkel-gedanken");
+  await visit(k, "/", "19-mobil-dunkel-start");
+  await visit(k, "/notes", "20-mobil-dunkel-tweets");
+  await visit(k, `/reels?start=${reel}`, "21-mobil-dunkel-feed-reel");
   await dark.close();
 
   // ---------- Farbwelten (Theme ist eine Instanzeinstellung; zum Schluss zurück auf standard) ----------
@@ -177,15 +179,104 @@ try {
   const skin = await browser.newContext(phone());
   const s = await skin.newPage();
   try {
-    for (const [i, theme] of ["standard", "warm", "kontrast"].entries()) {
-      if (!wanted(`${23 + i}-mobil-farbwelt-${theme}`)) continue;
+    for (const [i, theme] of ["warm", "kontrast"].entries()) {
+      if (!wanted(`${22 + i}-mobil-farbwelt-${theme}`)) continue;
       await setTheme(theme);
-      await visit(s, "/", `${23 + i}-mobil-farbwelt-${theme}`);
+      await visit(s, "/", `${22 + i}-mobil-farbwelt-${theme}`);
     }
   } finally {
     await setTheme("standard");
   }
   await skin.close();
+
+  // ---------- Verwaltung, mobil ----------
+  const admMobile = await browser.newContext(phone({ storageState: state }));
+  const a = await admMobile.newPage();
+  await visit(a, "/admin", "24-mobil-admin-uebersicht", { full: true });
+  await visit(a, "/admin/media", "25-mobil-admin-beitraege");
+  if (wanted("26-mobil-admin-neu")) {
+    await a.goto(`${base}/admin?lang=de`); // mobil sitzt "Neu erstellen" in der Verwaltungsleiste
+    await a
+      .getByRole("button", { name: t("adminBar.new") })
+      .first()
+      .click();
+    await a.locator("dialog[open]").waitFor();
+    await shot(a, "26-mobil-admin-neu");
+  }
+  await visit(a, `/admin/media/${editVideo}`, "27-mobil-admin-beitrag-titelbild", { full: true });
+  if (wanted("28-mobil-admin-tweet")) {
+    await a.goto(`${base}/admin/notes?lang=de`);
+    await a
+      .getByRole("button", { name: t("composer.title") })
+      .first()
+      .click();
+    await a.locator("dialog[open]").waitFor();
+    // wird nie gespeichert
+    await a
+      .locator("dialog[open]")
+      .getByRole("textbox")
+      .fill("Heute früh Nebel über dem See. Kein Plan, kein Termin, nur Kaffee.");
+    await shot(a, "28-mobil-admin-tweet");
+  }
+  await visit(a, "/admin/settings?tab=profile", "29-mobil-admin-einstellungen-profil", {
+    full: true,
+  });
+  await admMobile.close();
+
+  // ---------- Verwaltung, Desktop ----------
+  const adm = await browser.newContext(ctxOpts({ storageState: state }));
+  const d = await adm.newPage();
+  await visit(d, "/admin", "30-desktop-admin-uebersicht", { full: true });
+  await visit(d, "/admin/media", "31-desktop-admin-beitraege");
+  await visit(d, `/admin/media/${editVideo}`, "32-desktop-admin-beitrag-titelbild", { full: true });
+  await visit(d, "/admin/notes", "33-desktop-admin-tweets");
+  await visit(d, "/admin/stats", "34-desktop-admin-statistik", { full: true });
+  if (wanted("35-desktop-admin-daten")) {
+    await d.goto(`${base}/admin/data?lang=de`);
+    // Sicherungsziel mit S3-Feldern; es wird nichts eingegeben außer einer Beispieladresse und nichts gespeichert.
+    await d.getByRole("button", { name: t("backupLoc.s3"), exact: true }).click();
+    await d.getByLabel(/^Endpunkt/).fill("https://s3.example.com");
+    await shot(d, "35-desktop-admin-daten", { full: true });
+  }
+  await visit(d, "/admin/settings?tab=profile", "36-desktop-admin-einstellungen-profil");
+  await visit(d, "/admin/settings?tab=look", "37-desktop-admin-einstellungen-darstellung");
+  await visit(d, "/admin/settings?tab=content", "38-desktop-admin-einstellungen-inhalt");
+  await visit(d, "/admin/share", "40-desktop-admin-teilen", { full: true });
+
+  // KI-Zugang: nur auf einer Wegwerf-Instanz oder auf ausdrücklichen Namen (ändert vorübergehend die Instanz, s. o.).
+  if (wanted("39-desktop-admin-einstellungen-ki") && (process.env.DEMO_DIR || ONLY.length)) {
+    const mcp = (token, id, method, params) =>
+      fetch(`${base}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      });
+    let tokenId = "";
+    try {
+      await sendJson(admin, base, "PATCH", "/api/settings/ai", { enabled: true });
+      const key = await sendJson(
+        admin,
+        base,
+        "POST",
+        "/api/settings/ai/tokens",
+        { name: "Claude Desktop", scope: "draft", expiresInDays: 90 },
+        { "x-reauth-password": encodeURIComponent(password) },
+      );
+      tokenId = key.id;
+      // zwei lesende Aufrufe füllen das Aktivitätsprotokoll (ändern nichts)
+      await mcp(key.token, 1, "tools/call", { name: "get_profile", arguments: {} });
+      await mcp(key.token, 2, "tools/call", { name: "list_media", arguments: {} });
+      await visit(d, "/admin/settings?tab=ai", "39-desktop-admin-einstellungen-ki", { full: true });
+    } finally {
+      if (tokenId) await sendJson(admin, base, "DELETE", `/api/settings/ai/tokens/${tokenId}`);
+      await sendJson(admin, base, "PATCH", "/api/settings/ai", { enabled: false });
+    }
+  }
+  await adm.close();
 } finally {
   await browser.close();
 }

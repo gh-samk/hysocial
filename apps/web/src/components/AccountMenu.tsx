@@ -66,7 +66,7 @@ export default function AccountMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="acct-menu"
-        aria-label={t("topbar.account")}
+        aria-label={`${name}, ${t("topbar.account")}`} // der sichtbare Name (ab 1024) steht im zugänglichen Namen (WCAG 2.5.3)
         onClick={() => setOpen(!open)}
       >
         <AvatarImg url={avatarUrl} name={name} />

@@ -19,7 +19,7 @@ test("Passkey hinzufügen, mit Passkey anmelden, entfernen, Rückfall auf Passwo
       await pre.send("DELETE", `/api/auth/credentials/${c.id}`, {
         data: { currentPassword: password }, // Re-Auth steht hier im Body (Export und Import nehmen den Header)
       });
-    await page.goto("/admin/settings?lang=de");
+    await page.goto("/admin/settings?tab=security&lang=de");
     await page.getByRole("button", { name: t("account.passkeyAdd") }).click();
     await page.getByLabel(label("account.passkeyLabelField")).fill("E2E");
     await page.getByRole("button", { name: t("account.passkeyCreate") }).click();
@@ -45,7 +45,7 @@ test("Passkey hinzufügen, mit Passkey anmelden, entfernen, Rückfall auf Passwo
     const b = await api(page); // neue Sitzung, neues CSRF-Token
 
     // Passkey entfernen (Re-Auth mit Passwort); danach bleibt nur das Passwort
-    await page.goto("/admin/settings?lang=de");
+    await page.goto("/admin/settings?tab=security&lang=de");
     await page.getByRole("button", { name: t("account.removeAria", { name: "E2E" }) }).click();
     const confirm = page.locator("dialog[open]");
     await confirm.getByLabel(label("reauth.password")).fill(password);

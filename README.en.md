@@ -4,13 +4,13 @@
 
 **A social media platform without algorithms, followers, likes or comments.**
 
-![Start page of the demo instance](docs/screenshots/13-desktop-start.png)
+![Start page of the demo instance](docs/screenshots/16-desktop-start.png)
 
 ## Vision
 
-HySocial is a feed app for images, reels (9:16), videos (16:9), podcasts and short thoughts that you host yourself, ideally in Europe. One instance belongs to one person: one account, no followers, no likes, no comments, no recommendation algorithms. Visitors look and listen, subscribe by RSS or embed posts on their own sites. Privacy is the foundation, not an add-on: statistics only count, anonymously, how often a post was opened or played, never by whom. Your data stays in your hands and can be exported at any time.
+HySocial is a feed app for images, reels (9:16), videos (16:9), podcasts and short tweets that you host yourself, ideally in Europe. One instance belongs to one person: one account, no followers, no likes, no comments, no recommendation algorithms. Visitors look and listen, subscribe by RSS or embed posts on their own sites. Privacy is the foundation, not an add-on: statistics only count, anonymously, how often a post was opened or played, never by whom. Your data stays in your hands and can be exported at any time.
 
-**Status:** pre-release 0.1.0, private repo, not tagged yet; the feed app (m4) is built but not yet approved. `1.0.0` is not published until release approval, and some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
+**Status:** pre-release 0.1.0, private repo, not tagged yet; the reworked design (m5: profile, tweets, content types, cover images, S3 backup target, AI access) is built but not yet approved. `1.0.0` is not published until release approval, and some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
 
 ## Features
 
@@ -18,43 +18,55 @@ The screenshots come from the [demo instance](#run-the-demo-yourself) "Stille St
 
 ### A feed app instead of a grid
 
-HySocial is built mobile-first and feels like an app: a tab bar at the bottom (Start, Feed, Thoughts, More), a sidebar on the desktop. The start page is a mosaic of the newest posts with filter chips; the feed shows posts one at a time, full screen. No likes, no comments, no followers, no recommendation algorithm: the order is always newest first.
+HySocial is built mobile-first and feels like an app: a bar at the bottom with Start, Tweets and More, a side bar on the desktop (the owner also sees "Admin" and "Create new" there). At the top of Start and Tweets sits the **profile header** with a round profile picture, name, short text, two links and the collections. Below it comes a filter bar; "All" shows one row per content type with the newest posts, every other filter is a feed showing one post after another. No likes, no comments, no followers, no recommendation algorithm: the order is always newest first. The account menu at the top right exists only for the owner, visitors see a sign-in icon. Each visitor sets language and light/dark under "More".
 
-|                                                       |                                                     |                                                           |                                                             |
-| ----------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- |
-| ![Mobile: start](docs/screenshots/01-mobil-start.png) | ![Mobile: feed](docs/screenshots/02-mobil-feed.png) | ![Mobile: podcast](docs/screenshots/05-mobil-podcast.png) | ![Mobile: thoughts](docs/screenshots/06-mobil-gedanken.png) |
+|                                                       |                                                          |                                                           |                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
+| ![Mobile: Start](docs/screenshots/01-mobil-start.png) | ![Mobile: Reel](docs/screenshots/02-mobil-feed-reel.png) | ![Mobile: Podcast](docs/screenshots/05-mobil-podcast.png) | ![Mobile: Tweets](docs/screenshots/06-mobil-tweets.png) |
 
-On larger screens the layout grows with the window (tablet 820 pixels, desktop 1280 pixels):
+On larger screens the layout grows with them (tablet 820 pixels, desktop 1280 pixels; from 1200 pixels with search and tags in a right column):
 
-![Desktop: start](docs/screenshots/13-desktop-start.png)
-
-![Desktop: feed](docs/screenshots/14-desktop-feed.png)
+![Desktop: Start](docs/screenshots/16-desktop-start.png)
 
 ### Reels, videos, images and podcast
 
-Reels are always 9:16, videos always 16:9; sources with another format are never cropped but shown with a margin. Each type has its own feed ([images](docs/screenshots/04-mobil-bilder.png), reels, videos). Videos and reels **start muted on their own** in the feed (autoplay, can be switched off in the settings; never with reduced motion or data saver). Sound stays off until a visitor turns it on.
+Reels use the 9:16 format, videos 16:9; sources with other ratios are never cropped. Videos and reels start **muted on their own** in the feed (autoplay, can be switched off in the settings; never with reduced motion or data saver). The player bar on the picture offers pause, sound, **speed** (a slider with seven steps from 0.5 to 2.0) and **fullscreen**. A video or reel can get its own **cover image** (upload one or pick a frame from the video); without one, an automatic image is made.
 
-The podcast has its own page with a cover and an episode list and a full player: start, pause, stop, 15 seconds back, 30 forward and **speed 0.5 to 2.0**. An episode without its own cover shows the podcast cover.
+The podcast has its own page with cover, episode list and a full player: start, pause, stop, 15 seconds back, 30 forward and speed 0.5 to 2.0.
 
-![Mobile: videos](docs/screenshots/03-mobil-videos.png)
+|                                                             |                                                            |                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
+| ![Mobile: Videos](docs/screenshots/03-mobil-feed-video.png) | ![Mobile: Images](docs/screenshots/04-mobil-feed-bild.png) | ![Mobile: Speed](docs/screenshots/13-mobil-tempo.png) |
 
-### Thoughts (up to 200 characters, can be switched off)
+### Tweets (up to 200 characters)
 
-Thoughts are plain-text short posts of at most 200 characters and 6 lines, public, link only or private. They appear in the "Thoughts" tab, the mosaic and the feed, and each has its own page and an RSS feed. The settings can switch the whole area off.
+Tweets are short plain-text posts, at most 200 characters and 6 lines, public, link-only or private, with date and time. They have their own navigation entry, a page of their own each and an RSS feed. The owner writes them in a window right on the page or in the admin area (a table, edited in a window).
 
-|                                                                  |                                                               |
-| ---------------------------------------------------------------- | ------------------------------------------------------------- |
-| ![Mobile: thoughts list](docs/screenshots/06-mobil-gedanken.png) | ![Mobile: one thought](docs/screenshots/07-mobil-gedanke.png) |
+|                                                         |                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| ![Mobile: Tweets](docs/screenshots/06-mobil-tweets.png) | ![Mobile: Tweet](docs/screenshots/07-mobil-tweet.png) |
+
+### Switching content types on and off
+
+Images, reels, videos, podcasts and tweets can be switched off one by one (Settings, tab "Content"). A switched-off type disappears from navigation, filter bar, start page, feed, search and routes; the data is kept. At least one type stays on.
+
+### Profile
+
+Profile picture, short text (up to 300 characters) and up to two links (web address or email) are set under Settings, tab "Profile"; they appear in the header of the site.
+
+![Settings: Profile](docs/screenshots/36-desktop-admin-einstellungen-profil.png)
 
 ### Admin area, mobile-first
 
-The admin area has its own bar (Media, Collections, "+", Share, More). The "+" opens a sheet: upload photo or video, write a short post, add a podcast episode. The media list shows tiles with status and visibility.
+The admin area has eight destinations in three groups: Content (Overview, Posts, Tweets, Collections), Publish (Sharing and feeds, Statistics) and System (Data, Settings). "Create new" opens a sheet: upload a photo or video, write a tweet, add a podcast episode. The overview shows key figures, recently published posts and the state of the instance.
 
-|                                                                   |                                                         |                                                                         |                                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| ![Mobile: media list](docs/screenshots/15-mobil-admin-medien.png) | ![Mobile: new](docs/screenshots/16-mobil-admin-neu.png) | ![Mobile: write a thought](docs/screenshots/17-mobil-admin-gedanke.png) | ![Mobile: settings](docs/screenshots/18-mobil-admin-einstellungen.png) |
+|                                                                     |                                                                 |                                                         |                                                                               |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Mobile: Overview](docs/screenshots/24-mobil-admin-uebersicht.png) | ![Mobile: Posts](docs/screenshots/25-mobil-admin-beitraege.png) | ![Mobile: New](docs/screenshots/26-mobil-admin-neu.png) | ![Mobile: Cover image](docs/screenshots/27-mobil-admin-beitrag-titelbild.png) |
 
-![Desktop: media list](docs/screenshots/19-desktop-admin-medien.png)
+![Desktop: Posts](docs/screenshots/31-desktop-admin-beitraege.png)
+
+![Desktop: Tweets](docs/screenshots/33-desktop-admin-tweets.png)
 
 ### Resumable upload and background processing
 
@@ -68,7 +80,7 @@ Every post is public, reachable by link only, protected by a password, or privat
 
 Posts of any type can be grouped into collections with their own order (public, link-only or private); every public collection has its own feed.
 
-![Mobile: collection](docs/screenshots/10-mobil-sammlung.png)
+![Mobile: collection](docs/screenshots/08-mobil-sammlung.png)
 
 ### Search and tags
 
@@ -78,47 +90,57 @@ Search covers titles, descriptions and tags of public posts (SQLite FTS5). Tags 
 
 ### Sharing: link preview, oEmbed, embedding, RSS, podcast RSS
 
-Post pages carry Open Graph metadata and point to oEmbed. "Share" shows the link, an `<iframe>` embed code (no autoplay, no cookies) and the matching feed address. Feeds exist for all posts, per type, for thoughts and per public collection; `/feed/podcasts.xml` is the podcast feed. You decide who may embed: anywhere, only certain sites, or nowhere.
+Post pages carry Open Graph metadata and point to oEmbed. "Share" opens a sheet with the link; its "Embed" button shows the `<iframe>` code (no autoplay, no cookies) with a size choice and a preview (tweets cannot be embedded). Feeds exist for all posts, per type, for tweets and per public collection; `/feed/podcasts.xml` is the podcast feed. You decide who may embed: anywhere, only certain sites, or nowhere.
 
-![Share settings](docs/screenshots/29-desktop-admin-teilen.png)
+|                                                        |                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------- |
+| ![Mobile: Share](docs/screenshots/11-mobil-teilen.png) | ![Mobile: Embed](docs/screenshots/12-mobil-einbetten.png) |
+
+![Share settings](docs/screenshots/40-desktop-admin-teilen.png)
 
 ### Anonymous statistics
 
-Only views and plays per post and day are counted, without IP address, identifier or browser data. Your own visits, embeds and known bots are not counted. Counting can be switched off. The numbers in the screenshot were written directly into the demo database, they are not real visits.
+**Unique visits** are counted: the same visitor counts once per post within 30 minutes, reloading adds nothing. Only post, day and number are stored, without IP address, cookie or identifier (the short-lived daily key lives only in memory). Your own visits, embeds and known bots are not counted. Statistics can be filtered by period and media type; counting can be switched off. The numbers in the screenshot were written directly into the demo database, they are not real visits.
 
-![Admin: overview with statistics](docs/screenshots/27-desktop-admin-uebersicht.png)
+![Admin: statistics](docs/screenshots/34-desktop-admin-statistik.png)
 
 ### Export, import and backups
 
-The export produces an open TAR archive with originals and all details including thoughts (without account, statistics and keys); the import adds and overwrites nothing. The archive version stays 1: older HySocial versions silently discard the thoughts on import. The worker backs up the database daily and keeps the last 7 backups. A backup does not cover media files, see [Backup](docs/en/backup.md).
+The export produces an open TAR archive with originals and all details including tweets and custom cover images (without account, statistics and keys); the import adds and overwrites nothing. The archive version stays 1: older HySocial versions silently discard tweets on import. The worker backs up the database daily and keeps the last 7 backups. A backup does not cover media files, see [Backup](docs/en/backup.md). As the **backup target** you choose "This server" or an S3-compatible storage (endpoint, bucket, credentials; the secret is stored encrypted and never shown again, private-network addresses are not allowed, saving works only after a successful test).
 
-![Data: export, import, backups](docs/screenshots/28-desktop-admin-daten.png)
+![Data: export, import, backups](docs/screenshots/35-desktop-admin-daten.png)
 
 ### Color schemes and dark mode
 
-Three color schemes for the whole instance (Standard, Warm, High contrast), each in light and dark; every visitor sets light/dark for themselves.
+Three color schemes for the whole instance (Standard, Warm, High contrast), each in light and dark; every visitor sets light/dark and language for themselves (under "More", the owner also in Settings).
 
-|                                                                     |                                                             |                                                                          |                                                          |
-| ------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
-| ![Standard scheme](docs/screenshots/23-mobil-farbwelt-standard.png) | ![Warm scheme](docs/screenshots/24-mobil-farbwelt-warm.png) | ![High contrast scheme](docs/screenshots/25-mobil-farbwelt-kontrast.png) | ![Dark mode](docs/screenshots/21-mobil-dunkel-start.png) |
+|                                                             |                                                                          |                                                          |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
+| ![Warm scheme](docs/screenshots/22-mobil-farbwelt-warm.png) | ![High contrast scheme](docs/screenshots/23-mobil-farbwelt-kontrast.png) | ![Dark mode](docs/screenshots/19-mobil-dunkel-start.png) |
 
-Also dark: [thoughts](docs/screenshots/22-mobil-dunkel-gedanken.png).
+Also dark: [tweets](docs/screenshots/20-mobil-dunkel-tweets.png), [reel](docs/screenshots/21-mobil-dunkel-feed-reel.png).
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. At the M3 state the automated run `pnpm a11y` (axe) checked 28 views in 3 color schemes, light and dark, and 3 widths: 504 runs without a violation; the keyboard walkthrough also had none (as of 2026-11-19, [report](docs/plans/e2e-ergebnis.md), in German). There is no separate report for the m4 interface yet. Automation finds only part of the problems; there is a [manual checklist](docs/a11y-checklist.md). Known gap: no captions for videos (WCAG 1.2.2).
+The target is WCAG 2.2 AA. At the m5 state the automated run `pnpm a11y` (axe) checked 47 views (public pages, admin area, all settings tabs) in 3 color schemes, light and dark, and 3 widths: 846 runs without a violation; the keyboard walkthrough also had none (as of 2026-11-26). The report for the M3 state is [docs/plans/e2e-ergebnis.md](docs/plans/e2e-ergebnis.md) (in German). Automation finds only part of the problems; there is a [manual checklist](docs/a11y-checklist.md). Known gap: no captions for videos (WCAG 1.2.2).
 
 ### German and English
 
-Interface and feeds in German and English; visitors switch the language in the page header, the instance has a default language. All texts live in `packages/i18n`.
+Interface and feeds in German and English; visitors switch the language under "More", the instance has a default language. All texts live in `packages/i18n`.
 
 ### Sign-in
 
 Passkey or password, plus recovery codes (each works once). A password reset by email exists only with SMTP. No TOTP and no second factor. Sensitive actions ask for confirmation again.
 
-![Sign-in](docs/screenshots/26-desktop-login.png)
+![Sign-in](docs/screenshots/18-desktop-anmeldung.png)
 
-![Settings: sign-in methods, feed and thoughts, color scheme](docs/screenshots/20-desktop-admin-einstellungen.png)
+![Settings: sign-in methods, feed and thoughts, color scheme](docs/screenshots/38-desktop-admin-einstellungen-inhalt.png)
+
+### AI access (MCP, off by default)
+
+An AI agent can operate your site through the Model Context Protocol, but only after your explicit approval (Settings, tab "AI access"). Access keys have a name, three permission levels (read only, read and create drafts, read/write/publish) and an expiry date; they are created only with your password, shown once and can be revoked at any time. Everything an agent uploads stays a private **draft by AI** that only you publish. Details: [AI access](docs/en/mcp.md).
+
+![Settings: AI access](docs/screenshots/39-desktop-admin-einstellungen-ki.png)
 
 ### Security
 
@@ -175,7 +197,7 @@ Without Docker, straight from the repo (Node 22, pnpm 11, `pnpm install`):
 pnpm demo:start    # builds if needed, starts API, worker, web and proxy, seeds demo data on first start
 ```
 
-The demo then runs at <http://localhost:4300> (API 4301, web 4302; if a port is taken, the script uses the next free one and prints it). You see: the profile "Stille Stunde", 7 images, 3 reels, 2 videos, 2 podcast episodes (one without its own cover), 10 thoughts, all four visibility levels, three collections and 30 days of sample statistics. Email and password are in `demo/.data/credentials.txt` after the first start (not in Git, randomly generated). Sign in at `/login`.
+The demo then runs at <http://localhost:4300> (API 4301, web 4302; if a port is taken, the script uses the next free one and prints it). You see: the profile "Stille Stunde" with picture, short text and two links, 7 images, 3 reels (one with its own cover image), 2 videos (one with its own cover image), 2 podcast episodes, 10 tweets with time of day, one draft by AI (post and tweet), all four visibility levels, three collections and 30 days of sample statistics. Email and password are in `demo/.data/credentials.txt` after the first start (not in Git, randomly generated). Sign in at `/login`.
 
 ```sh
 pnpm demo:stop             # stops the processes, data stays
@@ -223,29 +245,31 @@ pnpm a11y          # axe check and keyboard walkthrough against a test instance
 
 Other files (German):
 
-| File                                                           | Contents                                                                                                                                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [docs/STATUS.md](docs/STATUS.md)                               | Project status and open items                                                                                                                                                                         |
-| [docs/screenshots/README.md](docs/screenshots/README.md)       | List of all screenshots                                                                                                                                                                               |
-| [docs/a11y-checklist.md](docs/a11y-checklist.md)               | Manual accessibility check accompanying `pnpm a11y`                                                                                                                                                   |
-| [docs/release.md](docs/release.md)                             | Release process (release-please)                                                                                                                                                                      |
-| [docs/design/m4-spec.md](docs/design/m4-spec.md)               | Design of the feed app (current, in German); replaces `design-spec.md` and `m1-spec.md` to `m3-spec.md` in the same folder, plus `m4-tokens.css` and the text catalogs `copy.de.json`, `copy.en.json` |
-| [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Plans per milestone and test reports (E2E, smoke tests, security round)                                                                                                                               |
-| [demo/README.md](demo/README.md)                               | Demo instance                                                                                                                                                                                         |
-| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Contributing, security reports (bilingual)                                                                                                                                                            |
+| File                                                           | Contents                                                                                                                                                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/STATUS.md](docs/STATUS.md)                               | Project status and open items                                                                                                                                                                                  |
+| [docs/screenshots/README.md](docs/screenshots/README.md)       | List of all screenshots                                                                                                                                                                                        |
+| [docs/a11y-checklist.md](docs/a11y-checklist.md)               | Manual accessibility check accompanying `pnpm a11y`                                                                                                                                                            |
+| [docs/release.md](docs/release.md)                             | Release process (release-please)                                                                                                                                                                               |
+| [docs/design/m5-spec.md](docs/design/m5-spec.md)               | Design (current, in German); replaces `m4-spec.md` and with it `design-spec.md` and `m1-spec.md` to `m3-spec.md` in the same folder, plus `m5-tokens.css` and the text catalogs `copy.de.json`, `copy.en.json` |
+| [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Plans per milestone and test reports (E2E, smoke tests, security round)                                                                                                                                        |
+| [demo/README.md](demo/README.md)                               | Demo instance                                                                                                                                                                                                  |
+| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | Contributing, security reports (bilingual)                                                                                                                                                                     |
 
 ## Status and known limits
 
-M0 to M3 are built and the final check has run (M3 state per [docs/STATUS.md](docs/STATUS.md): typecheck, lint and build green; browser round and internal security round done). The feed app (phase 4, m4) is built, not approved and not tagged. What is missing before `v1.0.0` can only be done on real hardware.
+M0 to M3 are built and the final check has run (M3 state per [docs/STATUS.md](docs/STATUS.md): typecheck, lint and build green; browser round and internal security round done). The reworked design (phase 5, m5: profile, tweets, content types, unique visits, cover images, S3 backup target, AI access) is built, not approved and not tagged. What is missing before `v1.0.0` can only be done on real hardware.
 
 **Not yet verified** (do not read as assured):
 
-- Safari and iOS on a real device: autoplay, scrolling and the player of the feed app have so far only been tested in Chrome.
+- Safari and iOS on a real device: autoplay, scrolling, fullscreen and the player have so far only been tested in Chrome.
 - Passkey sign-in with a real device (so far only with a virtual authenticator in the browser).
 - Docker on a Linux server with a real domain and a Let's Encrypt certificate. The image has only been built and started as arm64 (Docker Desktop); amd64 (CI builds it via QEMU) is unverified.
 - The installer in image mode: the image is published only after release.
 - Podcast feeds against the directories' validators (e.g. Apple Podcasts, W3C Feed Validator) and in a real podcast app.
-- S3 operation and password reset by SMTP.
+- S3 as backup target and storage with a real provider (so far only tested against a test store) and password reset by SMTP.
+- An MCP client of a real AI program against a publicly reachable instance.
+- Use with a screen reader (so far only automated checks and keyboard).
 - An independent third-party security review.
 
 **Known limits:**

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page } from "playwright/test";
 import {
+  allTypesOn,
   api,
   axeSerious,
   cfg,
@@ -17,6 +18,7 @@ import {
   PNG,
   scenario,
   setSite,
+  settled,
   t,
   uploadMedia,
 } from "./helpers.ts";
@@ -35,7 +37,7 @@ const publicFirst = async (page: Page, type?: string) => {
 test("Wiederherstellungscode einlösen (Code einmalig)", async ({ page, browser }) => {
   const { base, email } = cfg();
   await login(page);
-  await page.goto("/admin/settings?lang=de");
+  await page.goto("/admin/settings?tab=security&lang=de");
   await page.getByRole("button", { name: t("account.codesRegenerate") }).click();
   const dialog = page.locator("dialog[open]");
   await dialog.getByLabel(label("reauth.password")).fill(cfg().password);
@@ -83,12 +85,11 @@ test("Verwaltung: Upload mit Abbruch und Fortsetzen nach Reload", async ({ page,
   const file = join(dir, "resume.mp4");
   writeFileSync(file, big);
   page.on("dialog", (d) => void d.accept()); // beforeunload bei unfertigem Upload
-  await page.goto("/admin/media?lang=de");
   await openUpload(page);
   await page
-    .getByRole("radio", { name: t("media.typeVideo") })
+    .getByRole("button", { name: t("media.typeVideo"), exact: true })
     .first()
-    .check();
+    .click();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
@@ -104,19 +105,15 @@ test("Verwaltung: Upload mit Abbruch und Fortsetzen nach Reload", async ({ page,
   await expect
     .poll(async () => Number(await bar.getAttribute("aria-valuenow")), { timeout: 30_000 })
     .toBeGreaterThan(25);
-  await page
-    .getByRole("button", { name: t("upload.pause") })
-    .first()
-    .click();
+  await page.getByRole("button", { name: t("upload.pauseAria", { name: "resume.mp4" }) }).click();
   await expect(page.getByText(t("upload.paused")).first()).toBeVisible();
   // Reload: Hinweis auf den unterbrochenen Upload, gleiche Datei erneut wählen setzt fort
-  await page.reload();
-  await openUpload(page);
+  await openUpload(page); // frische Seite: der unterbrochene Upload ist nur noch im Speicher des Browsers
   await expect(page.getByText(t("upload.resumeHint", { name: "resume.mp4" }))).toBeVisible();
   await page
-    .getByRole("radio", { name: t("media.typeVideo") })
+    .getByRole("button", { name: t("media.typeVideo"), exact: true })
     .first()
-    .check();
+    .click();
   await cdp.send("Network.emulateNetworkConditions", {
     offline: false,
     latency: 0,
@@ -145,12 +142,11 @@ test("Verwaltung: Abbrechen mit Rückfrage, Eintrag verschwindet", async ({ page
   await login(page);
   const big = Buffer.concat([fixture("reel.mp4"), Buffer.alloc(30 * 1024 * 1024)]);
   page.on("dialog", (d) => void d.accept());
-  await page.goto("/admin/media?lang=de");
   await openUpload(page);
   await page
-    .getByRole("radio", { name: t("media.typeVideo") })
+    .getByRole("button", { name: t("media.typeVideo"), exact: true })
     .first()
-    .check();
+    .click();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
@@ -163,25 +159,23 @@ test("Verwaltung: Abbrechen mit Rückfrage, Eintrag verschwindet", async ({ page
     .locator("#upload-input")
     .setInputFiles({ name: "abbruch.mp4", mimeType: "video/mp4", buffer: big });
   await expect(page.getByRole("progressbar", { name: "abbruch.mp4" })).toBeVisible();
-  await page
-    .getByRole("button", { name: t("upload.cancel") })
-    .first()
-    .click();
+  await page.getByRole("button", { name: t("upload.cancelAria", { name: "abbruch.mp4" }) }).click();
   const ask = page.getByRole("group", { name: t("upload.cancelAsk") });
   await expect(ask).toBeVisible();
   await expect(ask.getByRole("button", { name: t("upload.cancelNo") })).toBeFocused();
   await ask.getByRole("button", { name: t("upload.cancelNo") }).click();
-  await page
-    .getByRole("button", { name: t("upload.cancel") })
-    .first()
-    .click();
+  await page.getByRole("button", { name: t("upload.cancelAria", { name: "abbruch.mp4" }) }).click();
   await page.getByRole("button", { name: t("upload.cancelYes") }).click();
   await expect(page.getByText("abbruch.mp4")).toHaveCount(0);
 });
 
-test("Öffentliche Seiten: Typ-Bereiche und Tags", async ({ page, browser }) => {
+test("Öffentliche Seiten: Start mit Kategoriereihen, Filter, Direktlinks und Tags", async ({
+  page,
+  browser,
+}) => {
   await login(page);
   const a = await api(page);
+  await allTypesOn(page);
   await ensurePublic(a, "image", 1);
   await ensurePublic(a, "reel", 1);
   await ensurePublic(a, "video", 1);
@@ -194,19 +188,34 @@ test("Öffentliche Seiten: Typ-Bereiche und Tags", async ({ page, browser }) => 
     extra: { tags: ["e2e-tag"] },
   });
   const anon = await browser.newPage({ baseURL: cfg().base });
+  await anon.goto("/?lang=de");
+  // Navigation: Start, Tweets, Mehr; "Feed" ist kein Punkt mehr
+  const nav = anon.getByRole("navigation", { name: t("shell.navLabel") });
+  for (const key of ["shell.tabHome", "shell.tabNotes", "shell.tabMore"] as const)
+    await expect(nav.getByRole("link", { name: t(key), exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Feed", exact: true })).toHaveCount(0);
+  // "Alles": je Kategorie eine Reihe mit "Alle ... ansehen"
+  for (const name of ["Bilder", "Reels", "Videos", "Podcasts"])
+    await expect(anon.getByRole("region", { name, exact: true })).toBeVisible();
+  await expect(anon.getByRole("button", { name: t("mosaic.chipAll") })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Direktlinks rendern Start mit dem passenden Filter; jeder Filter ist ein Feed
   for (const [path, card] of [
-    ["/feed", ".feed [data-step]"],
-    ["/images", ".feed .fcard"],
-    ["/reels", ".feed .slide"],
-    ["/videos", ".feed .vcard"],
+    ["/images", ".feed .post[data-type=image]"],
+    ["/reels", ".feed .post[data-type=reel]"],
+    ["/videos", ".feed .post[data-type=video]"],
     ["/podcast", ".eps .ep"],
-    ["/tag/e2e-tag", ".media-grid a"],
   ] as const) {
     const res = await anon.goto(`${path}?lang=de`);
     expect(res?.status(), path).toBe(200);
-    await expect(anon.locator("main h1"), path).toHaveCount(1);
     await expect(anon.locator(card).first(), path).toBeVisible();
   }
+  const feed = await anon.goto("/feed?lang=de");
+  expect(feed?.status()).toBe(200);
+  await expect(anon.getByRole("region", { name: "Bilder", exact: true })).toBeVisible();
+  await anon.goto("/tag/e2e-tag?lang=de");
   await expect(anon.getByText(m.title).first()).toBeVisible();
   // Die alte Typ-Adresse leitet zur Podcast-Seite
   await anon.goto("/podcasts?lang=de");
@@ -216,29 +225,37 @@ test("Öffentliche Seiten: Typ-Bereiche und Tags", async ({ page, browser }) => 
 
 test("Mehr laden im Bilder-Feed", async ({ page, browser }) => {
   await login(page);
+  await allTypesOn(page);
   await ensurePublic(await api(page), "image", 25);
   const anon = await browser.newPage({ baseURL: cfg().base });
   await anon.goto("/images?lang=de");
-  const cards = anon.locator(".feed .fcard");
-  await expect(cards).toHaveCount(24);
-  // Nachladen beim Scrollen, ohne Knopf; Link-Fallback ohne JS: ?cursor=
-  await anon.locator(".feed").evaluate((f) => f.scrollTo({ top: f.scrollHeight }));
-  await expect.poll(() => cards.count()).toBeGreaterThan(24);
+  const cards = anon.locator(".feed .post[data-type=image]");
+  await expect(cards.first()).toBeVisible();
+  const first = await cards.count();
+  // Nachladen beim Scrollen, ohne Knopf
+  await expect
+    .poll(async () => {
+      await anon.locator(".feed").evaluate((f) => f.scrollTo({ top: f.scrollHeight }));
+      return cards.count();
+    })
+    .toBeGreaterThan(first);
   await anon.close();
 });
 
-test("Reel-Feed: Snap, stummer Autoplay, Ton per Tippen, Tastatur, kein Loop", async ({
+test("Reel-Feed: Snap, stummer Autoplay, Ton, Tastatur, Tempo, Vollbild, kein Loop", async ({
   page,
   browser,
 }) => {
   await login(page);
+  await allTypesOn(page);
   await ensurePublic(await api(page), "reel", 3);
   const anon = await browser.newPage({
     baseURL: cfg().base,
     viewport: { width: 390, height: 844 },
   });
   await anon.goto("/reels?lang=de");
-  const slides = anon.locator(".feed .slide");
+  await anon.waitForLoadState("networkidle"); // die Insel muss hydriert sein, bevor die Folie aktiv wird
+  const slides = anon.locator(".feed .post.pl");
   await expect(slides.first()).toHaveClass(/is-active/);
   const video = slides.first().locator("video");
   expect(await anon.locator(".feed").evaluate((f) => getComputedStyle(f).scrollSnapType)).toMatch(
@@ -247,10 +264,10 @@ test("Reel-Feed: Snap, stummer Autoplay, Ton per Tippen, Tastatur, kein Loop", a
   // Autoplay stumm, ohne Loop
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
   expect(await video.evaluate((v: HTMLVideoElement) => [v.loop, v.muted])).toEqual([false, true]);
-  // Ton per Rail-Knopf
+  // Ton über die Player-Leiste im Medium
   await slides
     .first()
-    .locator(".rail")
+    .locator(".pbar")
     .getByRole("button", { name: t("reel.unmute") })
     .click();
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
@@ -280,9 +297,38 @@ test("Reel-Feed: Snap, stummer Autoplay, Ton per Tippen, Tastatur, kein Loop", a
   await anon.close();
 });
 
+test("Tempo-Schieberegler und Vollbild-Knopf im Player", async ({ page, browser }) => {
+  await login(page);
+  await allTypesOn(page);
+  await ensurePublic(await api(page), "video", 1);
+  const anon = await browser.newPage({ baseURL: cfg().base });
+  await anon.goto(`/p/${await publicFirst(page, "video")}?lang=de`);
+  const bar = anon.locator(".pbar");
+  // Tempo: ein Regler mit sieben Rasten im Sheet, Wirkung sofort, Wert als aria-valuetext
+  await bar.getByRole("button", { name: /Geschwindigkeit/ }).click();
+  const dialog = anon.locator("dialog[open]");
+  const slider = dialog.getByRole("slider", { name: t("player.speedTitle") });
+  await expect(slider).toHaveAttribute("aria-valuetext", /1/);
+  await slider.focus();
+  await anon.keyboard.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", /1,25/);
+  expect(await anon.locator("video").evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(1.25);
+  expect(await axeSerious(anon, "dialog[open]")).toEqual([]);
+  await anon.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /Geschwindigkeit/ })).toContainText("1,25");
+  // Vollbild: vierter Knopf der Leiste, Wechsel von "Vollbild" zu "Vollbild beenden"
+  const full = bar.getByRole("button", { name: t("stream.fullscreen"), exact: true });
+  await full.click();
+  await expect(bar.getByRole("button", { name: t("stream.fullscreenExit") })).toBeVisible();
+  await anon.evaluate(() => document.exitFullscreen().catch(() => undefined));
+  await anon.close();
+});
+
 test("Player auf Beitragsseiten: kein Autoplay, kein Loop", async ({ page, browser }) => {
   await login(page);
   const a = await api(page);
+  await allTypesOn(page);
   await ensurePublic(a, "video", 1);
   await ensurePublic(a, "podcast", 1);
   const anon = await browser.newPage({ baseURL: cfg().base });
@@ -292,19 +338,21 @@ test("Player auf Beitragsseiten: kein Autoplay, kein Loop", async ({ page, brows
   ] as const) {
     await anon.goto(`/p/${await publicFirst(page, type)}?lang=de`);
     const el = anon.locator(tag).first();
-    // Audio hat einen eigenen Player (keine nativen Controls), das Video die nativen
-    if (type === "video") await expect(el).toBeVisible();
-    else await expect(anon.getByRole("button", { name: t("reel.play") })).toBeVisible();
+    // Der Feed-Player steuert über eigene Knöpfe (keine nativen Controls)
+    await expect(anon.getByRole("button", { name: t("reel.play") }).first()).toBeVisible();
     await anon.waitForTimeout(1200);
     expect(
       await el.evaluate((v: HTMLMediaElement) => [v.autoplay, v.loop, v.paused, v.controls]),
       type,
-    ).toEqual([false, false, true, type === "video"]);
+    ).toEqual([false, false, true, false]);
   }
   await anon.close();
 });
 
-test("Teilen-Dialog: öffnen, Fokus, Esc, Fokus zurück", async ({ page, browser }) => {
+test("Teilen-Sheet mit Einbetten-Dialog: öffnen, Fokus, Esc, Fokus zurück", async ({
+  page,
+  browser,
+}) => {
   await login(page);
   const a = await api(page);
   await ensurePublic(a, "image", 1);
@@ -312,23 +360,30 @@ test("Teilen-Dialog: öffnen, Fokus, Esc, Fokus zurück", async ({ page, browser
   const post = await publicFirst(page, "image");
   const anon = await browser.newPage({ baseURL: cfg().base });
   await anon.goto(`/p/${post}?lang=de`);
-  const trigger = anon.getByRole("button", { name: t("share.open") });
+  const trigger = anon.getByRole("button", { name: t("stream.share") });
   await trigger.focus();
   await anon.keyboard.press("Enter");
   const dialog = anon.locator("dialog[open]");
-  await expect(dialog.getByRole("heading", { name: t("share.dialogTitle") })).toBeVisible();
-  await expect(dialog.locator(".copy-field button").first()).toBeFocused();
-  await expect(dialog.getByText("<iframe", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: t("shareSheet.title") })).toBeVisible();
+  await settled(anon);
   expect(await axeSerious(anon, "dialog[open]")).toEqual([]);
+  // Einbetten ist ein eigener Dialog mit iframe-Code und Größen
+  await dialog.getByRole("button", { name: t("embed.button") }).click();
+  const embed = anon.locator("dialog[open]").last();
+  await expect(embed.getByRole("heading", { name: t("embed.title") })).toBeVisible();
+  await expect(embed.getByLabel(t("embed.codeLabel"))).toHaveValue(/<iframe/);
+  await settled(anon);
+  expect(await axeSerious(anon, "dialog[open]:last-of-type")).toEqual([]);
   await anon.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  await anon.keyboard.press("Escape");
+  await expect(anon.locator("dialog[open]")).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  // Embed aus: der Dialog zeigt keinen Einbettungscode mehr
+  // Embed aus: das Sheet bietet kein Einbetten an
   await setSite(page, { embedPolicy: "off" });
   await anon.reload();
-  await anon.getByRole("button", { name: t("share.open") }).click();
+  await anon.getByRole("button", { name: t("stream.share") }).click();
   await expect(
-    anon.locator("dialog[open]").getByRole("heading", { name: t("share.embedSectionTitle") }),
+    anon.locator("dialog[open]").getByRole("button", { name: t("embed.button") }),
   ).toHaveCount(0);
   await setSite(page, { embedPolicy: "any" });
   await anon.close();
@@ -429,7 +484,7 @@ test("Sichtbarkeit am Dateipfad", async ({ page, browser }) => {
   await a.send("DELETE", `/api/media/${m.id}`);
 });
 
-test("Statistik mit realen Aufrufen: views=3, plays=1, Teilabruf zählt nicht", async ({
+test("Statistik mit realen Aufrufen: eindeutige Besuche, plays=1, Teilabruf zählt nicht", async ({
   page,
   browser,
 }) => {
@@ -448,30 +503,47 @@ test("Statistik mit realen Aufrufen: views=3, plays=1, Teilabruf zählt nicht", 
         total: { views: number; plays: number };
       }
     ).total;
-  const ua =
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+  const agent = (n: number) =>
+    `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/13${n}.0.0.0 Safari/537.36`;
+  const ua = agent(0);
   const ctx = await browser.newContext({ baseURL: base, userAgent: ua, locale: "de-DE" });
   const g = await ctx.newPage();
+  // Derselbe Besucher zählt je Beitrag einmal (30 Minuten): Neuladen erhöht nichts
   for (let i = 0; i < 3; i++) await g.goto(`/p/${m.publicId}?lang=de`);
-  await expect.poll(async () => (await stats()).views).toBe(3);
+  await expect.poll(async () => (await stats()).views).toBe(1);
+  await g.waitForTimeout(800);
+  expect((await stats()).views).toBe(1);
+  // Ein anderer Besucher (anderer User-Agent) zählt zusätzlich
+  const other = await browser.newContext({ baseURL: base, userAgent: agent(1), locale: "de-DE" });
+  await (await other.newPage()).goto(`/p/${m.publicId}?lang=de`);
+  await expect.poll(async () => (await stats()).views).toBe(2);
+  await other.close();
+  // Wiedergaben: das Laden der Seite holt die Datei bereits (je Besucher einmal), ein weiterer Abruf desselben Besuchers zählt nicht
+  await g.waitForTimeout(800);
+  const plays = (await stats()).plays;
   await ctx.request.get(`/api/files/${m.publicId}/web`, { headers: { "user-agent": ua } });
-  await expect.poll(async () => (await stats()).plays).toBe(1);
+  await g.waitForTimeout(800);
+  expect((await stats()).plays).toBe(plays);
+  // Ein neuer Besucher zählt einmal; ein Teilabruf ab Byte 1000 zählt nicht
+  await ctx.request.get(`/api/files/${m.publicId}/web`, { headers: { "user-agent": agent(2) } });
+  await expect.poll(async () => (await stats()).plays).toBe(plays + 1);
   await ctx.request.get(`/api/files/${m.publicId}/web`, {
-    headers: { "user-agent": ua, range: "bytes=1000-" },
+    headers: { "user-agent": agent(3), range: "bytes=1000-" },
   });
   await g.waitForTimeout(800);
-  expect((await stats()).plays).toBe(1);
+  expect((await stats()).plays).toBe(plays + 1);
   await ctx.close();
   await a.send("DELETE", `/api/media/${m.id}`);
 });
 
-test("Offene STATUS-Punkte: Überschrift 768 px, Kopf-Navigation 1024 px, Sammlungs-Raster mit Nummern, data-focus-first", async ({
+test("Layout-Punkte: Überschrift 768 px, Kopfzeile 1024 px, Sammlung als Feed, data-focus-first", async ({
   page,
   browser,
 }) => {
   const { base } = cfg();
   await login(page);
   const a = await api(page);
+  await allTypesOn(page);
   await ensurePublic(a, "image", 3);
   // Sammlungen zeigen nur öffentliche, fertige Beiträge
   const items = (
@@ -501,13 +573,14 @@ test("Offene STATUS-Punkte: Überschrift 768 px, Kopf-Navigation 1024 px, Sammlu
     "/c",
     `/c/${col.publicId}`,
     `/p/${post}`,
+    "/more",
     "/search",
     "/login",
     "/gibt-es-nicht",
   ]) {
     await p.goto(`${path}${path.includes("?") ? "&" : "?"}lang=de`);
     const h = await p
-      .locator("h1")
+      .locator("main h1")
       .first()
       .evaluate((e) => {
         const r = e.getBoundingClientRect();
@@ -519,44 +592,40 @@ test("Offene STATUS-Punkte: Überschrift 768 px, Kopf-Navigation 1024 px, Sammlu
           over: document.documentElement.scrollWidth > innerWidth + 1,
         };
       });
-    if (h.hidden) continue; // die Startseite versteckt ihre h1 nur optisch
+    if (h.hidden) continue; // Feeds und Beitragsseiten führen ihre h1 nur für Hilfstechnik
     if (h.l < 0 || h.r > 768 || h.clipped || h.over)
       problems.push(`h1 768px ${path}: ${JSON.stringify(h)}`);
   }
 
-  // Kopf-Navigation bei 1024 px: alle Einträge sichtbar, kein Überlauf, per Tab erreichbar
+  // Kopfzeile bei 1024 px: Suche und Konto sichtbar, kein Überlauf, eine Zeile
   await p.setViewportSize({ width: 1024, height: 800 });
   await p.goto("/?lang=de");
-  const nav = await p.locator("header a, header button").evaluateAll((els) =>
-    els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return {
-        t: (e.textContent ?? "").trim().slice(0, 20),
-        vis: r.width > 0 && r.right <= innerWidth && r.left >= 0,
-      };
-    }),
-  );
+  const nav = await p
+    .locator("header.stop .cluster a, header.stop .cluster button")
+    .evaluateAll((els) =>
+      els
+        .filter((e) => e.checkVisibility())
+        .map((e) => {
+          const r = e.getBoundingClientRect();
+          return {
+            t: (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 20),
+            vis: r.width > 0 && r.right <= innerWidth && r.left >= 0,
+          };
+        }),
+    );
+  if (nav.length === 0) problems.push("Kopf 1024px: weder Suche noch Anmeldung gefunden");
   for (const n of nav) if (!n.vis) problems.push(`Kopf 1024px: ${n.t} nicht vollständig sichtbar`);
   const headerH = await p
-    .locator("header")
+    .locator("header.stop")
     .first()
     .evaluate((e) => e.getBoundingClientRect().height);
-  if (headerH > 140)
+  if (headerH > 80)
     problems.push(`Kopf 1024px: ${Math.round(headerH)} px hoch (umbricht mehrfach?)`);
 
-  // Sammlungs-Raster mit Nummern
+  // Sammlung: die Beiträge stehen als Feed untereinander (kein Mosaik)
   await p.goto(`/c/${col.publicId}?lang=de`);
-  const list = p.locator("ol.media-grid");
-  if ((await list.count()) !== 1)
-    problems.push("Sammlung: kein nummeriertes Raster (ol.media-grid)");
-  else {
-    const n = await list.locator("> li").count();
-    if (n !== 3) problems.push(`Sammlung: ${n} statt 3 Einträgen`);
-    // Die Nummer steht als Text vor dem Titel (list-style ist none)
-    const first = await list.locator("> li").first().innerText();
-    if (!/^\s*1\b/.test(first))
-      problems.push(`Sammlung: Eintrag 1 trägt keine Nummer: ${first.slice(0, 30)}`);
-  }
+  const n = await p.locator("main .post").count();
+  if (n !== 3) problems.push(`Sammlung: ${n} statt 3 Beiträgen im Feed`);
 
   // data-focus-first: 404-Seite setzt den Fokus auf die Überschrift, Fokusring sichtbar
   await p.goto("/gibt-es-nicht?lang=de");
@@ -595,7 +664,7 @@ test("Passwortseite: Gate, falsches Passwort, Entsperren (UI)", async ({ page, b
   await expect(p.getByLabel(label("visibility.gatePassword"))).toBeFocused();
   await p.getByLabel(label("visibility.gatePassword")).fill("gate-passwort-1");
   await p.keyboard.press("Enter");
-  await expect(p.getByRole("heading", { name: m.title })).toBeVisible();
+  await expect(p.getByRole("heading", { name: m.title, level: 2 })).toBeVisible();
   await anon.close();
   await a.send("DELETE", `/api/media/${m.id}`);
 });

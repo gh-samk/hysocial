@@ -319,7 +319,7 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
                               aria-pressed={filter === b.type}
                               aria-label={t("stats.rowLabel", {
                                 type: typeName(b.type),
-                                views: b.views,
+                                views: fmt.n(b.views),
                                 plays: plays ?? t("stats.none"),
                               })}
                               onClick={() => setFilter(filter === b.type ? "all" : b.type)}
@@ -327,10 +327,10 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
                               <span className="tyn">
                                 <Icon name={icon} size={16} />
                                 {typeName(b.type)}
-                              </span>
+                              </span>{" "}
                               <span className="tyv num" style={{ gridArea: "v" }}>
                                 {fmt.n(b.views)}
-                              </span>
+                              </span>{" "}
                               <span className="tyv num" style={{ gridArea: "p" }}>
                                 {plays ?? "–"}
                               </span>

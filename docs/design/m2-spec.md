@@ -1,4 +1,4 @@
-> **Ersetzt durch [m4-spec.md](m4-spec.md) (Stand 2026-11-25).** Die Verbote Overlay, Wischgesten und Scroll-Snap entfallen. Diese Datei bleibt nur als Verlauf stehen.
+> **Ersetzt durch [m4-spec.md](m4-spec.md) (Stand 2026-11-25) und danach durch [m5-spec.md](m5-spec.md) (Stand 2026-11-26).** Die Verbote Overlay, Wischgesten und Scroll-Snap entfallen. Diese Datei bleibt nur als Verlauf stehen.
 
 # HySocial M2: Design-Spezifikation (Teilen/Abonnieren)
 

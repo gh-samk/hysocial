@@ -920,7 +920,7 @@
     "topRange": "Am häufigsten geöffnet, letzte {n} Tage",
     "noPlays": "Für {type} gibt es keine Wiedergaben, gezählt werden nur Aufrufe.",
     "uniqueNote": "Gezählt werden eindeutige Besuche: Derselbe Besucher zählt innerhalb von 30 Minuten einmal je Beitrag. Es gibt keine Cookies und keine gespeicherte Kennung, nur einen flüchtigen Tagesschlüssel im Arbeitsspeicher.",
-    "rowLabel": "{type}: {views} Aufrufe, {plays} Wiedergaben. Auswählen, um zu filtern.",
+    "rowLabel": "{type} {views} {plays}. Aufrufe und Wiedergaben. Auswählen, um zu filtern.",
     "none": "keine",
     "chartSummaryRange": "{label}: {total} in {n} Tagen, am meisten am {day} mit {max}.",
     "chartSummaryRangeZero": "{label}: 0 in {n} Tagen.",

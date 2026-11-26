@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import { createRequire } from "node:module";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -18,13 +19,10 @@ export const cfg = () => ({
 
 export const login = (page: Page) => loginForm(page, cfg());
 
-/** Öffnet über "+" der Admin-Leiste das Upload-Sheet (Foto oder Video, bei type "podcast" die Podcast-Folge); danach ist #upload-input da. */
+/** Öffnet die Upload-Seite der Verwaltung (über "Neu erstellen" erreichbar); bei type "podcast" die Podcast-Folge. Danach ist #upload-input da. */
 export async function openUpload(page: Page, type: "media" | "podcast" = "media") {
-  await page
-    .getByRole("navigation", { name: t("adminBar.label") })
-    .getByRole("button", { name: t("adminBar.new") })
-    .click();
-  await page.getByRole("button", { name: t(`newSheet.${type}`) }).click();
+  await page.goto(`/admin/upload?${type === "podcast" ? "type=podcast&" : ""}lang=de`);
+  await page.locator("#upload-input").waitFor({ state: "attached" });
 }
 
 /** 1x1-PNG: klein genug für jeden Lauf, groß genug für sharp. */
@@ -32,6 +30,47 @@ export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
+
+/** Einfarbiges PNG in Wunschgröße (ohne Abhängigkeit): für Profilbild und Titelbild, die Mindestmaße prüfen. */
+export function solidPng(
+  width: number,
+  height: number,
+  rgb: [number, number, number] = [30, 120, 130],
+) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (b: Buffer) => {
+    let c = 0xffffffff;
+    for (const x of b) c = crcTable[(c ^ x) & 255]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    head.copy(out, 4);
+    out.writeUInt32BE(crc(head), 8 + data.length);
+    return out;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8); // 8 Bit, RGB
+  const row = Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array.from({ length: width }, () => rgb).flat()),
+  ]);
+  const raw = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 /** API-Aufruf mit Session, CSRF und Origin wie der Browser (Zustandsänderungen brauchen beides). */
 export async function api(page: Page) {
@@ -121,6 +160,10 @@ export async function axeSerious(page: Page, include?: string) {
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
 }
+
+/** Wartet, bis Übergänge und Animationen der Seite (Sheet-Einblendung) fertig sind; sonst misst axe halb transparente Farben. */
+export const settled = (page: Page) =>
+  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))));
 
 /** Zahl aller eigenen Beiträge: die API liefert Seiten zu 24, also den Cursor ablaufen. */
 export async function countMedia(a: Awaited<ReturnType<typeof api>>): Promise<number> {
@@ -213,6 +256,23 @@ export async function setSite(page: Page, body: Record<string, unknown>) {
   });
   if (!r.ok()) throw new Error(`PUT /api/settings/site → ${r.status()}`);
 }
+
+/** Teilweise Änderung der Einstellungen (PATCH): Inhaltsarten, Tweets, Profil; andere Felder bleiben. */
+export async function patchSite(page: Page, body: Record<string, unknown>) {
+  const a = await api(page);
+  const r = await a.send("PATCH", "/api/settings/site", { data: body });
+  if (!r.ok()) throw new Error(`PATCH /api/settings/site → ${r.status()}`);
+}
+
+/** Alle Inhaltsarten an (Ausgangslage der Szenarien); Tweets nur auf Wunsch. */
+export const allTypesOn = (page: Page, notes = true) =>
+  patchSite(page, {
+    imagesEnabled: true,
+    reelsEnabled: true,
+    videosEnabled: true,
+    podcastsEnabled: true,
+    notesEnabled: notes,
+  });
 
 /** Szenario ohne Ausführung: Titel und Schritte stehen im Bericht, bis es gebaut ist. */
 export const scenario = (title: string, steps: string[]) =>

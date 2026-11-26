@@ -920,7 +920,7 @@
     "topRange": "Most opened, last {n} days",
     "noPlays": "{type} have no plays, only views are counted.",
     "uniqueNote": "Unique visits are counted: the same visitor counts once per post within 30 minutes. There are no cookies and no stored identifier, only a short-lived daily key in memory.",
-    "rowLabel": "{type}: {views} views, {plays} plays. Select to filter.",
+    "rowLabel": "{type} {views} {plays}. Views and plays. Select to filter.",
     "none": "none",
     "chartSummaryRange": "{label}: {total} in {n} days, most on {day} with {max}.",
     "chartSummaryRangeZero": "{label}: 0 in {n} days.",
