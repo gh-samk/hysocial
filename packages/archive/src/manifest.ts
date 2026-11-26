@@ -8,6 +8,10 @@ export const MANIFEST_NAME = "manifest.json";
 export const README_NAME = "README.txt";
 export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
+/** Base64-Zeichen; reicht für knapp 3 MB Bild, das 512-px-Profilbild hat etwa 50 KB. */
+const MAX_AVATAR_B64 = 4 * 1024 * 1024;
+/** Eigenes Titelbild (JPEG 1280x720 bzw. 720x1280, meist 100 bis 400 KB) als Base64. */
+export const MAX_POSTER_B64 = 1_500_000;
 const PUBLIC_ID = /^[a-z2-7]{16}$/;
 const FILE_PATH = /^media\/[a-z2-7]{16}\/original\.[a-z0-9]{1,5}$/;
 
@@ -28,6 +32,11 @@ const mediaSchema = z.object({
   episode: z.int().min(1).max(9999).nullable(),
   explicit: z.boolean(),
   tags: z.array(z.string().min(1).max(100)).max(50),
+  // Optional: Archive vor m5 haben kein eigenes Titelbild (Version bleibt 1, ältere Instanzen verwerfen die Felder still).
+  posterSource: z.enum(["auto", "custom"]).optional(),
+  // Optional: Archive vor dem KI-Zugang haben kein Herkunftsfeld (fehlt = "user").
+  createdVia: z.enum(["user", "ai"]).optional(),
+  poster: z.string().max(MAX_POSTER_B64).optional(),
   file: z.object({
     path: z.string().regex(FILE_PATH),
     size: z.int().nonnegative(),
@@ -67,6 +76,18 @@ const settingsSchema = z.object({
   statsEnabled: z.boolean().optional(),
   notesEnabled: z.boolean().optional(),
   autoplay: z.boolean().optional(),
+  // Optional: Archive vor m5 haben Profilkopf und Inhaltsarten nicht (Version bleibt 1, ältere Instanzen verwerfen die Felder still).
+  imagesEnabled: z.boolean().optional(),
+  reelsEnabled: z.boolean().optional(),
+  videosEnabled: z.boolean().optional(),
+  podcastsEnabled: z.boolean().optional(),
+  bio: z.string().max(2000).optional(),
+  links: z
+    .array(z.object({ url: z.string().max(500), label: z.string().max(200).nullable() }))
+    .max(2)
+    .optional(),
+  /** Profilbild als Base64 (WebP, 512 px, etwa 50 KB); der Import kodiert es neu. */
+  avatar: z.string().max(MAX_AVATAR_B64).optional(),
 });
 
 // Unbekannte Felder (z. B. ein fremdes password_hash) werden verworfen, nicht übernommen.

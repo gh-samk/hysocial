@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Readable as NodeReadable } from "node:stream";
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,20 +7,24 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { eq } from "drizzle-orm";
 import { ArchiveError, readArchive, type Manifest } from "@hysocial/archive";
+import { storageKey, type Storage } from "@hysocial/storage";
 import {
   collection,
   collectionItem,
   instanceProfile,
   job,
   media,
+  mediaFile,
   mediaTag,
   note,
   type Db,
 } from "@hysocial/db";
 import { publicId as newPublicId } from "../media/domain.ts";
 import { normalizeNote } from "../notes-domain.ts";
+import { posterRows, putPosterFiles, renderPoster } from "../media/poster.ts";
 import { parseTheme } from "./domain.ts";
-import { CATEGORIES } from "../share/profile.ts";
+import { squareAvatar } from "../share/avatar.ts";
+import { CATEGORIES, loadSite, normalizeBio, normalizeLinks } from "../share/profile.ts";
 import { normalizeTags, parseEmbedOrigins } from "../share/domain.ts";
 import { uploadDir } from "../uploads.ts";
 
@@ -42,6 +47,8 @@ export type ImportOpts = {
   maxFileBytes: number;
   maxTotalBytes: number;
   applySettings: boolean;
+  /** Für das Profilbild aus dem Archiv; ohne Storage bleibt es unberücksichtigt. */
+  storage?: Storage;
 };
 
 const STALE_MS = 24 * 3600_000;
@@ -56,7 +63,20 @@ function prepare(m: Manifest) {
     throw new ArchiveError("manifest", "Ungültiges Theme");
   const notes = m.notes.map((n) => normalizeNote(n.body));
   if (notes.includes(null)) throw new ArchiveError("manifest", "Ungültiger Kurzbeitrag");
-  return { notes: notes as string[], tags: tags as string[][], origins: origins ?? [] };
+  const s = m.settings;
+  const bio = s?.bio === undefined ? "" : normalizeBio(s.bio);
+  const links = normalizeLinks(s?.links ?? []);
+  if (bio === null || links === null) throw new ArchiveError("manifest", "Ungültiger Profilkopf");
+  const types = [
+    s?.imagesEnabled,
+    s?.reelsEnabled,
+    s?.videosEnabled,
+    s?.podcastsEnabled,
+    s?.notesEnabled ?? false,
+  ];
+  if (s && !types.some((x) => x ?? true))
+    throw new ArchiveError("manifest", "Keine Inhaltsart eingeschaltet");
+  return { bio, links, notes: notes as string[], tags: tags as string[][], origins: origins ?? [] };
 }
 
 /**
@@ -82,6 +102,8 @@ export async function importArchive(
   const uploads = uploadDir({ DATA_DIR: o.dataDir });
   await mkdir(uploads, { recursive: true });
   const moved: string[] = [];
+  let avatarKey: string | undefined;
+  const posterKeys: string[] = [];
   try {
     let manifest: Manifest | undefined;
     let prepared!: ReturnType<typeof prepare>;
@@ -112,7 +134,28 @@ export async function importArchive(
     }
 
     const m = manifest;
-    return o.db.transaction((tx) => {
+    // Profilbild vor der Transaktion (Storage ist asynchron); unlesbare Bilddaten: kein Bild, der Import läuft weiter.
+    const b64 = o.applySettings && o.storage ? m.settings?.avatar : undefined;
+    const avatar = b64 ? await squareAvatar(Buffer.from(b64, "base64")) : null;
+    if (avatar && o.storage) {
+      avatarKey = storageKey(randomUUID(), "thumb", "webp");
+      await o.storage.put(avatarKey, NodeReadable.from(avatar), avatar.length);
+    }
+    // Eigene Titelbilder von Video und Reel: Dateien jetzt ablegen, Zeilen in der Transaktion. Unlesbares Bild: automatisch.
+    const posters = new Map<string, ReturnType<typeof posterRows>>();
+    if (o.storage)
+      for (const x of m.media) {
+        if (x.posterSource !== "custom" || !x.poster || (x.type !== "video" && x.type !== "reel"))
+          continue;
+        const r = await renderPoster(Buffer.from(x.poster, "base64"), x.type, false);
+        if (typeof r === "string") continue;
+        const rows = posterRows({ id: ids.get(x.publicId)!, ownerId: o.ownerId }, r, x.type);
+        posterKeys.push(...rows.map((f) => f.storageKey));
+        await putPosterFiles(o.storage, rows, r);
+        posters.set(x.publicId, rows);
+      }
+    const oldAvatar = avatarKey ? loadSite(o.db).avatarKey : null;
+    const report = o.db.transaction((tx) => {
       const now = new Date();
       let renamed = 0;
       const pick = (wanted: string, taken: (pid: string) => boolean) => {
@@ -143,11 +186,18 @@ export async function importArchive(
             season: x.season,
             episode: x.episode,
             explicit: x.explicit,
+            createdVia: x.createdVia ?? "user",
+            posterSource: posters.has(x.publicId) ? "custom" : "auto",
             createdAt: now,
             publishedAt: x.publishedAt ? new Date(x.publishedAt) : null,
             updatedAt: now,
           })
           .run();
+        const pr = posters.get(x.publicId);
+        if (pr)
+          tx.insert(mediaFile)
+            .values([...pr])
+            .run(); // der Worker lässt poster/thumb bei "custom" stehen
         tx.insert(job)
           .values({
             id: randomUUID(),
@@ -234,6 +284,13 @@ export async function importArchive(
           notesEnabled: s.notesEnabled ?? false,
           autoplay: s.autoplay ?? true,
           embedOrigins: JSON.stringify(prepared.origins),
+          imagesEnabled: s.imagesEnabled ?? true,
+          reelsEnabled: s.reelsEnabled ?? true,
+          videosEnabled: s.videosEnabled ?? true,
+          podcastsEnabled: s.podcastsEnabled ?? true,
+          bio: prepared.bio,
+          profileLinks: JSON.stringify(prepared.links),
+          ...(avatarKey && { avatarKey }), // ohne Bild im Archiv bleibt ein vorhandenes Profilbild
           updatedAt: now,
         };
         tx.insert(instanceProfile)
@@ -250,8 +307,12 @@ export async function importArchive(
         renamed,
       };
     });
+    if (oldAvatar) await o.storage?.delete(oldAvatar).catch(() => undefined);
+    return report;
   } catch (e) {
     await Promise.all(moved.map((id) => rm(join(uploads, id), { force: true })));
+    if (avatarKey) await o.storage?.delete(avatarKey).catch(() => undefined);
+    await Promise.all(posterKeys.map((k) => o.storage?.delete(k).catch(() => undefined)));
     throw e;
   } finally {
     await rm(tmp, { recursive: true, force: true });

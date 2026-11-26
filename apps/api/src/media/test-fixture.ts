@@ -12,7 +12,8 @@ export async function fixture() {
   const t = setup();
   const o = await createOwner(t);
   const ownerId = t.db.select().from(owner).get()!.id;
-  const app = createApp(env, t.db, { storage: localStorage(mkdtempSync(join(tmpdir(), "hy-s-"))) });
+  const storage = localStorage(mkdtempSync(join(tmpdir(), "hy-s-")));
+  const app = createApp(env, t.db, { storage });
   const req = (method: string, path: string, body?: unknown, admin = false, ip = "203.0.113.7") =>
     app.request(
       path,
@@ -49,5 +50,5 @@ export async function fixture() {
       .run();
     return id;
   };
-  return { ...t, req, patch, add, ownerId, cookie: o.cookie };
+  return { ...t, app, req, patch, add, ownerId, storage, cookie: o.cookie, csrf: o.csrf };
 }

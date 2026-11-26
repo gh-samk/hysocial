@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { job, media, mediaFile, openDb } from "@hysocial/db";
@@ -162,5 +165,62 @@ describe("runOne", () => {
     f.d.db.update(media).set({ status: "ready" }).where(eq(media.id, f.m.id)).run();
     await runOne(f.d, ac());
     expect(f.state().job.status).toBe("done");
+  });
+
+  it("eigenes Titelbild: Retry überschreibt poster und thumb nicht, auto ersetzt das poster", async () => {
+    const withPoster: Processor = async (m, input, work, signal) => {
+      const out = await dummy(m, input, work, signal);
+      const path = join(work, "poster.jpg");
+      writeFileSync(path, "auto-poster");
+      return {
+        ...out,
+        files: [
+          ...out.files,
+          { variant: "poster", path, ext: "jpg", mime: "image/jpeg", width: 1, height: 1 },
+        ],
+      };
+    };
+    for (const source of ["custom", "auto"] as const) {
+      const f = fixture(withPoster);
+      f.d.db.update(media).set({ posterSource: source }).where(eq(media.id, f.m.id)).run();
+      const own = Buffer.from("eigenes-bild");
+      for (const [variant, ext] of [
+        ["poster", "jpg"],
+        ["thumb", "webp"],
+      ] as const) {
+        const key = `media/${f.m.id}/${variant}.${ext}`;
+        await f.d.storage.put(key, Readable.from(own), own.length);
+        f.d.db
+          .insert(mediaFile)
+          .values({
+            id: randomUUID(),
+            ownerId: f.m.ownerId,
+            mediaId: f.m.id,
+            variant,
+            storageKey: key,
+            mime: "image/x",
+            sizeBytes: own.length,
+          })
+          .run();
+      }
+      await f.upload();
+      await runOne(f.d, ac());
+      const variants = f
+        .state()
+        .files.map((x) => x.variant)
+        .sort();
+      const poster = f.state().files.find((x) => x.variant === "poster")!;
+      expect(f.state().media.status).toBe("ready");
+      if (source === "custom") {
+        expect(variants).toEqual(["original", "poster", "thumb", "web"]);
+        expect(poster.sizeBytes).toBe(own.length); // Zeile und Datei bleiben
+        const got = await f.d.storage.get(poster.storageKey);
+        expect((await buffer(got!.stream)).toString()).toBe("eigenes-bild");
+      } else {
+        // auto: das Worker-Poster ersetzt das alte; thumb gehört nicht zum Worker und ist weg
+        expect(variants).toEqual(["original", "poster", "web"]);
+        expect(poster.sizeBytes).toBe("auto-poster".length);
+      }
+    }
   });
 });

@@ -6,18 +6,21 @@ import { media, session, type Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
 import pkg from "../package.json" with { type: "json" };
 import { backupRoutes } from "./backup.ts";
+import type { StoreFactory } from "./backup-target.ts";
 import { authRoutes, type AuthEnv } from "./auth.ts";
 import { IMPORT_PATH, opsRoutes } from "./ops/routes.ts";
 import { createAuthGate, createReauth } from "./reauth.ts";
 import { collectionRoutes } from "./collections.ts";
 import { fileRoutes } from "./media/files.ts";
-import { mediaRoutes } from "./media/routes.ts";
+import { mediaRoutes, POSTER_PATH } from "./media/routes.ts";
+import { aiSettingsRoutes } from "./mcp/settings.ts";
+import { MCP_PATH, mcpRoutes } from "./mcp/server.ts";
 import { notesRoutes } from "./notes.ts";
 import { publicFeedRoutes } from "./public-feed.ts";
 import { activePersons } from "./ops/domain.ts";
 import { feedRoutes } from "./share/feed.ts";
 import { oembedRoutes } from "./share/oembed.ts";
-import { profileRoutes } from "./share/profile.ts";
+import { AVATAR_PATH, profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { initRateLimit } from "./rate-limit.ts";
@@ -27,16 +30,16 @@ import { uploadRoutes, UPLOAD_PATH, type UploadsEnv } from "./uploads.ts";
 import { setupRoutes, type SetupEnv } from "./setup.ts";
 import { needsSetup } from "./setup-token.ts";
 
-export type AppEnv = Pick<Env, "METRICS_TOKEN"> &
+export type AppEnv = Pick<Env, "METRICS_TOKEN" | "CONFIG_KEY"> &
   AuthEnv &
   SetupEnv &
   UploadsEnv &
-  Partial<Pick<Env, "BACKUP_KEEP">>;
+  Partial<Pick<Env, "BACKUP_KEEP" | "BACKUP_S3_ALLOW_PRIVATE">>;
 
 export function createApp(
   env: AppEnv,
   db: Db,
-  opts: { sendMail?: SendMail; storage?: Storage } = {},
+  opts: { sendMail?: SendMail; storage?: Storage; backupStore?: StoreFactory } = {},
 ) {
   initRateLimit(env.SESSION_SECRET);
   const app = new Hono();
@@ -44,6 +47,7 @@ export function createApp(
   const challenges = createChallengeStore();
   const stats = createStats(db);
   const gate = createAuthGate(db); // eine Instanz für Login, Re-Auth, Export und Import: Zähler und Deckel gelten gemeinsam
+  const reauth = createReauth(db, gate);
 
   app.onError((err, c) => {
     console.error("Unbehandelter Fehler:", err.name); // nie err.message/Body: könnte Geheimnisse enthalten
@@ -74,6 +78,8 @@ export function createApp(
   app.use("/api/*", (c, next) =>
     c.req.path === UPLOAD_PATH ||
     c.req.path === IMPORT_PATH ||
+    c.req.path === AVATAR_PATH ||
+    POSTER_PATH.test(c.req.path) ||
     c.req.path.startsWith(`${UPLOAD_PATH}/`)
       ? next()
       : smallBody(c, next),
@@ -130,17 +136,19 @@ export function createApp(
   app.route("/api/setup", setupRoutes(env, db, challenges));
   app.route(UPLOAD_PATH, uploadRoutes(env, db));
   app.route("/api", collectionRoutes(env, db));
-  app.route("/api", profileRoutes(env, db));
+  app.route("/api", profileRoutes(env, db, opts.storage));
   app.route("/api", oembedRoutes(env, db));
   app.route("/api", feedRoutes(db));
   app.route("/api", notesRoutes(env, db));
   app.route("/api", publicFeedRoutes(env, db));
   app.route("/api", statsRoutes(env, db, stats));
-  app.route("/api", backupRoutes(env, db));
+  app.route("/api", backupRoutes(env, db, reauth, opts.backupStore));
+  app.route("/api", aiSettingsRoutes(env, db, reauth));
   if (opts.storage) {
     app.route("/api/files", fileRoutes(env, db, opts.storage, stats));
     app.route("/api", mediaRoutes(env, db, opts.storage));
-    app.route("/api", opsRoutes(env, db, opts.storage, createReauth(db, gate), pkg.version));
+    app.route("/api", opsRoutes(env, db, opts.storage, reauth, pkg.version));
+    app.route(MCP_PATH, mcpRoutes(env, db, opts.storage, pkg.version));
   }
 
   return app;

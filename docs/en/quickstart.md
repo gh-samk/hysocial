@@ -2,7 +2,7 @@
 
 HySocial is a self-hosted platform for images, reels, videos and podcasts without algorithms, followers, likes or comments. One instance belongs to one person. It runs as a Docker Compose stack of three services (`app`, `worker`, `caddy`); data lives in SQLite and on the file system or in S3.
 
-Next: [Operations](operations.md) · [Configuration](configuration.md) · [Storage](storage.md) · [Backup](backup.md) · [Export and import](export-import.md) · [Sharing](sharing.md) · [Statistics and privacy](privacy.md) · [Troubleshooting](troubleshooting.md) · [Architecture](architecture.md) · [Development](development.md)
+Next: [Operations](operations.md) · [Configuration](configuration.md) · [Storage](storage.md) · [Backup](backup.md) · [Export and import](export-import.md) · [Sharing](sharing.md) · [Statistics and privacy](privacy.md) · [AI access](mcp.md) · [Troubleshooting](troubleshooting.md) · [Architecture](architecture.md) · [Development](development.md)
 
 ## Requirements
 

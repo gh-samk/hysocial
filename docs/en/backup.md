@@ -15,13 +15,24 @@ For a move, or as an extra readable copy of the content, there is the [export](e
 
 ## Automatic database backup
 
-- The worker checks at start and then hourly whether the newest backup is older than 23 hours, and creates a new one if so. In practice daily.
+- The worker checks at start and then hourly whether the newest backup **of the selected target** is older than 23 hours, and creates a new one if so. In practice daily.
 - Method: `VACUUM INTO` a `.partial` file, check with `PRAGMA integrity_check`, rename to `hysocial-<UTC-time with milliseconds>.db`, mode `0600`. On failure no half file is left behind.
-- Rotation: the newest `BACKUP_KEEP` files stay (default 7). `0` turns automatic backups off. Rotation never touches foreign files in the folder.
+- Rotation: the newest `BACKUP_KEEP` files stay (default 7), per location. `0` turns automatic backups off. Rotation never touches foreign files in the folder or under the S3 prefix.
 - `backups/status.json` records the last run. The admin area shows time, size and count under "Data".
 - Manually: the "Back up now" button in the admin area, or `docker compose exec worker ./node_modules/.bin/tsx src/backup-cli.ts`.
 - The backup sits in the `data` volume, so on the same disk as the data. It protects against mistakes, **not against disk loss**. Copy the files regularly to other storage. Litestream is an option for continuous replication; it is not built in.
-- A backup contains password hashes and passkey keys. There is deliberately no download over the web. Treat the files like a password.
+- A backup contains password hashes and passkey keys. Like the export, the download in the admin area asks for your password. Treat the files like a password.
+
+## Location: server or S3
+
+In the admin area (Data, Backups, "Location") you choose whether new backups go to the server (default) or to S3-compatible storage: endpoint, region, bucket, path prefix (optional), access key and secret.
+
+- Saving works only after a successful "Test connection" with exactly these values (write, read and delete a probe object) and asks for your password. Errors are named only roughly: `dns`, `auth`, `bucket`, `forbidden`, `other`; the provider's messages are never passed on.
+- The secret is stored in the database encrypted with AES-256-GCM, with the key derived from `CONFIG_KEY`: **do not change `CONFIG_KEY`**, or the secret can no longer be read (enter it again). It is never shown and never appears in responses, logs or the export. Database backups contain it encrypted.
+- Endpoints: `http`/`https` only, no credentials in the address. Addresses in private networks (loopback, `10.x`, `192.168.x`, link-local, Docker network) are rejected, also when a name points there. For a MinIO on your own network set `BACKUP_S3_ALLOW_PRIVATE=true` in `.env`.
+- Changing the target does not move existing backups. The list shows both locations; download and delete work per location. Retention applies per location.
+- If a backup to S3 fails, `backups/status.json` holds an error code (`s3_dns`, `s3_auth`, `s3_bucket`, `s3_forbidden`, `s3_other`) and the worker tries again after an hour.
+- Backups contain all data: turn on encryption at the provider.
 
 Copy the backup folder to the host:
 

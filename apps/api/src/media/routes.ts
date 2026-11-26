@@ -1,17 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
-import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import type { Env } from "@hysocial/config";
 import {
-  collectionItem,
+  aiToken,
   job,
   media,
   mediaFile,
+  mediaCreators,
   mediaStatuses,
   mediaTag,
   mediaTypes,
@@ -20,14 +21,22 @@ import {
 } from "@hysocial/db";
 import type { Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
-import { compactPositions } from "../collections.ts";
 import { clientIp } from "../client-ip.ts";
 import { bad, claim, guard, parse } from "../http.ts";
+import { enabledTypes } from "../share/profile.ts";
 import { buildMatchQuery, normalizeTag, normalizeTags } from "../share/domain.ts";
 import { hashSecret, verifySecret } from "../password.ts";
 import { clearFailures, recordFailure } from "../rate-limit.ts";
 import type { SessionEnv } from "../session.ts";
 import { assertTransition, canView, PUBLIC_ID } from "./domain.ts";
+import {
+  extractFrame,
+  POSTER_MAX_BYTES,
+  renderPoster,
+  resetPoster,
+  setCustomPoster,
+} from "./poster.ts";
+import { removeMedia } from "./remove.ts";
 import { decodeCursor, encodeCursor, mediaViews, PAGE, UUID, type Vars } from "./shared.ts";
 import { signUnlock, UNLOCK_TTL_SEC, unlockCookieName, verifyUnlock } from "./signing.ts";
 import { uploadDir } from "../uploads.ts";
@@ -35,6 +44,11 @@ import { uploadDir } from "../uploads.ts";
 export type MediaRoutesEnv = SessionEnv & Pick<Env, "APP_URL" | "DATA_DIR">;
 
 type Media = typeof media.$inferSelect;
+
+/** Rohes Bild als Body; die globale 64-KB-Grenze (app.ts) gilt hier nicht, die Route setzt ihre eigene. */
+export const POSTER_PATH = /^\/api\/media\/[^/]+\/poster$/;
+const FRAME_MAX_PER_MINUTE = 30; // ffmpeg-Aufrufe für "Bild aus Video wählen"
+const frameBody = z.strictObject({ t: z.number().min(0).max(86_400) });
 
 const UNLOCK_IP_MAX = 5; // Fehlversuche je IP + Medium (Fenster siehe rate-limit.ts)
 const UNLOCK_MEDIA_MAX = 50; // Fehlversuche je Medium über alle IPs
@@ -90,6 +104,21 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     season: m.season,
     episode: m.episode,
     explicit: m.explicit,
+    posterSource: m.posterSource,
+    createdVia: m.createdVia,
+    // Für die Oberfläche eindeutig: Herkunft samt Schlüsselname (auch nach Widerruf) und ob es ein KI-Entwurf ist.
+    createdBy: {
+      via: m.createdVia,
+      ...(m.createdByTokenId && {
+        tokenName:
+          db
+            .select({ n: aiToken.name })
+            .from(aiToken)
+            .where(eq(aiToken.id, m.createdByTokenId))
+            .get()?.n ?? null,
+      }),
+    },
+    draft: m.createdVia === "ai" && m.visibility === "private",
     updatedAt: m.updatedAt,
   });
 
@@ -145,6 +174,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   const adminQuery = z.object({
     type: z.enum(mediaTypes).optional(),
     status: z.enum(mediaStatuses).optional(),
+    created_via: z.enum(mediaCreators).optional(),
     cursor: z.string().max(100).optional(),
   });
   r.get("/media", authed, (c) => {
@@ -155,10 +185,63 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
       [
         q.data.type ? eq(media.type, q.data.type) : undefined,
         q.data.status ? eq(media.status, q.data.status) : undefined,
+        q.data.created_via ? eq(media.createdVia, q.data.created_via) : undefined,
       ].filter((w): w is SQL => w !== undefined),
       adminView,
     );
-    return res ? c.json(res) : bad(c);
+    return res
+      ? c.json({
+          ...res,
+          // Zähler "Entwürfe von KI" für Filter und Dashboard.
+          draftCount: db
+            .select({ n: sql<number>`count(*)` })
+            .from(media)
+            .where(and(eq(media.createdVia, "ai"), eq(media.visibility, "private")))
+            .get()!.n,
+        })
+      : bad(c);
+  });
+
+  // Sammelaktionen der KI-Entwürfe: nur created_via "ai" und privat; alles andere wird übersprungen, nie angefasst.
+  const bulkBody = z
+    .strictObject({
+      action: z.enum(["publish", "discard"]),
+      visibility: z.enum(["public", "unlisted"]).default("public"),
+      ids: z.array(z.string().regex(UUID)).min(1).max(100).optional(),
+      all: z.literal(true).optional(),
+    })
+    .refine((b) => (b.ids === undefined) !== (b.all === undefined));
+  r.post("/media/bulk", authed, async (c) => {
+    const body = await parse(c, bulkBody);
+    if (!body) return bad(c);
+    const drafts = db
+      .select()
+      .from(media)
+      .where(
+        and(
+          eq(media.ownerId, c.get("ownerId")),
+          eq(media.createdVia, "ai"),
+          eq(media.visibility, "private"),
+          body.ids ? inArray(media.id, body.ids) : undefined,
+        ),
+      )
+      .limit(500)
+      .all();
+    for (const m of drafts) {
+      if (body.action === "discard") await removeMedia(env, db, storage, m);
+      else
+        db.transaction((tx) => {
+          tx.update(media)
+            .set({ visibility: body.visibility, updatedAt: new Date() })
+            .where(eq(media.id, m.id))
+            .run();
+          reindexMedia(tx, m.id);
+        });
+    }
+    return c.json({
+      done: drafts.length,
+      skipped: (body.ids?.length ?? drafts.length) - drafts.length,
+    });
   });
 
   r.get("/media/:id", authed, (c) => {
@@ -218,35 +301,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   r.delete("/media/:id", authed, async (c) => {
     const m = ownMedia(c);
     if (!m) return notFound(c);
-    // Erst Dateien, dann Zeilen: schlägt das Löschen fehl, bleiben die Zeilen und der Aufruf lässt sich wiederholen.
-    const removed = new Set<string>();
-    for (const f of db.select().from(mediaFile).where(eq(mediaFile.mediaId, m.id)).all()) {
-      await storage.delete(f.storageKey);
-      removed.add(f.storageKey);
-    }
-    const tmp = join(uploadDir(env), m.id); // m.id ist eine geprüfte UUID, kein Nutzerpfad
-    await rm(tmp, { force: true });
-    await rm(`${tmp}.json`, { force: true });
-    const late = db.transaction((tx) => {
-      // Der Worker kann zwischen Lesen und Löschen eine Variante ergänzt haben: nochmals lesen, sonst blieben Waisen im Storage.
-      const added = tx
-        .select({ key: mediaFile.storageKey })
-        .from(mediaFile)
-        .where(eq(mediaFile.mediaId, m.id))
-        .all()
-        .map((f) => f.key)
-        .filter((k) => !removed.has(k));
-      const cols = tx
-        .select({ id: collectionItem.collectionId })
-        .from(collectionItem)
-        .where(eq(collectionItem.mediaId, m.id))
-        .all();
-      tx.delete(media).where(eq(media.id, m.id)).run(); // media_file, job, media_tag, collection_item per Cascade
-      for (const { id } of cols) compactPositions(tx, id);
-      reindexMedia(tx, m.id);
-      return added;
-    });
-    for (const key of late) await storage.delete(key);
+    await removeMedia(env, db, storage, m);
     return c.body(null, 204);
   });
 
@@ -283,10 +338,80 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     return c.json(adminView(db.select().from(media).where(eq(media.id, m.id)).get()!));
   });
 
+  // ---------- Titelbild (nur Video und Reel) ----------
+
+  /** Eigenes, fertiges Video/Reel oder die passende Fehlerantwort. */
+  const posterTarget = (c: Context<Vars>) => {
+    const m = ownMedia(c);
+    if (!m || m.ownerId !== c.get("ownerId")) return { res: notFound(c) };
+    if (m.type !== "video" && m.type !== "reel") return { res: bad(c) };
+    if (m.status !== "ready") return { res: c.json({ error: "invalid_state" }, 409) };
+    return { m, type: m.type };
+  };
+  const posterView = (id: string) => {
+    const m = db.select().from(media).where(eq(media.id, id)).get()!;
+    return { ...adminView(m), tags: tagsOf(m.id), files: filesOf(m, true) };
+  };
+  const workDir = join(env.DATA_DIR, "tmp", "work");
+
+  r.put(
+    "/media/:id/poster",
+    authed,
+    bodyLimit({ maxSize: POSTER_MAX_BYTES, onError: (c) => c.json({ error: "too_large" }, 413) }),
+    async (c) => {
+      const t = posterTarget(c);
+      if (!t.m) return t.res;
+      const rendered = await renderPoster(Buffer.from(await c.req.arrayBuffer()), t.type);
+      if (typeof rendered === "string") return c.json({ error: rendered }, 400);
+      await setCustomPoster(db, storage, t.m, rendered, t.type);
+      return c.json({ ...posterView(t.m.id), ratioMismatch: rendered.ratioMismatch });
+    },
+  );
+
+  r.post("/media/:id/poster/frame", authed, async (c) => {
+    const t = posterTarget(c);
+    if (!t.m) return t.res;
+    const body = await parse(c, frameBody);
+    if (!body || body.t > (t.m.durationMs ?? 0) / 1000) return bad(c);
+    const limited = claim(c, db, [["poster:frame", FRAME_MAX_PER_MINUTE]], 60_000);
+    if (limited) return limited;
+    let frame: Buffer | null;
+    try {
+      frame = await extractFrame(db, storage, workDir, t.m, body.t);
+    } catch {
+      return c.json({ error: "frame_failed" }, 422);
+    }
+    if (!frame) return c.json({ error: "invalid_state" }, 409);
+    const rendered = await renderPoster(frame, t.type, false);
+    if (typeof rendered === "string") return c.json({ error: "frame_failed" }, 422);
+    await setCustomPoster(db, storage, t.m, rendered, t.type);
+    return c.json({ ...posterView(t.m.id), ratioMismatch: rendered.ratioMismatch });
+  });
+
+  r.delete("/media/:id/poster", authed, async (c) => {
+    const t = posterTarget(c);
+    if (!t.m) return t.res;
+    if (t.m.posterSource === "custom") {
+      let done: boolean;
+      try {
+        done = await resetPoster(db, storage, workDir, t.m);
+      } catch {
+        return c.json({ error: "frame_failed" }, 422);
+      }
+      if (!done) return c.json({ error: "invalid_state" }, 409);
+    }
+    return c.json(posterView(t.m.id));
+  });
+
   // ---------- Öffentlich ----------
 
-  const publicMedia = (pid: string) =>
-    PUBLIC_ID.test(pid) ? db.select().from(media).where(eq(media.publicId, pid)).get() : undefined;
+  // Abgeschaltete Medienart: öffentlich wie nicht vorhanden (die Daten bleiben).
+  const publicMedia = (pid: string) => {
+    const m = PUBLIC_ID.test(pid)
+      ? db.select().from(media).where(eq(media.publicId, pid)).get()
+      : undefined;
+    return m && enabledTypes(db).includes(m.type) ? m : undefined;
+  };
 
   r.post("/media/:publicId/unlock", async (c) => {
     const pid = c.req.param("publicId");
@@ -326,6 +451,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
       [
         eq(media.visibility, "public"),
         eq(media.status, "ready"),
+        inArray(media.type, enabledTypes(db)),
         q.data.type ? eq(media.type, q.data.type) : undefined,
       ].filter((w): w is SQL => w !== undefined),
       publicView,
@@ -359,7 +485,12 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   const listPublic = (cursor: string | undefined, hit: SQL) => {
     const res = page(
       cursor,
-      [eq(media.visibility, "public"), eq(media.status, "ready"), hit],
+      [
+        eq(media.visibility, "public"),
+        eq(media.status, "ready"),
+        inArray(media.type, enabledTypes(db)),
+        hit,
+      ],
       publicView,
     );
     return res;

@@ -5,9 +5,11 @@ This document describes what the software stores so you can check your obligatio
 ## Statistics
 
 - The instance counts views (post page) and plays (start of the media file) per post and day. The database holds per row only: post, day (UTC), number of views, number of plays (table `stat_daily`).
-- **No** IP address, **no** user agent, **no** visitor ID, **no** hash and no cookie is stored. There are no per-visitor counters: the numbers are "views", not "visitors".
-- The user agent is evaluated only at the moment of the request, to roughly filter out known bots, link previews and command-line clients. It is not stored or logged.
-- Not counted: the owner (signed in), embeds (`/embed/*`), `HEAD` requests, posts that are not public or "link only" (password posts only after unlock), posts that are not ready, and partial file requests (seeking). The numbers are therefore approximations; bot detection is a rough heuristic.
+- **No** IP address, **no** user agent, **no** visitor ID, **no** hash and no cookie is stored. There are no per-visitor counters.
+- Unique visits: the same visitor counts once per post and kind (view, play) within 30 minutes. For this the API derives an ephemeral key from IP and user agent (HMAC with a daily salt) that lives **in memory only**, expires after 30 minutes and never reaches the database, logs or backups. The salt is random per process start and rotates daily (UTC); restarting the API starts the window anew. There are no cookies and no identifier in the browser.
+- Tweets have views too (table `note_stat_daily`: tweet, day, count) under the same rules.
+- The user agent is evaluated only at the moment of the request (bot filter and ephemeral visitor key). It is not stored or logged.
+- Not counted: the owner (signed in), embeds (`/embed/*`), `HEAD` requests, posts that are not public or "link only" (password posts only after unlock), posts that are not ready, and partial file requests (seeking). The numbers are therefore approximations (behind several API instances or after a restart a visitor may count twice); bot detection is a rough heuristic.
 - At most 60 count operations per minute are accepted per post, so scripts cannot inflate the numbers arbitrarily.
 - Retention: 730 days (24 months, fixed in the code). The API deletes older data at start and the worker daily. Deleting a post removes its counters.
 - Turn off: Settings, "Statistics". Counting then stops; existing numbers stay visible.
@@ -19,6 +21,7 @@ This document describes what the software stores so you can check your obligatio
 | Data                | Where                      | Contents and duration                                                                                                                                                             |
 | ------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account             | SQLite                     | Display name, email address, password hash (Argon2id), passkey data, hashes of the recovery codes. Until the instance is deleted.                                                 |
+| AI keys             | SQLite                     | Name, level, SHA-256 of the key, last 4 characters, times; activity log only with tool, result, type and size (90 days). See [AI access](mcp.md). |
 | Sessions            | SQLite                     | Hash of the session ID, creation and expiry time. No IP, no user agent. 14 days.                                                                                                  |
 | Content             | SQLite and storage         | Posts, tags, collections, settings, files. Until deleted.                                                                                                                         |
 | Rate-limit counters | SQLite, table `rate_limit` | Only **hashed keys** (HMAC-SHA256 with a key derived from `SESSION_SECRET`, 32 hex characters), plus counter and window start. IP and email addresses are not stored in plain text. |
@@ -34,6 +37,7 @@ Only these stay in memory: passkey challenges, export tickets (60 seconds), the 
 - Owner: session cookie `__Host-session` (14 days, `HttpOnly`, `SameSite=Strict`) after sign-in.
 - The embed page never sets a cookie.
 - `localStorage` in the visitor's browser: `theme` (light/dark) and `lang` (language), only if they switch. The values never leave the browser.
+- `localStorage` in the owner's browser: during an upload the upload client (tus) stores the file name and size plus the upload URL under `tus::…` so an interrupted upload can resume. The entry stays until the upload finishes or is discarded; it never leaves the browser.
 - The pages load no external fonts, scripts or trackers (according to the interface source); the footer only links to the source code.
 
 ## Logs
@@ -52,5 +56,5 @@ You operate the instance and are usually the controller. Check for yourself what
 - **Data processing agreements:** host, S3 provider, Storage Box provider and SMTP service process data for you; check contracts and server locations.
 - **Third-party content:** people in images and videos, copyright and usage rights, age information (`explicit`).
 - **Data subject rights:** you must handle access, deletion and correction yourself. Deleting posts removes file, variants and counters; backups and exports you have stored remain until you delete them.
-- **Security:** protect server access, backups (contain hashes and passkey keys), `.env` and export archives (contain all originals, including private ones), and store them encrypted only.
+- **Security:** protect server access, backups (contain hashes and passkey keys; if they sit with an S3 provider, turn on encryption there), `.env` and export archives (contain all originals, including private ones), and store them encrypted only.
 - **Metadata in files:** originals can contain GPS and device data. They are never delivered to third parties. Visitor variants are regenerated without carrying the metadata over (sharp strips it by default, ffmpeg runs with `-map_metadata -1`); this has not yet been checked on real files.

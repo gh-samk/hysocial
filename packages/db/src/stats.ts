@@ -1,6 +1,6 @@
 import { lt } from "drizzle-orm";
 import type { Db } from "./index.ts";
-import { statDaily } from "./schema.ts";
+import { noteStatDaily, statDaily } from "./schema.ts";
 
 export const STATS_RETENTION_DAYS = 730;
 
@@ -16,4 +16,8 @@ export const purgeStats = (db: Pick<Db, "delete">, now = new Date()) =>
   db
     .delete(statDaily)
     .where(lt(statDaily.day, retentionCutoff(now)))
+    .run().changes +
+  db
+    .delete(noteStatDaily)
+    .where(lt(noteStatDaily.day, retentionCutoff(now)))
     .run().changes;

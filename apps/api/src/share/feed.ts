@@ -4,6 +4,7 @@ import { z } from "zod";
 import { collection, collectionItem, media, mediaFile, mediaTypes, type Db } from "@hysocial/db";
 import { bad } from "../http.ts";
 import { PUBLIC_ID } from "../media/domain.ts";
+import { enabledTypes } from "./profile.ts";
 
 export const FEED_MAX = 50;
 
@@ -25,6 +26,11 @@ export function feedRoutes(db: Db) {
     if (!q.success) return bad(c);
     const limit = Math.min(Math.max(Number(q.data.limit ?? FEED_MAX), 1), FEED_MAX);
 
+    // Abgeschaltete Medienart: wie unbekannt (Typ-Feeds, auch der Podcast-Feed, antworten 404).
+    const on = enabledTypes(db);
+    if (q.data.type && !on.includes(q.data.type))
+      return c.json({ error: "not_found" }, 404, { "cache-control": "no-store" });
+
     // unlisted/private-Sammlungen haben keinen Feed: 404 wie bei unbekannter ID.
     const col = q.data.collection
       ? db
@@ -41,6 +47,7 @@ export function feedRoutes(db: Db) {
     const where: SQL[] = [
       eq(media.visibility, "public"),
       eq(media.status, "ready"),
+      inArray(media.type, on),
       // Bild: display, alles andere: web. Fehlt die Datei, fällt der Eintrag aus dem Join.
       sql`${mediaFile.variant} = case when ${media.type} = 'image' then 'display' else 'web' end`,
     ];

@@ -83,8 +83,46 @@ export const rateLimit = sqliteTable("rate_limit", {
   windowStart: ts("window_start").notNull(),
 });
 
+export const aiScopes = ["read", "draft", "publish"] as const;
+export const aiResults = ["ok", "denied", "error"] as const;
+
+// Zugangsschlüssel für KI-Agenten (MCP). Nur der SHA-256 des Klartexts und dessen letzte 4 Zeichen werden gespeichert.
+export const aiToken = sqliteTable("ai_token", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => owner.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  last4: text("last4").notNull(),
+  scope: text("scope", { enum: aiScopes }).notNull(),
+  createdAt: ts("created_at").notNull(),
+  expiresAt: ts("expires_at"),
+  lastUsedAt: ts("last_used_at"),
+  revokedAt: ts("revoked_at"),
+});
+
+// Aktivitätsprotokoll je Werkzeugaufruf; meta nur Art und Größe (JSON), nie Inhalte oder personenbezogene Daten.
+export const aiActivity = sqliteTable(
+  "ai_activity",
+  {
+    id: text("id").primaryKey(),
+    tokenId: text("token_id")
+      .notNull()
+      .references(() => aiToken.id, { onDelete: "cascade" }),
+    at: ts("at").notNull(),
+    tool: text("tool").notNull(),
+    result: text("result", { enum: aiResults }).notNull(),
+    meta: text("meta").notNull().default("{}"),
+  },
+  (t) => [index("ai_activity_at_idx").on(t.at)],
+);
+
+export const mediaCreators = ["user", "ai"] as const;
+
 export const mediaTypes = ["image", "reel", "video", "podcast"] as const;
 export const mediaVisibilities = ["public", "unlisted", "password", "private"] as const;
+export const posterSources = ["auto", "custom"] as const;
 export const mediaStatuses = ["uploading", "processing", "ready", "failed"] as const;
 
 // id = UUID, zugleich tus-Upload-ID und Speicherschlüssel; publicId ist die Adresse nach außen (/p/<publicId>).
@@ -111,6 +149,13 @@ export const media = sqliteTable(
     season: integer("season"),
     episode: integer("episode"),
     explicit: integer("explicit", { mode: "boolean" }).notNull().default(false),
+    // Titelbild von Video/Reel: "custom" schützt poster/thumb vor dem Überschreiben durch den Worker.
+    posterSource: text("poster_source", { enum: posterSources }).notNull().default("auto"),
+    // "ai" = von einem KI-Agenten angelegt (immer zuerst als Entwurf); der Schlüssel kann später widerrufen oder gelöscht sein.
+    createdVia: text("created_via", { enum: mediaCreators }).notNull().default("user"),
+    createdByTokenId: text("created_by_token_id").references(() => aiToken.id, {
+      onDelete: "set null",
+    }),
     createdAt: ts("created_at").notNull(),
     publishedAt: ts("published_at"),
     updatedAt: ts("updated_at").notNull(),
@@ -197,6 +242,17 @@ export const instanceProfile = sqliteTable("instance_profile", {
   statsEnabled: integer("stats_enabled", { mode: "boolean" }).notNull().default(true),
   notesEnabled: integer("notes_enabled", { mode: "boolean" }).notNull().default(false),
   autoplay: integer("autoplay", { mode: "boolean" }).notNull().default(true),
+  // Inhaltsarten: abgeschaltet = öffentlich wie nicht vorhanden, Daten bleiben (notesEnabled steht für Tweets).
+  imagesEnabled: integer("images_enabled", { mode: "boolean" }).notNull().default(true),
+  reelsEnabled: integer("reels_enabled", { mode: "boolean" }).notNull().default(true),
+  videosEnabled: integer("videos_enabled", { mode: "boolean" }).notNull().default(true),
+  podcastsEnabled: integer("podcasts_enabled", { mode: "boolean" }).notNull().default(true),
+  // Profilkopf: Bio (max. 300 Zeichen), Links als JSON-Liste (höchstens 2, nur validierte), Profilbild als Storage-Schlüssel.
+  bio: text("bio").notNull().default(""),
+  profileLinks: text("profile_links").notNull().default("[]"),
+  avatarKey: text("avatar_key"),
+  // KI-Zugang (MCP): Standard aus; aus = /mcp antwortet 404 und alle Schlüssel sind wirkungslos.
+  aiEnabled: integer("ai_enabled", { mode: "boolean" }).notNull().default(false),
   updatedAt: ts("updated_at").notNull(),
 });
 
@@ -282,3 +338,31 @@ export const note = sqliteTable(
   },
   (t) => [index("note_list_idx").on(t.ownerId, t.visibility, t.createdAt)],
 );
+
+// Aufrufe je Tweet und UTC-Tag; wie stat_daily ohne IP, User-Agent oder Hash. Entfällt per Cascade mit dem Tweet.
+export const noteStatDaily = sqliteTable(
+  "note_stat_daily",
+  {
+    noteId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.noteId, t.day] }), index("note_stat_daily_day_idx").on(t.day)],
+);
+
+export const backupTargets = ["local", "s3"] as const;
+
+// Genau eine Zeile (id = 1): Ziel der Sicherungen. secretEnc = AES-256-GCM (Schlüssel aus CONFIG_KEY), nie Klartext.
+export const backupTarget = sqliteTable("backup_target", {
+  id: integer("id").primaryKey(),
+  target: text("target", { enum: backupTargets }).notNull().default("local"),
+  endpoint: text("endpoint").notNull().default(""),
+  region: text("region").notNull().default("us-east-1"),
+  bucket: text("bucket").notNull().default(""),
+  prefix: text("prefix").notNull().default(""),
+  accessKey: text("access_key").notNull().default(""),
+  secretEnc: text("secret_enc").notNull().default(""),
+  updatedAt: ts("updated_at").notNull(),
+});

@@ -10,6 +10,7 @@ export const env: AppEnv = {
   METRICS_TOKEN: "metrics-token-1234567",
   SETUP_TOKEN: "setup-token-1234567",
   SESSION_SECRET: "session-secret-1234567",
+  CONFIG_KEY: "config-key-1234567890",
   APP_URL: `${ORIGIN}/`,
   COOKIE_SECURE: true,
   DATA_DIR: mkdtempSync(join(tmpdir(), "hy-data-")),

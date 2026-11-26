@@ -71,3 +71,7 @@ release-please, v1.0.0 nach M3, Betrieb über saas-instant (Instanz-Vertrag).
   Test-Server (Ports 4321, 8080, 3001) hinterher beenden. `pnpm start` des Nutzers in
   `apps/api` nicht anfassen.
 - Commits: Conventional Commits.
+
+## KI-Zugang (MCP)
+
+Implementiert (Migration 0009, `apps/api/src/mcp/`), Standard aus, siehe `docs/de/mcp.md`. Web-Oberfläche (Reiter KI-Zugang, Entwurfsfilter, Dashboard-Karte) steht noch aus.

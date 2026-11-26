@@ -13,7 +13,7 @@ export default tseslint.config(
       "demo/.data/",
       "demo/.run/",
       "packages/db/drizzle/",
-      "docs/design/prototype/", // Browser-Prototyp ohne Build, kein Produktcode
+      "docs/design/**", // Browser-Mockups (prototype, prototype-m5) ohne Build, kein Produktcode
     ],
   },
   js.configs.recommended,

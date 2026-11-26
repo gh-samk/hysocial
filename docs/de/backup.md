@@ -15,13 +15,24 @@ Für einen Umzug oder als zusätzliche, lesbare Sicherung der Inhalte gibt es de
 
 ## Automatisches Datenbank-Backup
 
-- Der Worker prüft beim Start und danach stündlich, ob die neueste Sicherung älter als 23 Stunden ist, und legt dann eine neue an. Praktisch also täglich.
+- Der Worker prüft beim Start und danach stündlich, ob die neueste Sicherung **des eingestellten Ziels** älter als 23 Stunden ist, und legt dann eine neue an. Praktisch also täglich.
 - Verfahren: `VACUUM INTO` in eine `.partial`-Datei, Prüfung mit `PRAGMA integrity_check`, Umbenennen in `hysocial-<UTC-Zeit mit Millisekunden>.db`, Rechte `0600`. Bei einem Fehler bleibt keine halbe Datei zurück.
-- Rotation: die neuesten `BACKUP_KEEP` Dateien bleiben (Standard 7). `0` schaltet die automatischen Backups aus. Fremde Dateien im Ordner fasst die Rotation nicht an.
+- Rotation: die neuesten `BACKUP_KEEP` Dateien bleiben (Standard 7), je Ort. `0` schaltet die automatischen Backups aus. Fremde Dateien im Ordner bzw. unter dem S3-Präfix fasst die Rotation nicht an.
 - `backups/status.json` hält den letzten Lauf fest. Die Verwaltung zeigt unter "Daten" Zeitpunkt, Größe und Anzahl.
 - Manuell: Schaltfläche "Jetzt sichern" in der Verwaltung oder `docker compose exec worker ./node_modules/.bin/tsx src/backup-cli.ts`.
 - Das Backup liegt im Volume `data`, also auf derselben Platte wie die Daten. Es schützt vor Fehlbedienung, **nicht vor Plattenverlust**. Hole die Dateien regelmäßig auf anderen Speicher. Als Option für laufende Replikation eignet sich Litestream; es ist nicht eingebaut.
-- Ein Backup enthält Passwort-Hashes und Passkey-Schlüssel. Es gibt bewusst keinen Download über das Web. Behandle die Dateien wie ein Passwort.
+- Ein Backup enthält Passwort-Hashes und Passkey-Schlüssel. Der Download in der Verwaltung verlangt wie der Export das Passwort. Behandle die Dateien wie ein Passwort.
+
+## Speicherort: Server oder S3
+
+In der Verwaltung (Daten, Sicherungen, "Speicherort") stellst du ein, ob neue Sicherungen auf dem Server (Standard) oder in einem S3-kompatiblen Speicher landen: Endpunkt, Region, Bucket, Pfad-Präfix (optional), Access Key und Secret.
+
+- Speichern geht nur nach erfolgreichem "Verbindung testen" mit genau diesen Werten (Probeobjekt schreiben, lesen, löschen) und verlangt das Passwort. Fehler werden nur grob benannt: `dns`, `auth`, `bucket`, `forbidden`, `other`; Meldungen des Anbieters werden nie weitergegeben.
+- Das Secret wird mit AES-256-GCM verschlüsselt in der Datenbank abgelegt. Der Schlüssel stammt aus `CONFIG_KEY`: **ändere `CONFIG_KEY` nicht**, sonst lässt sich das Secret nicht mehr lesen (dann neu eingeben). Es wird nie angezeigt, nie in Antworten, Logs oder Export ausgegeben. Die Datenbank-Backups enthalten es verschlüsselt.
+- Endpunkte: nur `http`/`https`, ohne Zugangsdaten in der Adresse. Adressen in privaten Netzen (Loopback, `10.x`, `192.168.x`, Link-Local, Docker-Netz) werden abgelehnt, auch wenn ein Name dorthin zeigt. Für ein MinIO im eigenen Netz setze `BACKUP_S3_ALLOW_PRIVATE=true` in der `.env`.
+- Ein Wechsel des Ziels verschiebt vorhandene Sicherungen nicht. Die Liste zeigt beide Orte; Download und Löschen funktionieren je Ort. Aufbewahrung gilt je Ort.
+- Scheitert eine Sicherung auf S3, steht in `backups/status.json` ein Fehlercode (`s3_dns`, `s3_auth`, `s3_bucket`, `s3_forbidden`, `s3_other`) und der Worker versucht es nach einer Stunde erneut.
+- Sicherungen enthalten alle Daten: schalte die Verschlüsselung beim Anbieter ein.
 
 Den Backup-Ordner auf den Host kopieren:
 

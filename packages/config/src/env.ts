@@ -31,6 +31,8 @@ const schema = z
     MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(102_400).default(4096),
     MAX_IMPORT_MB: z.coerce.number().int().min(1).max(1_048_576).default(20_480),
     BACKUP_KEEP: z.coerce.number().int().min(0).max(365).default(7),
+    // Sicherungsziel S3: Endpunkte in privaten Netzen (z. B. MinIO im Docker-Netz) nur auf ausdrücklichen Wunsch.
+    BACKUP_S3_ALLOW_PRIVATE: bool.default(false),
   })
   // SMTP ganz oder gar nicht: ein halbes Setup würde den Mail-Reset still abschalten.
   .superRefine((v, ctx) => {
