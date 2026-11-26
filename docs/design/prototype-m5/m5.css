@@ -4247,3 +4247,53 @@ input.range {
     min-height: 5.5rem;
   }
 }
+
+pre.code {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: var(--text-sm) / var(--leading-body) var(--font-mono);
+  white-space: pre;
+}
+code.tool {
+  font: var(--text-xs) var(--font-mono);
+  color: var(--text);
+}
+
+.stack4 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stack4 > pre.code {
+  max-width: 100%;
+}
+.panel-head {
+  flex-wrap: wrap;
+}
+.copyfield {
+  flex-wrap: wrap;
+}
+.copyfield .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.thw {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+.aib {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-sm);
+}
