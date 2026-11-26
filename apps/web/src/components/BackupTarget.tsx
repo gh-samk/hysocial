@@ -184,7 +184,6 @@ export default function BackupTarget({ t, csrf, initial, guard, onSaved }: Props
           : t("backupLoc.saveError"),
       });
     };
-    if (toLocal) return void run().then(done);
     guard({
       title: t("backupLoc.reauthTitle"),
       body: t("backupLoc.reauthBody"),

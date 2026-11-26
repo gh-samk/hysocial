@@ -1295,6 +1295,7 @@
     "s3Error": "Der S3-Speicher ist gerade nicht erreichbar ({reason}). Gezeigt werden nur die Sicherungen auf diesem Server.",
     "deleteTitle": "Sicherung löschen?",
     "deleteBody": "Die Sicherung vom {date} ({place}) wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteReauthBody": "Eine gelöschte Sicherung lässt sich nicht wiederherstellen. Bestätige das Löschen mit deinem Passwort.",
     "deleteConfirm": "Sicherung löschen",
     "deleted": "Sicherung gelöscht.",
     "deleteError": "Die Sicherung konnte nicht gelöscht werden.",

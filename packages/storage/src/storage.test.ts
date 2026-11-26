@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { S3Client } from "@aws-sdk/client-s3";
 import { describe, expect, it, vi } from "vitest";
+import { s3Objects } from "./objects.ts";
 import { createStorage, localStorage, s3Storage, storageKey } from "./index.ts";
 
 const ID = "123e4567-e89b-42d3-a456-426614174000";
@@ -134,5 +135,31 @@ describe("createStorage", () => {
         S3_SECRET_KEY: "s",
       }).presignGet,
     ).toBeDefined();
+  });
+});
+
+describe("s3Objects.list", () => {
+  it("bricht bei endlos abgeschnittenen Seiten ab statt den Speicher zu füllen", async () => {
+    const send = vi.fn(async () => ({
+      Contents: [{ Key: "a", Size: 1 }],
+      IsTruncated: true,
+      NextContinuationToken: "t",
+    }));
+    await expect(s3Objects({ send } as never, "b").list("p/")).rejects.toThrow("list_too_long");
+    expect(send).toHaveBeenCalledTimes(100);
+  });
+  it("liest mehrere Seiten bis IsTruncated endet", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "a" }],
+        IsTruncated: true,
+        NextContinuationToken: "t",
+      })
+      .mockResolvedValueOnce({ Contents: [{ Key: "b", Size: 2 }] });
+    expect(await s3Objects({ send } as never, "b").list("")).toEqual([
+      { key: "a", size: 0 },
+      { key: "b", size: 2 },
+    ]);
   });
 });

@@ -93,7 +93,7 @@ else
     } >.env
     chmod 600 .env
     created=1
-    say ".env angelegt (Rechte 0600). Bitte getrennt vom Server sichern: Ohne SESSION_SECRET ist eine Wiederherstellung unvollständig (CONFIG_KEY ist in dieser Version Pflicht, wird aber nicht verwendet)."
+    say ".env angelegt (Rechte 0600). Bitte getrennt vom Server sichern: Ohne SESSION_SECRET ist eine Wiederherstellung unvollständig (CONFIG_KEY verschlüsselt das S3-Secret der Sicherungen; ohne ihn muss es neu eingegeben werden)."
   fi
 fi
 

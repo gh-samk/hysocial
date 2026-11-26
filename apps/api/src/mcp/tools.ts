@@ -29,7 +29,6 @@ import { ToolError } from "./errors.ts";
 import type { AiToken } from "./tokens.ts";
 import {
   checkMeta,
-  checkQuota,
   SMALL_MAX_BYTES,
   uploadFinish,
   uploadSmall,
@@ -56,6 +55,7 @@ export type Tool = {
 };
 
 const MAX_COLLECTION_ITEMS = 500;
+const MAX_COLLECTIONS = 500; // Obergrenze je Besitzer für create_collection, damit die Listen ohne Seiten klein bleiben
 const PAGE_MAX = 50;
 
 const id = z.string().regex(UUID);
@@ -100,6 +100,7 @@ const noteView = (n: typeof note.$inferSelect) => ({
   createdAt: iso(n.createdAt),
 });
 
+// Veröffentlichen beendet den KI-Entwurf dauerhaft (createdVia wird "user"), spätere Privatstellung macht ihn nicht wieder änderbar.
 const isAiDraft = (m: Media) => m.createdVia === "ai" && m.visibility === "private";
 
 function tool<S extends z.ZodType>(
@@ -521,7 +522,6 @@ export const TOOLS: Tool[] = [
     (a, c) => {
       const body = normalizeNote(a.text);
       if (!body) throw new ToolError("invalid_arguments");
-      checkQuota(c.db, c.token);
       const now = new Date();
       const row = c.db
         .insert(note)
@@ -557,6 +557,12 @@ export const TOOLS: Tool[] = [
       description: z.string().trim().max(5000).optional(),
     }),
     (a, c) => {
+      const have = c.db
+        .select({ n: sql<number>`count(*)` })
+        .from(collection)
+        .where(eq(collection.ownerId, c.token.ownerId))
+        .get()!.n;
+      if (have >= MAX_COLLECTIONS) throw new ToolError("collection_limit", true);
       const now = new Date();
       const row = c.db
         .insert(collection)
@@ -674,7 +680,11 @@ export const TOOLS: Tool[] = [
       if (m.visibility === "password") throw new ToolError("password_protected", true);
       c.db.transaction((tx) => {
         tx.update(media)
-          .set({ visibility: a.visibility, updatedAt: new Date() })
+          .set({
+            visibility: a.visibility,
+            ...(a.visibility !== "private" && { createdVia: "user" as const }),
+            updatedAt: new Date(),
+          })
           .where(eq(media.id, m.id))
           .run();
         reindexMedia(tx, m.id);

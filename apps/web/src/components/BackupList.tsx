@@ -77,8 +77,6 @@ export default function BackupList({ t, locale, csrf, guard }: Props) {
   const [note, setNote] = useState<{ kind: "success" | "danger"; text: string } | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [ask, setAsk] = useState<BackupRow | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const slow = useSlow(state === "loading");
 
   const load = useCallback(async () => {
@@ -158,17 +156,24 @@ export default function BackupList({ t, locale, csrf, guard }: Props) {
     });
   }
 
-  async function remove() {
+  /** Nach der Rückfrage verlangt die API wie beim Download das Passwort (Zwischenabfrage über guard). */
+  function remove() {
     if (!ask) return;
-    setDeleting(true);
-    setDeleteError(null);
-    const r = await post(urlOf(ask), undefined, csrf, "DELETE");
-    setDeleting(false);
-    if (r.status === 401) return toLogin();
-    if (r.status !== 204) return setDeleteError(t("backupLoc.deleteError"));
+    const b = ask;
     setAsk(null);
-    setNote({ kind: "success", text: t("backupLoc.deleted") });
-    void load();
+    setNote(null);
+    guard({
+      title: t("backupLoc.deleteTitle"),
+      body: t("backupLoc.deleteReauthBody"),
+      cancel: () => undefined,
+      action: (pw) => post(urlOf(b), undefined, csrf, "DELETE", { headers: reauthHeaders(pw) }),
+      done: (r) => {
+        if (r.status === 401) return toLogin();
+        if (r.status !== 204) return setNote({ kind: "danger", text: t("backupLoc.deleteError") });
+        setNote({ kind: "success", text: t("backupLoc.deleted") });
+        void load();
+      },
+    });
   }
 
   const rows = backupRows(data?.items ?? []);
@@ -281,7 +286,7 @@ export default function BackupList({ t, locale, csrf, guard }: Props) {
                           b={b}
                           busy={downloading === b.id + b.location}
                           onDownload={download}
-                          onDelete={(x) => (setDeleteError(null), setAsk(x))}
+                          onDelete={setAsk}
                         />
                       </td>
                     </tr>
@@ -302,7 +307,7 @@ export default function BackupList({ t, locale, csrf, guard }: Props) {
                       b={b}
                       busy={downloading === b.id + b.location}
                       onDownload={download}
-                      onDelete={(x) => (setDeleteError(null), setAsk(x))}
+                      onDelete={setAsk}
                     />
                   </div>
                   <div className="pillrow">
@@ -334,10 +339,9 @@ export default function BackupList({ t, locale, csrf, guard }: Props) {
         confirmLabel={t("backupLoc.deleteConfirm")}
         cancelLabel={t("reauth.cancel")}
         busyLabel={t("backupLoc.delete")}
-        busy={deleting}
-        error={deleteError}
+        busy={false}
         onCancel={() => setAsk(null)}
-        onConfirm={() => void remove()}
+        onConfirm={remove}
       />
     </section>
   );

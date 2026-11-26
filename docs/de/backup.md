@@ -30,7 +30,7 @@ In der Verwaltung (Daten, Sicherungen, "Speicherort") stellst du ein, ob neue Si
 - Speichern geht nur nach erfolgreichem "Verbindung testen" mit genau diesen Werten (Probeobjekt schreiben, lesen, löschen) und verlangt das Passwort. Fehler werden nur grob benannt: `dns`, `auth`, `bucket`, `forbidden`, `other`; Meldungen des Anbieters werden nie weitergegeben.
 - Das Secret wird mit AES-256-GCM verschlüsselt in der Datenbank abgelegt. Der Schlüssel stammt aus `CONFIG_KEY`: **ändere `CONFIG_KEY` nicht**, sonst lässt sich das Secret nicht mehr lesen (dann neu eingeben). Es wird nie angezeigt, nie in Antworten, Logs oder Export ausgegeben. Die Datenbank-Backups enthalten es verschlüsselt.
 - Endpunkte: nur `http`/`https`, ohne Zugangsdaten in der Adresse. Adressen in privaten Netzen (Loopback, `10.x`, `192.168.x`, Link-Local, Docker-Netz) werden abgelehnt, auch wenn ein Name dorthin zeigt. Für ein MinIO im eigenen Netz setze `BACKUP_S3_ALLOW_PRIVATE=true` in der `.env`.
-- Ein Wechsel des Ziels verschiebt vorhandene Sicherungen nicht. Die Liste zeigt beide Orte; Download und Löschen funktionieren je Ort. Aufbewahrung gilt je Ort.
+- Ein Wechsel des Ziels verschiebt vorhandene Sicherungen nicht. Die Liste zeigt beide Orte; Download und Löschen funktionieren je Ort. Aufbewahrung gilt je Ort. Löschen einer Sicherung und das Zurückstellen des Ziels auf "Server" verlangen wie der Download das Passwort.
 - Scheitert eine Sicherung auf S3, steht in `backups/status.json` ein Fehlercode (`s3_dns`, `s3_auth`, `s3_bucket`, `s3_forbidden`, `s3_other`) und der Worker versucht es nach einer Stunde erneut.
 - Sicherungen enthalten alle Daten: schalte die Verschlüsselung beim Anbieter ein.
 
@@ -71,4 +71,4 @@ Die Sitzungen aus dem Backup gelten weiter, bis sie ablaufen (14 Tage). Wer sich
 
 ## Verlust der `.env`
 
-Ohne `SESSION_SECRET` lassen sich signierte Datei-Links und Passwortfreigaben nicht mehr prüfen; mit einem neuen Wert gelten sie neu (alte Freigaben verfallen). `CONFIG_KEY` wird in dieser Version nicht verwendet. `SETUP_TOKEN` ist nach der Einrichtung bedeutungslos. Neue Werte erzeugst du mit `openssl rand -hex 32`.
+Ohne `SESSION_SECRET` lassen sich signierte Datei-Links und Passwortfreigaben nicht mehr prüfen; mit einem neuen Wert gelten sie neu (alte Freigaben verfallen). `CONFIG_KEY` verschlüsselt das S3-Secret des Sicherungsziels: sichere ihn mit der `.env`; ohne ihn musst du das Secret neu eingeben. `SETUP_TOKEN` ist nach der Einrichtung bedeutungslos. Neue Werte erzeugst du mit `openssl rand -hex 32`.

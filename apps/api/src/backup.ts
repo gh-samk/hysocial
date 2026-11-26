@@ -114,7 +114,7 @@ export function backupRoutes(
     if (!cfg) return null;
     const ep = await checkEndpoint(cfg.endpoint, allowPrivate);
     return ep.ok
-      ? { cfg, store: make({ ...cfg, endpoint: ep.endpoint }, true) }
+      ? { cfg, store: make({ ...cfg, endpoint: ep.endpoint }, true, allowPrivate) }
       : { error: ep.error };
   }
 
@@ -185,6 +185,8 @@ export function backupRoutes(
   });
 
   r.delete("/backups/:location/:stamp", authed, async (c) => {
+    const refused = await gate(c);
+    if (refused) return refused;
     const t = addressed(c.req.param("location"), c.req.param("stamp"));
     if (!t) return gone(c);
     if (t.location === "server") {
@@ -237,7 +239,9 @@ export function backupRoutes(
   }
 
   const probe = async (cfg: S3Settings, dns: boolean) =>
-    dns ? ({ ok: false, reason: "dns" } as const) : testStore(make(cfg, true), cfg.prefix);
+    dns
+      ? ({ ok: false, reason: "dns" } as const)
+      : testStore(make(cfg, true, allowPrivate), cfg.prefix);
 
   r.post("/settings/backup/test", authed, async (c) => {
     const body = await parse(c, testBody);
@@ -260,13 +264,13 @@ export function backupRoutes(
         .run();
     };
     // Zurück auf den Server: die S3-Angaben bleiben gespeichert (die Liste zeigt dort vorhandene Sicherungen weiter).
+    // Jede Änderung des Ziels (auch zurück auf den Server) braucht wie Export und Import eine Bestätigung mit dem Passwort.
+    const refused = await gate(c);
+    if (refused) return refused;
     if (body.target === "local") {
       save({ target: "local" });
       return c.json(targetView(loadTarget(db)), 200, NO_STORE);
     }
-    // Ein neues Ziel für alle Daten braucht wie Export und Import eine Bestätigung mit dem Passwort.
-    const refused = await gate(c);
-    if (refused) return refused;
     const r1 = await resolve(c, body);
     if ("res" in r1) return r1.res;
     const limited = claim(c, db, [["backup:test", TESTS_PER_MINUTE]], 60_000);

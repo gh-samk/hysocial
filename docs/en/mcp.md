@@ -76,6 +76,6 @@ Generic: URL plus a Bearer header.
 - DNS rebinding protection: `Origin` must be absent or equal `APP_URL`, `Host` must match `APP_URL`. No CORS.
 - Rate limit: 60 calls per minute per key (429 with `Retry-After`), plus failed attempts per IP.
 - Responses contain instance content as data only. This does not protect against an agent that mistakes foreign text for an instruction: use the lowest level that works.
-- Activity log: the last 20 actions in the admin (time, key, tool, result, type and size, never contents), kept for 90 days.
+- Activity log: the last 20 actions in the admin (time, key, tool, result, type and size, never contents), kept for 90 days. Plain read calls are not logged individually.
 - Keys are not in the export. Database backups contain their hashes.
 - `/mcp` must be reachable from the internet (Caddy forwards it to the API). If you do not use it, leave the switch off.

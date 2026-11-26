@@ -651,6 +651,7 @@ describe("Import", () => {
     };
     const first = mk("Grüße 😀\nzwei", "public");
     mk("heimlich", "private");
+    s.db.update(note).set({ createdVia: "ai" }).where(eq(note.body, "heimlich")).run();
     s.db
       .insert(instanceProfile)
       .values({
@@ -674,7 +675,11 @@ describe("Import", () => {
       visibility: "public",
       ownerId: plain.ownerId,
     });
-    expect(rows.find((n) => n.body === "heimlich")!.visibility).toBe("private");
+    expect(rows.find((n) => n.body === "heimlich")).toMatchObject({
+      visibility: "private",
+      createdVia: "ai",
+    });
+    expect(rows.find((n) => n.publicId === first)!.createdVia).toBe("user");
     expect(rows[0]!.createdAt.getTime()).toBe(at.getTime());
     expect(plain.db.select().from(instanceProfile).all()).toHaveLength(0);
 

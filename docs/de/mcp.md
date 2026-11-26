@@ -76,6 +76,6 @@ Generisch: URL plus Bearer-Kopfzeile.
 - Schutz gegen DNS-Rebinding: `Origin` muss fehlen oder `APP_URL` entsprechen, `Host` muss zu `APP_URL` passen. Kein CORS.
 - Rate-Limit: 60 Aufrufe pro Minute je Schlüssel (429 mit `Retry-After`), außerdem Fehlversuche je IP.
 - Antworten enthalten Inhalte der Instanz nur als Daten. Das schützt nicht vor einem Agenten, der fremden Text für eine Anweisung hält: nutze die niedrigste Stufe, die reicht.
-- Aktivitätsprotokoll: die letzten 20 Aktionen in der Verwaltung (Zeit, Schlüssel, Werkzeug, Ergebnis, Art und Größe, nie Inhalte), 90 Tage Aufbewahrung.
+- Aktivitätsprotokoll: die letzten 20 Aktionen in der Verwaltung (Zeit, Schlüssel, Werkzeug, Ergebnis, Art und Größe, nie Inhalte), 90 Tage Aufbewahrung. Reine Leseaufrufe werden nicht einzeln protokolliert.
 - Schlüssel stehen nicht im Export. Datenbank-Backups enthalten ihre Hashes.
 - `/mcp` muss vom Internet erreichbar sein (Caddy reicht es an die API). Wer sie nicht nutzt, lässt den Schalter aus.
