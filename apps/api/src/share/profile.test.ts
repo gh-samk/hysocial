@@ -41,16 +41,23 @@ describe("Instanzprofil", () => {
       [
         "author",
         "autoplay",
+        "avatarUrl",
+        "bio",
         "category",
         "coverUrl",
         "description",
         "embedOrigins",
         "embedPolicy",
         "explicit",
+        "imagesEnabled",
         "language",
+        "links",
         "notesEnabled",
+        "podcastsEnabled",
+        "reelsEnabled",
         "theme",
         "title",
+        "videosEnabled",
       ].sort(),
     );
     expect(JSON.stringify(pub)).not.toMatch(/sam@example|owner|email/i);

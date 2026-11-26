@@ -15,7 +15,7 @@ import type { Db } from "./index.ts";
 
 // Nur Dateien in genau diesem Format gehören uns: Rotation und Liste fassen nichts anderes an.
 // Millisekunden sind optional: ältere Sicherungen (ohne) bleiben les- und rotierbar.
-const NAME = /^hysocial-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})?Z\.db$/;
+export const BACKUP_NAME = /^hysocial-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})?Z\.db$/;
 const LOCK = "backup.lock";
 const STALE_LOCK_MS = 3600_000;
 export const BACKUP_DUE_MS = 23 * 3600_000;
@@ -38,7 +38,7 @@ export const backupName = (now: Date) => `hysocial-${now.toISOString().replace(/
 
 /** Zeitpunkt aus dem Dateinamen; null bei fremden Namen. */
 export function backupTime(name: string): Date | null {
-  const m = NAME.exec(name);
+  const m = BACKUP_NAME.exec(name);
   return m
     ? new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!, +(m[7] ?? 0)))
     : null;
@@ -51,7 +51,7 @@ const byTime = (a: string, b: string) => backupTime(a)!.getTime() - backupTime(b
 export function expired(names: string[], keep: number): string[] {
   if (keep < 1) return [];
   return names
-    .filter((n) => NAME.test(n))
+    .filter((n) => BACKUP_NAME.test(n))
     .sort(byTime)
     .reverse()
     .slice(keep);
@@ -59,27 +59,35 @@ export function expired(names: string[], keep: number): string[] {
 
 const names = (dir: string) => {
   try {
-    return readdirSync(dir).filter((n) => NAME.test(n));
+    return readdirSync(dir).filter((n) => BACKUP_NAME.test(n));
   } catch {
     return [];
   }
 };
 
-/** Vorhandene Sicherungen, neueste zuerst; ohne Dateinamen, damit nichts davon nach außen gelangt. */
-export function listBackups(dir: string): BackupItem[] {
+/** Wie listBackups, aber mit Dateiname (für Download und Löschen über die Kennung; nie nach außen geben). */
+export function listBackupFiles(dir: string): (BackupItem & { name: string })[] {
   return names(dir)
     .sort(byTime)
     .reverse()
     .flatMap((n) => {
       try {
         return [
-          { createdAt: backupTime(n)!.toISOString(), sizeBytes: statSync(join(dir, n)).size },
+          {
+            name: n,
+            createdAt: backupTime(n)!.toISOString(),
+            sizeBytes: statSync(join(dir, n)).size,
+          },
         ];
       } catch {
         return []; // zwischen Listing und stat rotiert
       }
     });
 }
+
+/** Vorhandene Sicherungen, neueste zuerst; ohne Dateinamen, damit nichts davon nach außen gelangt. */
+export const listBackups = (dir: string): BackupItem[] =>
+  listBackupFiles(dir).map(({ createdAt, sizeBytes }) => ({ createdAt, sizeBytes }));
 
 export function readStatus(dir: string): BackupStatus | null {
   try {
@@ -95,7 +103,8 @@ export function backupDue(dir: string, now = new Date()) {
   return !newest || now.getTime() - backupTime(newest)!.getTime() >= BACKUP_DUE_MS;
 }
 
-function writeStatus(dir: string, s: BackupStatus) {
+export function writeStatus(dir: string, s: BackupStatus) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
   const tmp = join(dir, `status.json.${process.pid}.tmp`);
   writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
   renameSync(tmp, join(dir, "status.json"));

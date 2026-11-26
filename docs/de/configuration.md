@@ -10,7 +10,7 @@ Alles läuft über Umgebungsvariablen aus der `.env` (Vorlage: [`.env.example`](
 | `SETUP_TOKEN`    | -        | Einmal-Token für `/setup?token=...`. Mindestens 16 Zeichen. Verbraucht sich mit der Einrichtung.                                                                                                       |
 | `METRICS_TOKEN`  | -        | Bearer-Token für `GET /api/metrics`. Mindestens 16 Zeichen.                                                                                                                                            |
 | `SESSION_SECRET` | -        | Mindestens 16 Zeichen. Signiert CSRF-Token, Datei-Links, Passwortfreigaben und den internen Zählaufruf. Ändern macht diese ungültig. Bei einer Wiederherstellung denselben Wert behalten.              |
-| `CONFIG_KEY`     | -        | Mindestens 16 Zeichen. In dieser Version nur auf Länge geprüft, im Code nicht verwendet. Trotzdem setzen, sichern und nicht ändern.                                                                    |
+| `CONFIG_KEY`     | -        | Mindestens 16 Zeichen. Verschlüsselt das S3-Secret des Sicherungsziels (AES-256-GCM). Setzen, sichern und nicht ändern, sonst muss das Secret neu eingegeben werden.                                  |
 
 ## Allgemein
 
@@ -48,6 +48,7 @@ Ohne SMTP gibt es keinen Passwort-Reset per Mail (Wiederherstellungscodes bleibe
 | --------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
 | `MAX_IMPORT_MB` | `20480`  | Größtes Import-Archiv in MiB (1 bis 1048576). Auch das Caddy-Limit für `/api/import`.                |
 | `BACKUP_KEEP`   | `7`      | Anzahl aufbewahrter Datenbank-Backups (0 bis 365). `0` schaltet die automatischen Backups und "Jetzt sichern" ab. |
+| `BACKUP_S3_ALLOW_PRIVATE` | `false` | Erlaubt für das S3-Sicherungsziel Endpunkte in privaten Netzen (z. B. MinIO im Docker-Netz). |
 
 ## Nicht in `env.ts`
 

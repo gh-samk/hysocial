@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Reverse-Proxy (Caddy-Ersatz) ----------
 
-/** /api an die API, alles andere an Astro; hängt X-Forwarded-For an, puffert nichts (Streams durchgereicht). */
+/** /api und /mcp an die API, alles andere an Astro; hängt X-Forwarded-For an, puffert nichts (Streams durchgereicht). */
 function runProxy() {
   const [port, apiPort, webPort] = ["PROXY_PORT", "API_PORT", "WEB_PORT"].map((k) =>
     Number(process.env[k]),
@@ -53,7 +53,7 @@ function runProxy() {
       const up = http.request(
         {
           host: "127.0.0.1",
-          port: url.startsWith("/api/") ? apiPort : webPort,
+          port: url.startsWith("/api/") || /^\/mcp(\/|$)/.test(url) ? apiPort : webPort,
           method: req.method,
           path: url,
           headers: {

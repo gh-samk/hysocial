@@ -14,6 +14,7 @@ import { PUBLIC_ID, publicId } from "./media/domain.ts";
 import { mediaViews, UUID, type Vars } from "./media/shared.ts";
 import type { MediaRoutesEnv } from "./media/routes.ts";
 import { collectionShows } from "./share/domain.ts";
+import { enabledTypes } from "./share/profile.ts";
 
 const PAGE = 24;
 const MAX_ITEMS = 500;
@@ -199,6 +200,7 @@ export function collectionRoutes(env: MediaRoutesEnv, db: Db) {
     and(
       eq(collectionItem.collectionId, col.id),
       eq(media.status, "ready"),
+      inArray(media.type, enabledTypes(db)),
       inArray(media.visibility, shown(col.visibility)),
     );
 

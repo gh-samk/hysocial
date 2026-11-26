@@ -1,14 +1,14 @@
 import { randomBytes } from "node:crypto";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import { Readable } from "node:stream";
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { ArchiveError } from "@hysocial/archive";
 import type { Env } from "@hysocial/config";
 import type { Db } from "@hysocial/db";
 import type { Storage } from "@hysocial/storage";
 import { claim } from "../http.ts";
-import type { createReauth, AuthVars } from "../reauth.ts";
+import { headerReauth, type createReauth, type AuthVars } from "../reauth.ts";
 import { csrfValid, currentSession, type SessionEnv } from "../session.ts";
 import type { UploadsEnv } from "../uploads.ts";
 import { exportArchive, missingOriginal } from "./export.ts";
@@ -84,17 +84,7 @@ export function opsRoutes(
     c.set("sessionId", s.id);
     await next();
   });
-  // Header tragen nur Latin-1: der Client sendet das Passwort UTF-8-percent-kodiert. Ungültige Kodierung = 403, nie 500.
-  const gate = (c: Context<AuthVars>) => {
-    const raw = c.req.header("x-reauth-password");
-    let p: string | undefined;
-    try {
-      p = raw ? decodeURIComponent(raw) : undefined;
-    } catch {
-      return c.json({ error: "reauth" }, 403);
-    }
-    return reauth(c, p && p.length <= 256 ? p : undefined);
-  };
+  const gate = headerReauth(reauth);
 
   r.post("/export/ticket", authed, async (c) => {
     const refused = await gate(c);
@@ -158,6 +148,7 @@ export function opsRoutes(
         maxFileBytes: env.MAX_UPLOAD_MB * MB,
         maxTotalBytes,
         applySettings: c.req.query("settings") === "1",
+        storage,
       });
       return c.json(report, 201, NO_STORE);
     } catch (e) {

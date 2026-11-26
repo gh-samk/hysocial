@@ -35,6 +35,16 @@
 			flush_interval -1
 		}
 	}
+	# KI-Zugang (MCP): öffentlich erreichbar, aber die API antwortet 404 ohne Freigabe und 401 ohne gültigen Schlüssel.
+	# Der Upload-PUT darf so groß sein wie ein normaler Upload (MAX_UPLOAD_MB), nicht puffern.
+	handle /mcp* {
+		request_body {
+			max_size {$MAX_UPLOAD_MB:4096}MiB
+		}
+		reverse_proxy app:3001 {
+			flush_interval -1
+		}
+	}
 	handle /api/* {
 		reverse_proxy app:3001
 	}

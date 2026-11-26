@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { buffer } from "node:stream/consumers";
 import { and, asc, eq } from "drizzle-orm";
 import {
   ArchiveError,
   manifestEntry,
+  MAX_POSTER_B64,
   README_NAME,
   writeArchive,
   type TarFile,
@@ -31,6 +33,8 @@ English: manifest.json describes all media, short notes, collections and setting
 Posts protected by a password are exported as "private" (the password is never exported). Credentials,
 sessions and statistics are not included. Import: HySocial, Admin, Data.
 `;
+
+const MAX_POSTER_TOTAL_B64 = 8 * 1024 * 1024;
 
 const hashStream = async (stream: AsyncIterable<Uint8Array>) => {
   const h = createHash("sha256");
@@ -64,6 +68,7 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
     .map((m) => ({ publicId: m.publicId, reason: m.status as "processing" | "failed" }));
 
   const exported = [];
+  let posterB64Total = 0;
   for (const m of ready) {
     const f = db
       .select()
@@ -74,8 +79,25 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
     const got = f && (await storage.get(f.storageKey));
     if (!f || !got) throw new ArchiveError("truncated", `Original fehlt: ${m.publicId}`);
     const ext = f.storageKey.slice(f.storageKey.lastIndexOf(".") + 1);
+    // Eigenes Titelbild als Base64 im Manifest; Gesamtgrenze, damit das Manifest unter seinem Limit bleibt.
+    // shortcut: darüber hinaus fällt ein Titelbild beim Import auf "automatisch" zurück; bei Bedarf als Archivdatei ablegen.
+    let poster: string | undefined;
+    if (m.posterSource === "custom" && posterB64Total < MAX_POSTER_TOTAL_B64) {
+      const pf = db
+        .select()
+        .from(mediaFile)
+        .where(and(eq(mediaFile.mediaId, m.id), eq(mediaFile.variant, "poster")))
+        .get();
+      const pg = pf && (await storage.get(pf.storageKey));
+      const b64 = pg && (await buffer(pg.stream)).toString("base64");
+      if (b64 && b64.length <= MAX_POSTER_B64) {
+        poster = b64;
+        posterB64Total += b64.length;
+      }
+    }
     exported.push({
       m,
+      poster,
       key: f.storageKey,
       mime: f.mime,
       size: got.size,
@@ -96,12 +118,15 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
     .orderBy(asc(collectionItem.collectionId), asc(collectionItem.position))
     .all();
 
+  const avatar = site.avatarKey ? await storage.get(site.avatarKey) : null;
+  const avatarB64 = avatar && (await buffer(avatar.stream)).toString("base64");
+
   yield manifestEntry({
     format: "hysocial-archive",
     version: 1,
     exportedAt: new Date().toISOString(),
     appVersion,
-    media: exported.map(({ m, mime, size, path, sha256 }) => ({
+    media: exported.map(({ m, poster, mime, size, path, sha256 }) => ({
       publicId: m.publicId,
       type: m.type,
       title: m.title,
@@ -111,7 +136,9 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
       season: m.season,
       episode: m.episode,
       explicit: m.explicit,
+      createdVia: m.createdVia,
       tags: tags.filter((t) => t.mediaId === m.id).map((t) => t.tag),
+      ...(poster && { posterSource: "custom" as const, poster }),
       file: { path, size, sha256, mime },
     })),
     skipped,
@@ -145,6 +172,13 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
           statsEnabled: site.statsEnabled,
           notesEnabled: site.notesEnabled,
           autoplay: site.autoplay,
+          imagesEnabled: site.imagesEnabled,
+          reelsEnabled: site.reelsEnabled,
+          videosEnabled: site.videosEnabled,
+          podcastsEnabled: site.podcastsEnabled,
+          bio: site.bio,
+          links: site.links,
+          ...(avatarB64 && { avatar: avatarB64 }),
         }
       : null,
   });

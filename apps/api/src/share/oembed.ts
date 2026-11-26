@@ -6,7 +6,7 @@ import { bad } from "../http.ts";
 import { canView, PUBLIC_ID } from "../media/domain.ts";
 import type { MediaRoutesEnv } from "../media/routes.ts";
 import { mediaViews } from "../media/shared.ts";
-import { loadSite } from "./profile.ts";
+import { enabledTypes, loadSite } from "./profile.ts";
 
 // Dieselben Maße wie EMBED_SIZE in apps/web/src/lib/share.ts (die API kennt das Web-Paket nicht).
 const SIZE = {
@@ -67,7 +67,7 @@ export function oembedRoutes(env: MediaRoutesEnv, db: Db) {
 
     const m = db.select().from(media).where(eq(media.publicId, id)).get();
     // Nur public/unlisted und fertig: ohne Besitzer und ohne Passwort-Freigabe.
-    if (!m || !canView(m, null, false)) return notFound(c);
+    if (!m || !canView(m, null, false) || !enabledTypes(db).includes(m.type)) return notFound(c);
 
     const { width, height } = fit(
       SIZE[m.type].width,

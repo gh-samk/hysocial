@@ -4,6 +4,7 @@ import { loadEnv } from "@hysocial/config";
 import {
   ensureSearchIndex,
   openDb,
+  purgeAi,
   purgePasswordResets,
   purgeRateLimit,
   purgeStats,
@@ -25,6 +26,7 @@ if (ensureSearchIndex(db)) console.log("Suchindex neu aufgebaut");
 purgeStats(db);
 purgeRateLimit(db);
 purgePasswordResets(db);
+purgeAi(db);
 serve(
   {
     fetch: createApp(env, db, { sendMail: smtpSender(env), storage: createStorage(env) }).fetch,

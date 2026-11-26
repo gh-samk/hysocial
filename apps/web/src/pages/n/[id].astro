@@ -4,7 +4,7 @@ import ShareButton from "../../components/ShareButton.tsx";
 import Base from "../../layouts/Base.astro";
 import { formatDate } from "../../lib/format.ts";
 import { noteSeo } from "../../lib/seo.ts";
-import { appOrigin, localeOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
+import { appOrigin, countView, localeOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
 
 /** Einzelner Gedanke. Unbekannt, privat und Bereich aus sehen gleich aus (neutrale 404); Link-Gedanken sind noindex. */
 const locale = localeOf(Astro);
@@ -16,7 +16,10 @@ const unavailable = !n && res.status !== 404; // API nicht erreichbar oder 5xx: 
 if (!n) {
   Astro.response.status = unavailable ? 503 : 404;
   Astro.response.headers.set("X-Robots-Tag", "noindex");
-} else if (n.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+} else {
+  if (n.visibility !== "public") Astro.response.headers.set("X-Robots-Tag", "noindex");
+  countView(Astro.request, Astro.params.id ?? "", "note"); // die API entscheidet (Besitzer, Bot, Schalter); kein Warten
+}
 const origin = siteOrigin();
 const seo = n && origin ? noteSeo({ ...n, visibility: n.visibility }, { origin, t, siteName }) : null;
 const date = n ? formatDate(n.createdAt, locale) : "";

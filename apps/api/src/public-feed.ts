@@ -5,7 +5,7 @@ import { media, mediaFile, mediaTag, mediaTypes, note, type Db } from "@hysocial
 import { bad } from "./http.ts";
 import type { MediaRoutesEnv } from "./media/routes.ts";
 import { decodeCursor, encodeCursor, mediaViews, PAGE } from "./media/shared.ts";
-import { loadSite, siteCover } from "./share/profile.ts";
+import { enabledTypes, loadSite, siteCover } from "./share/profile.ts";
 
 const KINDS = [...mediaTypes, "note"] as const;
 const query = z.object({
@@ -42,7 +42,8 @@ export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
     let cur = q.data.cursor === undefined ? undefined : decodeCursor(q.data.cursor);
     if (cur === null) return bad(c);
 
-    const types = mediaTypes.filter((t) => kinds.includes(t));
+    const on = enabledTypes(db);
+    const types = mediaTypes.filter((t) => kinds.includes(t) && on.includes(t));
     const withNotes = kinds.includes("note") && loadSite(db).notesEnabled;
     let inclusive = false;
     if (q.data.around && !cur) {

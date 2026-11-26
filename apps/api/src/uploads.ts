@@ -22,7 +22,7 @@ const fail = (status_code: number, body: string) => ({ status_code, body: `${bod
 export const uploadDir = (env: Pick<Env, "DATA_DIR">) => join(env.DATA_DIR, "tmp", "uploads");
 
 /** Anzeigename aus dem Dateinamen: nur Text für den Titel, nie ein Pfad. */
-const titleFrom = (filename: string) =>
+export const titleFrom = (filename: string) =>
   filename
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]/g, "")

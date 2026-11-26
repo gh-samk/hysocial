@@ -116,3 +116,18 @@ export function createReauth(db: Db, gate: AuthGate) {
     }
   };
 }
+
+/**
+ * Re-Auth mit dem Passwort aus dem Header x-reauth-password. Header tragen nur Latin-1: der Client sendet das Passwort
+ * UTF-8-percent-kodiert. Ungültige Kodierung = 403, nie 500.
+ */
+export const headerReauth = (reauth: ReturnType<typeof createReauth>) => (c: Context<AuthVars>) => {
+  const raw = c.req.header("x-reauth-password");
+  let p: string | undefined;
+  try {
+    p = raw ? decodeURIComponent(raw) : undefined;
+  } catch {
+    return c.json({ error: "reauth" }, 403);
+  }
+  return reauth(c, p && p.length <= 256 ? p : undefined);
+};

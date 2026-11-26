@@ -216,6 +216,7 @@ pnpm a11y          # axe-Prüfung und Tastaturdurchlauf gegen eine Testinstanz
 | Umzug und Archivformat                    | [Export und Import](docs/de/export-import.md)   | [Export and import](docs/en/export-import.md) |
 | Feeds, Einbetten, Suche                   | [Teilen](docs/de/sharing.md)                    | [Sharing](docs/en/sharing.md)                 |
 | Zähler, Cookies, Logs, Betreiberpflichten | [Statistik und Datenschutz](docs/de/privacy.md) | [Statistics and privacy](docs/en/privacy.md)  |
+| KI-Agenten per MCP (Standard aus)         | [KI-Zugang](docs/de/mcp.md)                     | [AI access](docs/en/mcp.md)                   |
 | Typische Fehler                           | [Fehlersuche](docs/de/troubleshooting.md)       | [Troubleshooting](docs/en/troubleshooting.md) |
 | Pakete und Prozesse                       | [Architektur](docs/de/architecture.md)          | [Architecture](docs/en/architecture.md)       |
 | pnpm-Befehle, Tests, Konventionen         | [Entwicklung](docs/de/development.md)           | [Development](docs/en/development.md)         |

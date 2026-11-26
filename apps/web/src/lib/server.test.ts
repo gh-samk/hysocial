@@ -215,6 +215,19 @@ describe("countView", () => {
     expect(h.cookie).toBe("session=abc");
   });
 
+  it("leitet x-forwarded-for für den flüchtigen Besucherschlüssel weiter; Tweets gehen an hit-note", () => {
+    vi.stubEnv("APP_URL", "https://hy.example.org");
+    vi.stubEnv("SESSION_SECRET", "geheim-geheim-geheim");
+    const calls = spy();
+    const req = visit({ "user-agent": "Mozilla/5.0", "x-forwarded-for": "203.0.113.5" });
+    countView(req, "abcdefghijklmnop");
+    countView(req, "abcdefghijklmnop", "note");
+    expect(calls[0]!.url).toMatch(/\/api\/internal\/hit\/abcdefghijklmnop$/);
+    expect(calls[1]!.url).toMatch(/\/api\/internal\/hit-note\/abcdefghijklmnop$/);
+    for (const c of calls)
+      expect((c.init.headers as Record<string, string>)["x-forwarded-for"]).toBe("203.0.113.5");
+  });
+
   it("ohne User-Agent, ohne APP_URL/SESSION_SECRET oder bei HEAD: kein Aufruf", () => {
     const calls = spy();
     vi.stubEnv("APP_URL", "https://hy.example.org");

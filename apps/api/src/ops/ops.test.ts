@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readArchive, writeArchive, type Manifest } from "@hysocial/archive";
 import {
+  aiToken,
   collection,
   collectionItem,
   credential,
@@ -152,6 +154,12 @@ const rawArchive = (manifest: unknown, files: [string, Buffer][] = []) => {
       ...files.map(([name, b]) => ({ name, size: b.length, source: [b] })),
     ]),
   );
+};
+
+/** Manifest eines Archivs (erster TAR-Eintrag, 512-Byte-Kopf davor). */
+const readManifest = async (tar: Buffer) => {
+  const size = parseInt(tar.toString("latin1", 124, 135), 8);
+  return JSON.parse(tar.subarray(512, 512 + size).toString("utf8")) as Manifest;
 };
 
 const baseManifest = (over: Partial<Manifest> = {}) => ({
@@ -763,6 +771,261 @@ describe("Import", () => {
     expect(res2.status).toBe(400);
     expect(await res2.json()).toMatchObject({ error: "invalid", code: "manifest" });
     expect(bad.db.select().from(instanceProfile).all()).toHaveLength(0);
+  });
+
+  it("Profilkopf und Inhaltsarten: Rundlauf mit Bild; ohne Häkchen nichts; Import ersetzt altes Bild", async () => {
+    const png = await sharp({
+      create: { width: 600, height: 300, channels: 3, background: "#36c" },
+    })
+      .png()
+      .toBuffer();
+    const s = await instance();
+    const json = (body: unknown) => ({ body: JSON.stringify(body) });
+    expect((await s.send("POST", "/api/settings/avatar", { body: png })).status).toBe(200);
+    expect(
+      (
+        await s.send(
+          "PATCH",
+          "/api/settings/site",
+          json({
+            bio: "Hallo",
+            links: [{ url: "https://example.com/", label: "Web" }, { url: "mailto:a@b.de" }],
+            reelsEnabled: false,
+            podcastsEnabled: false,
+            notesEnabled: true,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    const tar = await s.archive();
+    const manifest = await readManifest(tar);
+    expect(manifest.settings).toMatchObject({ bio: "Hallo", reelsEnabled: false });
+    expect(manifest.settings?.avatar?.length).toBeGreaterThan(100);
+
+    const plain = await instance();
+    expect((await post(plain, tar)).status).toBe(201);
+    expect(plain.db.select().from(instanceProfile).all()).toHaveLength(0);
+
+    const t = await instance();
+    await t.send("POST", "/api/settings/avatar", { body: png });
+    const oldKey = t.db.select().from(instanceProfile).get()!.avatarKey!;
+    expect((await post(t, tar, {}, "?settings=1")).status).toBe(201);
+    const row = t.db.select().from(instanceProfile).get()!;
+    expect(row).toMatchObject({
+      bio: "Hallo",
+      reelsEnabled: false,
+      podcastsEnabled: false,
+      imagesEnabled: true,
+      notesEnabled: true,
+    });
+    expect(JSON.parse(row.profileLinks)).toEqual([
+      { url: "https://example.com/", label: "Web" },
+      { url: "mailto:a@b.de", label: null },
+    ]);
+    expect(row.avatarKey).not.toBe(oldKey);
+    expect(await t.storage.stat(oldKey)).toBeNull();
+    const img = await sharp(await concat((await t.storage.get(row.avatarKey!))!.stream)).metadata();
+    expect([img.width, img.height]).toEqual([512, 512]);
+  });
+
+  it("created_via reist mit (alte Archive ohne Feld laufen), Schlüssel stehen nie im Archiv", async () => {
+    const s = await instance();
+    s.db
+      .insert(aiToken)
+      .values({
+        id: randomUUID(),
+        ownerId: s.ownerId,
+        name: "Agent",
+        tokenHash: "f".repeat(64),
+        last4: "abcd",
+        scope: "draft",
+        createdAt: new Date(),
+      })
+      .run();
+    await s.add({ title: "Von KI", visibility: "private", createdVia: "ai" });
+    const tar = await s.archive();
+    expect(tar.includes("f".repeat(64))).toBe(false);
+    expect((await readManifest(tar)).media[0]).toMatchObject({ createdVia: "ai" });
+    const t = await instance();
+    expect((await post(t, tar)).status).toBe(201);
+    expect(t.db.select().from(media).get()).toMatchObject({
+      createdVia: "ai",
+      createdByTokenId: null,
+    });
+    const old = await instance();
+    expect((await post(old, await rawArchive(baseManifest()))).status).toBe(201);
+  });
+
+  it("Eigenes Titelbild: Export nimmt es mit, Import legt poster/thumb an und der Worker lässt sie stehen", async () => {
+    const png = await sharp({
+      create: { width: 1280, height: 720, channels: 3, background: "#c33" },
+    })
+      .png()
+      .toBuffer();
+    const s = await instance();
+    const withPoster = await s.add({ title: "Mit Bild" });
+    const without = await s.add({ title: "Ohne Bild" });
+    const image = await s.add({ title: "Foto", type: "image" });
+    expect((await s.send("PUT", `/api/media/${withPoster}/poster`, { body: png })).status).toBe(
+      200,
+    );
+    expect(image).toBeTruthy();
+    const tar = await s.archive();
+    const manifest = await readManifest(tar);
+    const mine = manifest.media.find((x) => x.title === "Mit Bild")!;
+    expect(mine).toMatchObject({ posterSource: "custom" });
+    expect(Buffer.from(mine.poster!, "base64").subarray(0, 2).toString("hex")).toBe("ffd8"); // JPEG
+    for (const t of ["Ohne Bild", "Foto"])
+      expect(manifest.media.find((x) => x.title === t)).not.toHaveProperty("poster");
+    expect(without).toBeTruthy();
+
+    const t = await instance();
+    expect((await post(t, tar)).status).toBe(201);
+    const imported = t.db
+      .select()
+      .from(media)
+      .all()
+      .find((m) => m.title === "Mit Bild")!;
+    expect(imported.posterSource).toBe("custom");
+    const files = t.db.select().from(mediaFile).where(eq(mediaFile.mediaId, imported.id)).all();
+    expect(files.map((f) => f.variant).sort()).toEqual(["poster", "thumb"]);
+    for (const f of files) expect(await t.storage.stat(f.storageKey)).not.toBeNull();
+    const poster = await sharp(
+      await concat(
+        (await t.storage.get(files.find((f) => f.variant === "poster")!.storageKey))!.stream,
+      ),
+    ).metadata();
+    expect([poster.width, poster.height]).toEqual([1280, 720]);
+    expect(
+      t.db
+        .select()
+        .from(media)
+        .all()
+        .filter((m) => m.title !== "Mit Bild")
+        .map((m) => m.posterSource),
+    ).toEqual(["auto", "auto"]);
+  });
+
+  it("Titelbild im Archiv: kaputtes Bild und Bild bei Podcast werden still zu automatisch", async () => {
+    const pid = publicId();
+    const data = Buffer.from("x");
+    const bad = (type: string, poster: string) => ({
+      ...entry(pid, data),
+      type,
+      posterSource: "custom",
+      poster,
+    });
+    for (const m of [
+      bad("video", Buffer.from("kein bild").toString("base64")),
+      bad("podcast", "AAAA"),
+    ]) {
+      const t = await instance();
+      expect(
+        (
+          await post(
+            t,
+            await rawArchive(baseManifest({ media: [m] } as never), [
+              [`media/${pid}/original.mp4`, data],
+            ]),
+          )
+        ).status,
+      ).toBe(201);
+      expect(t.db.select().from(media).get()!.posterSource).toBe("auto");
+      expect(t.db.select().from(mediaFile).all()).toEqual([]);
+    }
+  });
+
+  it("Altes Archiv ohne Profilfelder: Standardwerte, vorhandenes Bild bleibt", async () => {
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#000" } })
+      .png()
+      .toBuffer();
+    const i = await instance();
+    await i.send("POST", "/api/settings/avatar", { body: png });
+    await i.send("PATCH", "/api/settings/site", {
+      body: JSON.stringify({ bio: "alt", imagesEnabled: false }),
+    });
+    const key = i.db.select().from(instanceProfile).get()!.avatarKey;
+    const settings = {
+      title: "Alt",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverPublicId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+    };
+    const res = await post(
+      i,
+      await rawArchive(baseManifest({ settings } as never)),
+      {},
+      "?settings=1",
+    );
+    expect(res.status).toBe(201);
+    expect(i.db.select().from(instanceProfile).get()).toMatchObject({
+      title: "Alt",
+      bio: "",
+      profileLinks: "[]",
+      imagesEnabled: true,
+      reelsEnabled: true,
+      avatarKey: key,
+    });
+  });
+
+  it("Profilkopf im Archiv ungültig (javascript:-Link, Bio über 300, alle Arten aus): 400, nichts geschrieben; kaputtes Bild: Import läuft ohne Bild", async () => {
+    const settings = {
+      title: "T",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverPublicId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+    };
+    for (const extra of [
+      { links: [{ url: "javascript:alert(1)", label: null }] },
+      {
+        links: [
+          { url: "https://a.de", label: null },
+          { url: "https://b.de", label: null },
+          { url: "https://c.de", label: null },
+        ],
+      },
+      { bio: "x".repeat(301) },
+      {
+        imagesEnabled: false,
+        reelsEnabled: false,
+        videosEnabled: false,
+        podcastsEnabled: false,
+        notesEnabled: false,
+      },
+    ]) {
+      const bad = await instance();
+      const res = await post(
+        bad,
+        await rawArchive(baseManifest({ settings: { ...settings, ...extra } } as never)),
+        {},
+        "?settings=1",
+      );
+      expect(res.status, JSON.stringify(extra)).toBe(400);
+      expect(bad.db.select().from(instanceProfile).all()).toHaveLength(0);
+    }
+    const ok = await instance();
+    const res = await post(
+      ok,
+      await rawArchive(
+        baseManifest({
+          settings: { ...settings, avatar: Buffer.from("kein bild").toString("base64") },
+        } as never),
+      ),
+      {},
+      "?settings=1",
+    );
+    expect(res.status).toBe(201);
+    expect(ok.db.select().from(instanceProfile).get()!.avatarKey).toBeNull();
   });
 
   it("zweiter Import derselben Datei: Duplikate mit neuen publicIds, Sammlung zeigt auf die neuen Medien", async () => {

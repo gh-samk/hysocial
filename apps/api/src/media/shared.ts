@@ -6,7 +6,7 @@ import { csrfValid, currentSession, type SessionEnv } from "../session.ts";
 import { signFile } from "./signing.ts";
 
 type Media = typeof media.$inferSelect;
-export type Vars = { Variables: { ownerId: string } };
+export type Vars = { Variables: { ownerId: string; sessionId: string } };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -30,6 +30,7 @@ export function mediaViews(env: SessionEnv & Pick<Env, "APP_URL">, db: Db) {
     if (!s) return c.json({ error: "unauthorized" }, 401);
     if (c.req.method !== "GET" && !csrfValid(c, env, s.id)) return c.json({ error: "csrf" }, 403);
     c.set("ownerId", s.ownerId);
+    c.set("sessionId", s.id);
     await next();
   });
 

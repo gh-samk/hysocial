@@ -2,15 +2,15 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadEnv } from "@hysocial/config";
 import {
-  backupDue,
   BackupBusyError,
   openDb,
+  purgeAi,
   purgePasswordResets,
   purgeRateLimit,
   purgeStats,
-  runBackup,
 } from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
+import { runScheduledBackup } from "../../api/src/backup-target.ts";
 import { processMedia } from "./process/index.ts";
 import { loop } from "./run.ts";
 
@@ -49,6 +49,7 @@ const purgeLimits = () => {
   try {
     purgeRateLimit(db);
     purgePasswordResets(db);
+    purgeAi(db);
   } catch (e) {
     console.error("[worker] Rate-Limit aufräumen", e instanceof Error ? e.name : "unbekannt");
   }
@@ -56,20 +57,20 @@ const purgeLimits = () => {
 purgeLimits();
 const limitPurger = setInterval(purgeLimits, 10 * 60_000);
 
-// Backup: beim Start und danach stündlich prüfen, ob die neueste Sicherung älter als 23 h ist (BACKUP_KEEP=0 = aus).
-const backupDir = join(env.DATA_DIR, "backups");
-const backup = () => {
-  if (env.BACKUP_KEEP < 1 || !backupDue(backupDir)) return;
+// Backup: beim Start und danach stündlich prüfen, ob die neueste Sicherung des Ziels (Server oder S3) älter als 23 h ist
+// (BACKUP_KEEP=0 = aus). Fehler landen nur als Code in status.json und im Log, nie mit Meldung.
+const backup = async () => {
+  if (env.BACKUP_KEEP < 1) return;
   try {
-    const b = runBackup(db, backupDir, env.BACKUP_KEEP);
-    console.log(`[worker] Backup ${b.name} (${b.sizeBytes} Bytes)`);
+    const b = await runScheduledBackup(env, db, env.BACKUP_KEEP);
+    if (b) console.log(`[worker] Backup ${b.name} (${b.sizeBytes} Bytes, ${b.location})`);
   } catch (e) {
     if (!(e instanceof BackupBusyError))
       console.error("[worker] Backup fehlgeschlagen", e instanceof Error ? e.name : "unbekannt");
   }
 };
-backup();
-const backuper = setInterval(backup, 3600_000);
+void backup();
+const backuper = setInterval(() => void backup(), 3600_000);
 
 console.log("[worker] gestartet");
 await loop(

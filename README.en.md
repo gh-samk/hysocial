@@ -216,6 +216,7 @@ pnpm a11y          # axe check and keyboard walkthrough against a test instance
 | Moving and archive format                | [Export und Import](docs/de/export-import.md)   | [Export and import](docs/en/export-import.md) |
 | Feeds, embedding, search                 | [Teilen](docs/de/sharing.md)                    | [Sharing](docs/en/sharing.md)                 |
 | Counters, cookies, logs, operator duties | [Statistik und Datenschutz](docs/de/privacy.md) | [Statistics and privacy](docs/en/privacy.md)  |
+| AI agents via MCP (off by default)       | [KI-Zugang](docs/de/mcp.md)                     | [AI access](docs/en/mcp.md)                   |
 | Common errors                            | [Fehlersuche](docs/de/troubleshooting.md)       | [Troubleshooting](docs/en/troubleshooting.md) |
 | Packages and processes                   | [Architektur](docs/de/architecture.md)          | [Architecture](docs/en/architecture.md)       |
 | pnpm commands, tests, conventions        | [Entwicklung](docs/de/development.md)           | [Development](docs/en/development.md)         |

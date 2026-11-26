@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { job, media, mediaFile, reindexMedia, type Db } from "@hysocial/db";
 import { storageKey, type Storage } from "@hysocial/storage";
@@ -42,7 +42,7 @@ export async function runOne(
       const permanent = e instanceof JobError && e.permanent;
       const code = e instanceof JobError ? e.code : "internal";
       log(
-        `job ${j.id} Fehler ${code}${e instanceof JobError ? "" : `: ${e instanceof Error ? e.message : e}`}`,
+        `job ${j.id} Fehler ${code}${e instanceof JobError ? "" : `: ${e instanceof Error ? e.name : "unbekannt"}`}`,
       );
       retryOrFail(d.db, j, code, permanent, now());
       // Nur abgelehnte Dateien werden gelöscht; nach erschöpften Versuchen bleibt das Original für "Wiederholen".
@@ -68,6 +68,10 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
   const keys: string[] = [];
   try {
     const out = await d.process(m, input, work, signal);
+    // Eigenes Titelbild: poster und thumb bleiben unangetastet (Dateien und Zeilen), auch bei Retry und Neuverarbeitung.
+    const custom = m.posterSource === "custom";
+    const keepPoster = (f: OutFile) =>
+      !(custom && (f.variant === "poster" || f.variant === "thumb"));
     const files: OutFile[] = [
       {
         variant: "original",
@@ -76,7 +80,7 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
         width: out.width ?? undefined,
         height: out.height ?? undefined,
       },
-      ...out.files,
+      ...out.files.filter(keepPoster),
     ];
     const rows: (typeof mediaFile.$inferInsert)[] = [];
     for (const f of files) {
@@ -105,7 +109,14 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
         .get();
       if (!cur) return false; // während der Verarbeitung gelöscht
       assertTransition(cur.status, "ready");
-      tx.delete(mediaFile).where(eq(mediaFile.mediaId, m.id)).run();
+      tx.delete(mediaFile)
+        .where(
+          and(
+            eq(mediaFile.mediaId, m.id),
+            custom ? notInArray(mediaFile.variant, ["poster", "thumb"]) : undefined,
+          ),
+        )
+        .run();
       tx.insert(mediaFile).values(rows).run();
       tx.update(media)
         .set({
@@ -153,10 +164,7 @@ export async function loop(d: Deps, signal: AbortSignal): Promise<void> {
       }
       ran = await runOne(d, signal);
     } catch (e) {
-      console.error(
-        "[worker] Schleifenfehler",
-        e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : "unbekannt",
-      );
+      console.error("[worker] Schleifenfehler", e instanceof Error ? e.name : "unbekannt");
     }
     if (!ran) await sleep(POLL_MS, undefined, { signal }).catch(() => undefined);
   }
