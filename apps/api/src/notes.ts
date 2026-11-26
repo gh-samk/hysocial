@@ -154,7 +154,8 @@ export function notesRoutes(env: MediaRoutesEnv, db: Db) {
     db.update(note)
       .set({
         ...body,
-        ...(body.visibility !== "private" && { createdVia: "user" as const }), // Veröffentlichen beendet den KI-Entwurf
+        ...(body.visibility !== undefined &&
+          body.visibility !== "private" && { createdVia: "user" as const }), // Veröffentlichen beendet den KI-Entwurf
         updatedAt: new Date(),
       })
       .where(eq(note.id, n.id))

@@ -179,6 +179,29 @@ describe("Kurzbeiträge: Herkunft", () => {
     expect(ai.items).toMatchObject([{ body: "von KI", createdVia: "ai", draft: true }]);
     expect((await f.req("GET", "/api/notes?created_via=x", undefined, true)).status).toBe(400);
   });
+
+  it("Text-PATCH lässt den KI-Entwurf ein Entwurf; Veröffentlichen macht ihn zum Nutzerbeitrag", async () => {
+    const KI_ID = crypto.randomUUID();
+    const f = await withNotes();
+    f.db
+      .insert(note)
+      .values({
+        id: KI_ID,
+        ownerId: f.ownerId,
+        publicId: "kiEntwurf2",
+        body: "von KI",
+        visibility: "private",
+        createdVia: "ai",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run();
+    type V = { createdVia: string; draft: boolean };
+    const text = await f.req("PATCH", `/api/notes/${KI_ID}`, { body: "bearbeitet" }, true);
+    expect(await text.json()).toMatchObject({ createdVia: "ai", draft: true });
+    const pub = await f.req("PATCH", `/api/notes/${KI_ID}`, { visibility: "public" }, true);
+    expect((await pub.json()) as V).toMatchObject({ createdVia: "user", draft: false });
+  });
 });
 
 describe("Kurzbeiträge: öffentlich", () => {
