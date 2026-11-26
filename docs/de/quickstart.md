@@ -62,17 +62,18 @@ Prüfen: `docker compose ps` zeigt `app` und `worker` als `healthy`, und `curl h
 1. Setup-Link öffnen (`/setup?token=<SETUP_TOKEN>`). Der Assistent hat drei Schritte: Konto (Anzeigename, E-Mail), Anmeldung (Passkey oder Passwort mit mindestens 12 Zeichen), Wiederherstellungscodes. Öffne den Link über die Adresse aus `APP_URL`, von einer anderen Adresse aus wird er abgelehnt.
 2. **Wiederherstellungscodes speichern.** Es sind zehn Codes, jeder gilt einmal, sie werden nur jetzt angezeigt. Bewahre sie getrennt von diesem Gerät auf.
 3. Das Token gilt genau einmal. Danach ist die Einrichtung geschlossen, der Link liefert "bereits eingerichtet".
-4. In der Verwaltung (`/admin`) unter "Medien" hochladen, Sichtbarkeit wählen (öffentlich, nur mit Link, Passwort, privat) und veröffentlichen. Der Worker erstellt Vorschauen und Web-Formate; bis dahin steht der Beitrag auf "Wird verarbeitet".
-5. Unter "Einstellungen" Instanzname, Sprache, Theme und Statistik festlegen, unter "Teilen" Profil und Einbettungsrichtlinie, unter "Daten" das erste Backup prüfen.
+4. In der Verwaltung (`/admin`) über "Neu erstellen" oder unter "Beiträge" hochladen, Sichtbarkeit wählen (öffentlich, nur mit Link, Passwort, privat) und veröffentlichen. Der Worker erstellt Vorschauen und Web-Formate; bis dahin steht der Beitrag auf "Wird verarbeitet".
+5. Unter "Einstellungen" im Reiter "Profil" Profilbild, Namen, Kurztext und Links festlegen, im Reiter "Darstellung" die Farbwelt, im Reiter "Inhalt" die Inhaltsarten und die Statistik; unter "Teilen und Feeds" die Einbettungsrichtlinie, unter "Daten" das erste Backup prüfen (und bei Bedarf das Sicherungsziel).
 
 Anmeldung später: `/login`, mit Wiederherstellungscode `/login/recovery`.
 
-## Gedanken, Autoplay und Tempo
+## Tweets, Inhaltsarten, Autoplay und Tempo
 
-- **Gedanken** sind Kurzbeiträge aus reinem Text: 1 bis 200 Zeichen, höchstens 6 Zeilen, ohne Bilder. Sichtbarkeit: öffentlich, nur mit Link oder privat. Sie erscheinen im Tab "Gedanken", gemischt auf der Startseite und im Feed "Alles", auf einer eigenen Seite `/n/<id>` und im Feed `/feed/notes.xml`. Geschrieben werden sie in der Verwaltung über das "+" ("Kurzbeitrag schreiben").
-- **Abschaltbar:** Unter "Einstellungen", "Feed und Gedanken", blendet "Gedanken anzeigen" den Bereich aus. Dann sind Tab, Seiten und Feed nicht erreichbar (404); die Texte bleiben gespeichert und sind nach dem Einschalten wieder da.
-- **Autoplay:** Videos und Reels im Feed starten stumm, sobald sie im Bild sind; der Ton bleibt aus, bis ein Besucher ihn einschaltet. Der Schalter "Videos im Feed stumm automatisch abspielen" in denselben Einstellungen schaltet das ab, dann startet ein Video erst nach einem Tippen. Besucher mit reduzierter Bewegung oder Datensparmodus sehen nie Autoplay. Podcast-Folgen starten nie von selbst.
-- **Tempo:** Der Podcast-Player und die Videos im Feed bieten Tempo 0,5 bis 2,0 (0,5, 0,75, 1, 1,25, 1,5, 1,75, 2). Die Wahl wird nicht gespeichert.
+- **Tweets** sind Kurzbeiträge aus reinem Text: 1 bis 200 Zeichen, höchstens 6 Zeilen, ohne Bilder, mit Datum und Uhrzeit. Sichtbarkeit: öffentlich, nur mit Link oder privat. Sie erscheinen im Punkt "Tweets" der Navigation, als Reihe auf der Startseite, auf einer eigenen Seite `/n/<id>` und im Feed `/feed/notes.xml`. Geschrieben werden sie in einem Fenster: auf der Seite "Tweets" ("Was beschäftigt dich?"), über "Neu erstellen" oder in der Verwaltung unter "Tweets" (Tabelle, Bearbeiten ebenfalls im Fenster).
+- **Inhaltsarten:** Unter "Einstellungen", Reiter "Inhalt", schaltest du Bilder, Reels, Videos, Podcasts und Tweets einzeln ab. Eine ausgeschaltete Art verschwindet aus Navigation, Filterleiste, Startseite, Feed, Suche und Routen (404 mit Hinweis); die Daten bleiben gespeichert und sind nach dem Einschalten wieder da. Der letzte eingeschaltete Schalter ist gesperrt. Tweets sind standardmäßig aus.
+- **Autoplay:** Videos und Reels im Feed starten stumm, sobald sie im Bild sind; der Ton bleibt aus, bis ein Besucher ihn einschaltet. Der Schalter "Videos im Feed stumm automatisch abspielen" im Reiter "Inhalt" schaltet das ab, dann startet ein Video erst nach einem Tippen. Besucher mit reduzierter Bewegung oder Datensparmodus sehen nie Autoplay. Podcast-Folgen starten nie von selbst.
+- **Tempo und Vollbild:** Der Podcast-Player und die Videos im Feed bieten Tempo 0,5 bis 2,0 über einen Schieberegler mit sieben Stufen (0,5, 0,75, 1, 1,25, 1,5, 1,75, 2). Die Wahl wird nicht gespeichert. Videos und Reels haben in der Player-Leiste einen Vollbild-Knopf.
+- **Titelbild:** Bei Videos und Reels ("Beitrag bearbeiten", Panel "Titelbild") lädst du ein eigenes Bild hoch (JPG, PNG oder WebP, höchstens 5 MB, mindestens 640 Pixel breit bei Videos und 360 bei Reels) oder wählst ein Bild aus dem Video. "Automatisch" setzt es zurück.
 
 ## Status und bekannte Grenzen
 

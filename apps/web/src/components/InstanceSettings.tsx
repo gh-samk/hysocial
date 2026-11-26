@@ -111,9 +111,11 @@ function AvatarEditor({
       {url ? (
         <img className="avatar avatar-xl" src={url} alt={t("profile.avatarAlt")} />
       ) : (
-        <span className="avatar avatar-xl avatar-initial" aria-hidden="true">
-          {[...name][0]?.toUpperCase()}
-        </span>
+        <span
+          className="avatar avatar-xl avatar-initial"
+          aria-hidden="true"
+          data-i={[...name][0]?.toUpperCase()}
+        />
       )}
       <div className="avatar-side">
         <p className="help">{t("profile.avatarHelp")}</p>
@@ -125,6 +127,7 @@ function AvatarEditor({
             className="visually-hidden"
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic"
             tabIndex={-1}
+            aria-label={t("profile.avatarUpload")}
             onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
           />
           <button

@@ -12,8 +12,6 @@ const { url, name, size = "md", alt = "" } = Astro.props as {
   url ? (
     <img class={`avatar avatar-${size}`} src={url} alt={alt} width="96" height="96" />
   ) : (
-    <span class={`avatar avatar-${size} avatar-initial`} aria-hidden="true">
-      {[...name][0]?.toUpperCase()}
-    </span>
+    <span class={`avatar avatar-${size} avatar-initial`} aria-hidden="true" data-i={[...name][0]?.toUpperCase()} />
   )
 }

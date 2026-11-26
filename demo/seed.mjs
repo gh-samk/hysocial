@@ -285,7 +285,7 @@ const EPISODES = [
   ],
 ];
 
-// Gedanken (Kurzbeiträge) in Anzeigereihenfolge, neueste zuerst; Länge, Zeilen und Sichtbarkeit bewusst gemischt.
+// Tweets (Kurzbeiträge, bis 200 Zeichen) in Anzeigereihenfolge, neueste zuerst; Länge, Zeilen und Sichtbarkeit bewusst gemischt.
 const NOTES = [
   [
     "public",
@@ -370,6 +370,16 @@ async function seedMedia() {
     ["kaffee", "entwurf"],
     { visibility: "private" },
   );
+  // Entwurf von KI: privat, in der Datenbank als "ai" gekennzeichnet (markAi); der KI-Zugang selbst bleibt aus.
+  add(
+    "ki",
+    "bild-nachtmarkt.jpg",
+    "image",
+    "Nachtmarkt, Variante in Warmtönen",
+    "Entwurf von einem KI-Agenten: wartet auf deine Prüfung.",
+    ["stadt", "nacht", "entwurf"],
+    { visibility: "private" },
+  );
   for (const [k, f, title, description, tags, episode] of EPISODES)
     add(
       k,
@@ -399,17 +409,40 @@ async function seedMedia() {
   }
 }
 
-// Gedanken laufen zwischen den Uploads der Videos, Reels und Bilder mit, damit die Startseite gemischt aussieht.
+/** Eigenes Titelbild für ein Video und ein Reel (PUT mit der rohen Bilddatei, Zuschnitt auf das Zielformat macht der Server). */
+async function seedPosters() {
+  for (const [key, file] of [
+    ["wald", "bild-herbstlaub.jpg"],
+    ["wellen", "bild-morgennebel.jpg"],
+  ]) {
+    await (
+      await call("PUT", `/api/media/${ids[key]}/poster`, {
+        body: await readFile(join(MEDIA, file)),
+        headers: { "content-type": "image/jpeg" },
+      })
+    ).arrayBuffer();
+    shown.push(`Titelbild  eigenes  ${key}`);
+  }
+}
+
+// Tweets laufen zwischen den Uploads der Videos, Reels und Bilder mit, damit die Startseite gemischt aussieht.
 const noteQueue = [...NOTES].reverse();
 async function nextNote() {
   const [visibility, body] = noteQueue.shift();
   await (
     await call("POST", "/api/notes", { json: { body, visibility }, expect: 201 })
   ).arrayBuffer();
-  await sleep(5); // eigener Zeitstempel je Gedanke, sonst wäre die Reihenfolge zufällig
+  await sleep(5); // eigener Zeitstempel je Tweet, sonst wäre die Reihenfolge zufällig
 }
 
 async function seedProfile() {
+  // Profilbild: rohe Bilddatei (die Show-Grafik), rund zugeschnitten vom Server
+  await (
+    await call("POST", "/api/settings/avatar", {
+      body: await readFile(join(MEDIA, "cover-show.jpg")),
+      headers: { "content-type": "image/jpeg" },
+    })
+  ).arrayBuffer();
   const put = await call("PUT", "/api/settings/site", {
     json: {
       title: "Stille Stunde",
@@ -427,7 +460,21 @@ async function seedProfile() {
   await put.arrayBuffer();
   await (
     await call("PATCH", "/api/settings/site", {
-      json: { theme: "standard", notesEnabled: true, autoplay: true },
+      json: {
+        theme: "standard",
+        autoplay: true,
+        // alle Inhaltsarten an (Tweets heißen intern notes)
+        imagesEnabled: true,
+        reelsEnabled: true,
+        videosEnabled: true,
+        podcastsEnabled: true,
+        notesEnabled: true,
+        bio: "Ich bin Mara und sammle ruhige Momente: Bilder, kurze Reels, Videos und einen kleinen Podcast über Ruhe, Natur und langsame Tage.",
+        links: [
+          { url: "https://stille-stunde.example", label: "Webseite" },
+          { url: "mailto:hallo@stille-stunde.example", label: "Kontakt" },
+        ],
+      },
     })
   ).arrayBuffer();
 }
@@ -467,6 +514,56 @@ async function seedCollections() {
   );
 }
 
+// ---------- Nur Demo-DB: KI-Entwürfe, Uhrzeiten der Tweets, Statistik ----------
+
+function openDb() {
+  const Database = createRequire(join(ROOT, "packages/db/package.json"))("better-sqlite3");
+  const db = new Database(join(DATA_DIR, "hysocial.db"));
+  db.pragma("busy_timeout = 5000");
+  return db;
+}
+
+/** Ein Beitrag und ein Tweet als Entwurf von KI (created_via = ai, privat); ein Zugangsschlüssel entsteht dabei nicht. */
+async function markAi() {
+  const draft = "Idee für ein Reel: der erste Schnee am Morgen. (Entwurf von KI)";
+  await (
+    await call("POST", "/api/notes", { json: { body: draft, visibility: "private" }, expect: 201 })
+  ).arrayBuffer();
+  const db = openDb();
+  db.prepare("update media set created_via = 'ai' where id = ?").run(ids.ki);
+  db.prepare("update note set created_via = 'ai' where body = ?").run(draft);
+  db.close();
+  shown.push("KI-Entwurf privat   Beitrag und Tweet");
+}
+
+/** Tweets bekommen verschiedene Uhrzeiten über etwa vier Tage (die Liste zeigt Datum und Uhrzeit), dazu Aufrufe je Tag. */
+function spreadNotes() {
+  const db = openDb();
+  const rows = db
+    .prepare("select id, visibility, created_via from note order by created_at, rowid")
+    .all();
+  const now = Date.now();
+  const rnd = mulberry32(20261126);
+  const stat = db.prepare(
+    "insert into note_stat_daily (note_id, day, views) values (?, ?, ?) on conflict (note_id, day) do update set views = excluded.views",
+  );
+  db.transaction(() => {
+    rows.forEach((n, i) => {
+      const at = now - (rows.length - 1 - i) * 9.4 * 3_600_000 - Math.round(rnd() * 40) * 60_000;
+      db.prepare("update note set created_at = ?, updated_at = ? where id = ?").run(at, at, n.id);
+      if (n.visibility === "private" || n.created_via === "ai") return;
+      for (let d = 0; d < 30; d++) {
+        const views = Math.round(
+          (n.visibility === "public" ? 2.4 : 0.8) * (0.4 + rnd() * 1.2) * (d === 0 ? 0.5 : 1),
+        );
+        if (views && now - d * 86_400_000 > at)
+          stat.run(n.id, new Date(now - d * 86_400_000).toISOString().slice(0, 10), views);
+      }
+    });
+  })();
+  db.close();
+}
+
 // ---------- Statistik (nur Demo-DB, direkt in stat_daily) ----------
 
 /** Kleiner deterministischer Zufall: derselbe Seed liefert bei jedem Lauf dieselben Kurven. */
@@ -480,9 +577,7 @@ function mulberry32(a) {
 }
 
 function seedStats() {
-  const Database = createRequire(join(ROOT, "packages/db/package.json"))("better-sqlite3");
-  const db = new Database(join(DATA_DIR, "hysocial.db"));
-  db.pragma("busy_timeout = 5000");
+  const db = openDb();
   const rows = db
     .prepare(
       "select id, type, visibility, title from media where status = 'ready' and visibility != 'private'",
@@ -531,10 +626,13 @@ if (existing.items.length)
 
 say("Lade Beiträge hoch und warte auf den Worker:");
 await seedMedia();
+await seedPosters();
 await seedProfile();
 await seedCollections();
 while (noteQueue.length) await nextNote();
-shown.push(`Gedanken  ${NOTES.length} Kurzbeiträge`);
+shown.push(`Tweets    ${NOTES.length} Kurzbeiträge`);
+await markAi();
+spreadNotes();
 seedStats();
 await (await call("POST", "/api/backup/run")).arrayBuffer();
 say("Backup angelegt.");

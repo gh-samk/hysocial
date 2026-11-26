@@ -65,11 +65,34 @@ Der Worker schreibt alle 10 Sekunden `/data/worker.heartbeat`; der Check schläg
 
 Der Link gilt einmal. Ist die Instanz schon eingerichtet, zeigt er "bereits eingerichtet". Vor der Einrichtung: der `SETUP_TOKEN` aus der `.env` muss exakt im Link stehen (`/setup?token=...`).
 
-## Gedanken fehlen oder Videos starten nicht von selbst
+## Tweets fehlen oder Videos starten nicht von selbst
 
-- Tab "Gedanken", `/notes`, `/n/<id>` und `/feed/notes.xml` antworten mit 404, wenn "Gedanken anzeigen" in den Einstellungen aus ist. Gedanken mit "Privat" sieht nur der Besitzer, solche mit "Nur mit Link" stehen in keiner Liste.
-- Ein Gedanke wird abgelehnt bei mehr als 200 Zeichen (gezählt als Unicode-Zeichen, ein Emoji zählt 1), mehr als 6 Zeilen oder Steuerzeichen.
+- Der Navigationspunkt "Tweets", `/notes`, `/n/<id>` und `/feed/notes.xml` antworten mit 404, wenn "Tweets" in den Einstellungen (Reiter "Inhalt") aus ist; das ist der Standard. Tweets mit "Privat" sieht nur die Inhaberin, solche mit "Nur mit Link" stehen in keiner Liste.
+- Ein Tweet wird abgelehnt bei mehr als 200 Zeichen (gezählt als Unicode-Zeichen, ein Emoji zählt 1), mehr als 6 Zeilen oder Steuerzeichen.
 - Autoplay ist aus, wenn "Videos im Feed stumm automatisch abspielen" aus ist oder der Browser reduzierte Bewegung oder Datensparmodus meldet. Ton startet nie von selbst. Auf iOS und Safari ist das Verhalten noch nicht auf einem Gerät geprüft.
+
+## Es gibt keinen Navigationspunkt "Feed"
+
+Das ist so gewollt: Start ist der Einstieg in alle Beiträge. "Alles" zeigt Reihen je Inhaltsart, jeder andere Filter in der Filterleiste (Bilder, Reels, Videos, Podcasts, Tweets) ist ein Feed. Die Adressen `/feed`, `/images`, `/reels`, `/videos` bleiben als Direktlinks erhalten.
+
+## Eine Inhaltsart oder ein Reiter fehlt
+
+Ausgeschaltete Inhaltsarten (Einstellungen, Reiter "Inhalt") fehlen in Navigation, Filterleiste, Startseite, Suche und "Mehr"; ihre Adresse zeigt "... sind abgeschaltet" mit Status 404. Die Inhaberin sieht auf der Startseite einen Hinweis mit Link zu den Einstellungen. Nach dem Einschalten ist alles wieder da. Ein Einstellungs-Reiter lässt sich per Adresse wählen: `/admin/settings?tab=profile`, `look`, `content`, `security` oder `ai`.
+
+## KI-Zugang: 401 oder 404
+
+- **404** von `/mcp`: Der KI-Zugang ist aus (Standard). Einschalten unter Einstellungen, Reiter "KI-Zugang". Auch mit gültigem Schlüssel antwortet die Adresse dann 404.
+- **401** (mit `WWW-Authenticate: Bearer`): Schlüssel fehlt, ist falsch geschrieben, abgelaufen oder widerrufen; die Fälle sehen gleich aus. Ein Schlüssel wird nur einmal angezeigt; ist er weg, erstelle einen neuen und widerrufe den alten.
+- **403** `forbidden_origin`: `Origin` oder `Host` passen nicht zu `APP_URL`. Der Client muss die Adresse aus `APP_URL` verwenden.
+- **429**: mehr als 60 Aufrufe pro Minute je Schlüssel. Ein Werkzeug meldet "Stufe reicht nicht", wenn der Schlüssel nur lesen oder Entwürfe anlegen darf. Einzelheiten: [KI-Zugang](mcp.md).
+
+## Sicherungsziel (S3) lässt sich nicht speichern
+
+Gespeichert wird erst nach erfolgreichem "Verbindung testen". "Adressen im privaten Netz sind nicht erlaubt" heißt: Der Endpunkt zeigt auf Loopback, ein privates Netz oder eine Link-Local-Adresse; nimm die öffentliche Adresse des Anbieters. Andere Meldungen nennen den Grund (Server nicht gefunden, Zugriff verweigert, Bucket fehlt). Das Secret wird nie wieder angezeigt; zum Ändern gibst du ein neues ein. Ein Wechsel verschiebt vorhandene Sicherungen nicht, siehe [Backup](backup.md).
+
+## Titelbild wird abgelehnt
+
+Erlaubt sind JPG, PNG und WebP bis 5 MB, mindestens 640 Pixel breit bei Videos und 360 bei Reels. Weicht das Seitenverhältnis ab, wird mittig zugeschnitten (nichts wird gestreckt). Das Panel "Titelbild" gibt es nur bei fertigen Videos und Reels; "Automatisch" stellt das Bild aus dem Video wieder her. Ein eigenes Titelbild überschreibt die Verarbeitung nicht.
 
 ## Suche findet nichts
 
@@ -77,8 +100,8 @@ Der Suchindex wird beim Start der API geprüft und bei Abweichung neu aufgebaut 
 
 ## Einbetten wird blockiert
 
-Prüfe die Einbettungsrichtlinie unter "Teilen". Setzt ein Proxy eigene Frame-Header für `/embed/*`, überschreibt er sie. Passwort- und private Beiträge lassen sich nie einbetten.
+Prüfe die Einbettungsrichtlinie unter "Teilen und Feeds". Setzt ein Proxy eigene Frame-Header für `/embed/*`, überschreibt er sie. Passwort- und private Beiträge lassen sich nie einbetten.
 
 ## Statistik bleibt leer
 
-"Statistik" in den Einstellungen muss an sein. Besitzer, Bots, Einbettungen und nicht öffentliche Beiträge zählen nicht, siehe [Statistik und Datenschutz](privacy.md).
+"Statistik" in den Einstellungen (Reiter "Inhalt") muss an sein. Inhaberin, Bots, Einbettungen und nicht öffentliche Beiträge zählen nicht, ein wiederholter Aufruf desselben Besuchers innerhalb von 30 Minuten ebenfalls nicht (eindeutige Besuche), siehe [Statistik und Datenschutz](privacy.md).

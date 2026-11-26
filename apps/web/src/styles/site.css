@@ -84,6 +84,10 @@
   object-fit: cover;
   overflow: hidden;
 }
+/* Initiale als Pseudo-Inhalt: sie ist kein Text im Dokument und stört den Namen des Links nicht (WCAG 2.5.3) */
+.avatar-initial::before {
+  content: attr(data-i);
+}
 .avatar-initial {
   background: var(--accent);
   color: var(--on-accent);
@@ -466,6 +470,11 @@
     height: var(--topbar-h);
     margin-bottom: var(--space-2);
     text-decoration: none;
+  }
+  .sn-mono::before {
+    content: attr(
+      data-i
+    ); /* Pseudo-Inhalt: kein Text im Dokument, der Name des Links bleibt der volle Name (WCAG 2.5.3) */
   }
   .sn-mono {
     display: grid;

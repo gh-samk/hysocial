@@ -1,41 +1,52 @@
 # Screenshots
 
-Erzeugt mit `pnpm demo:screenshots` aus der laufenden Demo-Instanz (siehe [demo/README.md](../../demo/README.md)). Alle Bilder, Videos und Audios der Demo sind KI-generiert und nur für Demozwecke. Zugangsdaten, Passwörter und Wiederherstellungscodes sind in keinem Bild zu sehen; die Bildschirmfotos der Einstellungen zeigen die Seite ohne ausgelöste Codeanzeige. Mobil 390×844, Tablet 820×1180, Desktop 1280×800; Verwaltungsseiten am Desktop und die mobilen Einstellungen als ganze Seite. Die Videos stehen im Standbild (reduzierte Bewegung), der Ton ist nie Teil eines Bildes. Der Gedanke im „+“-Composer ist nur eingetippt, nicht gespeichert.
+Erzeugt mit `pnpm demo:screenshots` aus der laufenden Demo-Instanz (siehe [demo/README.md](../../demo/README.md)). Alle Bilder, Videos und Audios der Demo sind KI-generiert und nur für Demozwecke. Zugangsdaten, Passwörter, Wiederherstellungscodes und Zugangsschlüssel sind in keinem Bild zu sehen; die Einstellungen zeigen die Seite ohne ausgelöste Codeanzeige. Mobil 390×844, Tablet 820×1180, Desktop 1280×800; Verwaltungsseiten am Desktop und einige mobile Seiten als ganze Seite. Die Videos stehen im Standbild (reduzierte Bewegung), der Ton ist nie Teil eines Bildes. Der Tweet im Fenster ist nur eingetippt, nicht gespeichert; im Bild der Daten steht nur eine Beispieladresse im Feld „Endpunkt“, gespeichert wird nichts. Das Bild des KI-Zugangs entsteht nur gegen eine Wegwerf-Instanz: Das Skript schaltet den Zugang kurz ein, legt einen Schlüssel an und widerruft ihn wieder.
 
-Generated with `pnpm demo:screenshots` from the running demo instance. All demo media are AI-generated, for demonstration only. No credentials or recovery codes appear in any image. Videos are shown as still frames (reduced motion).
+Generated with `pnpm demo:screenshots` from the running demo instance. All demo media are AI-generated, for demonstration only. No credentials, recovery codes or access keys appear in any image. Videos are shown as still frames (reduced motion).
 
-Namensschema: `NN-<ansicht>-<inhalt>.png`, Ansicht = `mobil`, `tablet`, `desktop`.
+Namensschema: `NN-<ansicht>-<inhalt>.png`, Ansicht = `mobil`, `tablet`, `desktop`. Mobil zuerst, dann Tablet und Desktop, dann Dunkel und Farbwelten, dann die Verwaltung.
 
-| Datei                                                                    | Inhalt                                                                         |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [01-mobil-start.png](01-mobil-start.png)                                 | Mobil: Start-Mosaik mit Filter-Chips, Gedanken zwischen Bildern                |
-| [02-mobil-feed.png](02-mobil-feed.png)                                   | Mobil: Feed mit einem Reel (9:16) im Bild                                      |
-| [03-mobil-videos.png](03-mobil-videos.png)                               | Mobil: Videos-Feed (16:9-Karten)                                               |
-| [04-mobil-bilder.png](04-mobil-bilder.png)                               | Mobil: Bilder-Feed                                                             |
-| [05-mobil-podcast.png](05-mobil-podcast.png)                             | Mobil: Podcast-Seite mit Folgenliste und Player (Folge 2 ohne eigenes Cover)   |
-| [06-mobil-gedanken.png](06-mobil-gedanken.png)                           | Mobil: Gedanken-Liste                                                          |
-| [07-mobil-gedanke.png](07-mobil-gedanke.png)                             | Mobil: Einzelseite eines Gedankens (nahe 200 Zeichen)                          |
-| [08-mobil-mehr.png](08-mobil-mehr.png)                                   | Mobil: Mehr (Suche, Bereiche, Darstellung, Anmelden)                           |
-| [09-mobil-suche.png](09-mobil-suche.png)                                 | Mobil: Suche mit Treffern                                                      |
-| [10-mobil-sammlung.png](10-mobil-sammlung.png)                           | Mobil: Sammlung mit gemischten Typen                                           |
-| [11-tablet-start.png](11-tablet-start.png)                               | Tablet: Start                                                                  |
-| [12-tablet-feed.png](12-tablet-feed.png)                                 | Tablet: Feed                                                                   |
-| [13-desktop-start.png](13-desktop-start.png)                             | Desktop: Start mit Seitenleiste und Spalte „Über“                              |
-| [14-desktop-feed.png](14-desktop-feed.png)                               | Desktop: Feed mit Reel und Bedienknöpfen                                       |
-| [15-mobil-admin-medien.png](15-mobil-admin-medien.png)                   | Mobil, Verwaltung: Admin-Leiste und Kachel-Medienliste                         |
-| [16-mobil-admin-neu.png](16-mobil-admin-neu.png)                         | Mobil, Verwaltung: „+“-Sheet (Foto/Video, Kurzbeitrag, Podcast-Folge)          |
-| [17-mobil-admin-gedanke.png](17-mobil-admin-gedanke.png)                 | Mobil, Verwaltung: Gedanken-Composer mit Zeichenzähler                         |
-| [18-mobil-admin-einstellungen.png](18-mobil-admin-einstellungen.png)     | Mobil, Verwaltung: Einstellungen (Feed und Gedanken, Farbwelt, Anmeldung)      |
-| [19-desktop-admin-medien.png](19-desktop-admin-medien.png)               | Desktop, Verwaltung: Medienliste                                               |
-| [20-desktop-admin-einstellungen.png](20-desktop-admin-einstellungen.png) | Desktop, Verwaltung: Einstellungen                                             |
-| [21-mobil-dunkel-start.png](21-mobil-dunkel-start.png)                   | Mobil, dunkel: Start                                                           |
-| [22-mobil-dunkel-gedanken.png](22-mobil-dunkel-gedanken.png)             | Mobil, dunkel: Gedanken-Liste                                                  |
-| [23-mobil-farbwelt-standard.png](23-mobil-farbwelt-standard.png)         | Farbwelt Standard (mobil, Start)                                               |
-| [24-mobil-farbwelt-warm.png](24-mobil-farbwelt-warm.png)                 | Farbwelt Warm (mobil, Start)                                                   |
-| [25-mobil-farbwelt-kontrast.png](25-mobil-farbwelt-kontrast.png)         | Farbwelt Hoher Kontrast (mobil, Start)                                         |
-| [26-desktop-login.png](26-desktop-login.png)                             | Desktop: Anmeldung (Passkey, Passwort, Wiederherstellungscode)                 |
-| [27-desktop-admin-uebersicht.png](27-desktop-admin-uebersicht.png)       | Desktop, Verwaltung: Übersicht mit anonymer Statistik (Demo-Zähler)            |
-| [28-desktop-admin-daten.png](28-desktop-admin-daten.png)                 | Desktop, Verwaltung: Export, Import, Sicherungen                               |
-| [29-desktop-admin-teilen.png](29-desktop-admin-teilen.png)               | Desktop, Verwaltung: Teilen (Show-Daten, Cover, Einbettungsrichtlinie, Feeds)  |
+| Datei                                                                                             | Inhalt |
+| ------------------------------------------------------------------------------------------------- | ------ |
+| [01-mobil-start.png](01-mobil-start.png)                                                         | Mobil: Start mit Profilkopf, Sammlungen, Filterleiste und Reihen je Inhaltsart |
+| [02-mobil-feed-reel.png](02-mobil-feed-reel.png)                                                 | Mobil: Reel-Feed mit Player-Leiste (Pause, Ton, Tempo, Vollbild) |
+| [03-mobil-feed-video.png](03-mobil-feed-video.png)                                               | Mobil: Video-Feed (16:9) |
+| [04-mobil-feed-bild.png](04-mobil-feed-bild.png)                                                 | Mobil: Bilder-Feed |
+| [05-mobil-podcast.png](05-mobil-podcast.png)                                                     | Mobil: Podcast-Seite mit Folgenliste und Player |
+| [06-mobil-tweets.png](06-mobil-tweets.png)                                                       | Mobil: Tweets mit Profilkopf |
+| [07-mobil-tweet.png](07-mobil-tweet.png)                                                         | Mobil: Einzelseite eines Tweets (nahe 200 Zeichen) |
+| [08-mobil-sammlung.png](08-mobil-sammlung.png)                                                   | Mobil: Sammlung mit gemischten Typen |
+| [09-mobil-suche.png](09-mobil-suche.png)                                                         | Mobil: Suche mit Treffern |
+| [10-mobil-mehr.png](10-mobil-mehr.png)                                                           | Mobil: Mehr (Bereiche, Sammlungen, Über, Darstellung und Sprache, Anmelden) |
+| [11-mobil-teilen.png](11-mobil-teilen.png)                                                       | Mobil: Teilen-Sheet |
+| [12-mobil-einbetten.png](12-mobil-einbetten.png)                                                 | Mobil: Einbetten-Dialog mit Größe, Code und Vorschau |
+| [13-mobil-tempo.png](13-mobil-tempo.png)                                                         | Mobil: Tempo-Schieberegler an einem Video |
+| [14-mobil-anmeldung.png](14-mobil-anmeldung.png)                                                 | Mobil: Anmeldung |
+| [15-tablet-start.png](15-tablet-start.png)                                                       | Tablet: Start |
+| [16-desktop-start.png](16-desktop-start.png)                                                     | Desktop: Start mit Navigation und rechter Spalte (Suche, Tags) |
+| [17-desktop-feed-video.png](17-desktop-feed-video.png)                                           | Desktop: Video-Feed |
+| [18-desktop-anmeldung.png](18-desktop-anmeldung.png)                                             | Desktop: Anmeldung (Passkey, Passwort, Wiederherstellungscode) |
+| [19-mobil-dunkel-start.png](19-mobil-dunkel-start.png)                                           | Mobil, dunkel: Start |
+| [20-mobil-dunkel-tweets.png](20-mobil-dunkel-tweets.png)                                         | Mobil, dunkel: Tweets |
+| [21-mobil-dunkel-feed-reel.png](21-mobil-dunkel-feed-reel.png)                                   | Mobil, dunkel: Reel-Feed |
+| [22-mobil-farbwelt-warm.png](22-mobil-farbwelt-warm.png)                                         | Farbwelt Warm (mobil, Start) |
+| [23-mobil-farbwelt-kontrast.png](23-mobil-farbwelt-kontrast.png)                                 | Farbwelt Hoher Kontrast (mobil, Start) |
+| [24-mobil-admin-uebersicht.png](24-mobil-admin-uebersicht.png)                                   | Mobil, Verwaltung: Übersicht mit Entwurfs-Hinweis, Kennzahlen und Statistik |
+| [25-mobil-admin-beitraege.png](25-mobil-admin-beitraege.png)                                     | Mobil, Verwaltung: Beiträge |
+| [26-mobil-admin-neu.png](26-mobil-admin-neu.png)                                                 | Mobil, Verwaltung: „Neu erstellen“-Sheet |
+| [27-mobil-admin-beitrag-titelbild.png](27-mobil-admin-beitrag-titelbild.png)                     | Mobil, Verwaltung: Beitrag bearbeiten mit Panel „Titelbild“ |
+| [28-mobil-admin-tweet.png](28-mobil-admin-tweet.png)                                             | Mobil, Verwaltung: Tweet-Fenster mit Zeichenzähler |
+| [29-mobil-admin-einstellungen-profil.png](29-mobil-admin-einstellungen-profil.png)               | Mobil, Verwaltung: Einstellungen, Reiter Profil |
+| [30-desktop-admin-uebersicht.png](30-desktop-admin-uebersicht.png)                               | Desktop, Verwaltung: Übersicht |
+| [31-desktop-admin-beitraege.png](31-desktop-admin-beitraege.png)                                 | Desktop, Verwaltung: Beiträge |
+| [32-desktop-admin-beitrag-titelbild.png](32-desktop-admin-beitrag-titelbild.png)                 | Desktop, Verwaltung: Beitrag bearbeiten mit Titelbild |
+| [33-desktop-admin-tweets.png](33-desktop-admin-tweets.png)                                       | Desktop, Verwaltung: Tweets als Tabelle mit Uhrzeit |
+| [34-desktop-admin-statistik.png](34-desktop-admin-statistik.png)                                 | Desktop, Verwaltung: Statistik mit Medienart-Filter (Demo-Zähler) |
+| [35-desktop-admin-daten.png](35-desktop-admin-daten.png)                                         | Desktop, Verwaltung: Export, Import, Sicherungen mit Sicherungsziel (S3-Felder) |
+| [36-desktop-admin-einstellungen-profil.png](36-desktop-admin-einstellungen-profil.png)           | Desktop, Verwaltung: Einstellungen, Reiter Profil |
+| [37-desktop-admin-einstellungen-darstellung.png](37-desktop-admin-einstellungen-darstellung.png) | Desktop, Verwaltung: Einstellungen, Reiter Darstellung |
+| [38-desktop-admin-einstellungen-inhalt.png](38-desktop-admin-einstellungen-inhalt.png)           | Desktop, Verwaltung: Einstellungen, Reiter Inhalt (Inhaltsarten) |
+| [39-desktop-admin-einstellungen-ki.png](39-desktop-admin-einstellungen-ki.png)                   | Desktop, Verwaltung: Einstellungen, Reiter KI-Zugang (Schlüsselliste und Aktivität) |
+| [40-desktop-admin-teilen.png](40-desktop-admin-teilen.png)                                       | Desktop, Verwaltung: Teilen und Feeds |
 
-Einzelne Bilder neu erzeugen: `pnpm demo:screenshots <Namensteil>`, zum Beispiel `pnpm demo:screenshots 05-mobil`.
+Einzelne Bilder neu erzeugen: `pnpm demo:screenshots <Namensteil>`, zum Beispiel `pnpm demo:screenshots 05-mobil`. Das KI-Bild: `DEMO_DIR=<Wegwerf-Ordner> pnpm demo:screenshots 39-`.

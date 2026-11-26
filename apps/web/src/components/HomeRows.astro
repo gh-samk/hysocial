@@ -16,7 +16,8 @@ const sections = HOME_ROWS.flatMap((type) => {
 const label = (c: (typeof sections)[number]["cards"][number]) => {
   const title = c.title || t("media.untitled");
   const duration = c.durationMs === null ? "" : formatDuration(c.durationMs);
-  if (c.type === "note") return t("mosaic.tileNoteLabel", { text: c.text ?? "" });
+  // die Zeit steht sichtbar auf der Karte, also auch im Namen (WCAG 2.5.3)
+  if (c.type === "note") return `${t("mosaic.tileNoteLabel", { text: c.text ?? "" })} ${formatNoteTime(c.date, locale)}`;
   if (c.type === "podcast") return t("mosaic.tilePodcastLabel", { title, duration });
   return t("mosaic.tileLabel", { title, type: t(typeKey(c.type)) });
 };
@@ -43,7 +44,7 @@ const label = (c: (typeof sections)[number]["cards"][number]) => {
                 <span class="oc-m note">{c.text}</span>
               ) : (
                 <span class="oc-m">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" decoding="async" /> : <Icon name={c.type} size={32} />}</span>
-              )}
+              )}{" "}
               <span class="oc-c">{c.type === "note" ? formatNoteTime(c.date, locale) : c.title || t("media.untitled")}</span>
             </a>
           </li>

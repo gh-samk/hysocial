@@ -1,5 +1,5 @@
 {
-  "_hinweis": "Platzhalter {post}, {collection} und {note} nimmt a11y.mjs aus /api/public/media und /api/public/collections und /api/public/notes; fehlen Daten, wird die Ansicht als übersprungen berichtet. auth=true: angemeldet prüfen, auth=false: ohne Session.",
+  "_hinweis": "Platzhalter {post}, {postReel}, {postVideo}, {postPodcast}, {collection}, {note}, {adminMedia} und {adminVideo} nimmt a11y.mjs aus /api/public/... bzw. /api/media; fehlen Daten, wird die Ansicht als übersprungen berichtet. auth=true: angemeldet prüfen, auth=false: ohne Session.",
   "viewports": [
     {
       "name": "375",
@@ -76,12 +76,12 @@
       "auth": false
     },
     {
-      "name": "gedanken",
+      "name": "tweets",
       "path": "/notes",
       "auth": false
     },
     {
-      "name": "gedanke",
+      "name": "tweet",
       "path": "/n/{note}",
       "auth": false
     },
@@ -98,6 +98,11 @@
     {
       "name": "tag",
       "path": "/tag/seed",
+      "auth": false
+    },
+    {
+      "name": "mehr",
+      "path": "/more",
       "auth": false
     },
     {
@@ -132,9 +137,29 @@
       "auth": false
     },
     {
+      "name": "reset",
+      "path": "/reset",
+      "auth": false
+    },
+    {
       "name": "setup-ungueltig",
       "path": "/setup",
       "auth": false
+    },
+    {
+      "name": "start-inhaberin",
+      "path": "/",
+      "auth": true
+    },
+    {
+      "name": "tweets-inhaberin",
+      "path": "/notes",
+      "auth": true
+    },
+    {
+      "name": "mehr-inhaberin",
+      "path": "/more",
+      "auth": true
     },
     {
       "name": "admin-uebersicht",
@@ -142,13 +167,28 @@
       "auth": true
     },
     {
-      "name": "admin-medien",
+      "name": "admin-beitraege",
       "path": "/admin/media",
       "auth": true
     },
     {
       "name": "admin-beitrag",
       "path": "/admin/media/{adminMedia}",
+      "auth": true
+    },
+    {
+      "name": "admin-beitrag-video",
+      "path": "/admin/media/{adminVideo}",
+      "auth": true
+    },
+    {
+      "name": "admin-upload",
+      "path": "/admin/upload",
+      "auth": true
+    },
+    {
+      "name": "admin-upload-podcast",
+      "path": "/admin/upload?type=podcast",
       "auth": true
     },
     {
@@ -162,7 +202,7 @@
       "auth": true
     },
     {
-      "name": "admin-gedanken",
+      "name": "admin-tweets",
       "path": "/admin/notes",
       "auth": true
     },
@@ -172,8 +212,33 @@
       "auth": true
     },
     {
-      "name": "admin-einstellungen",
-      "path": "/admin/settings",
+      "name": "admin-statistik",
+      "path": "/admin/stats",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen-profile",
+      "path": "/admin/settings?tab=profile",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen-look",
+      "path": "/admin/settings?tab=look",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen-content",
+      "path": "/admin/settings?tab=content",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen-security",
+      "path": "/admin/settings?tab=security",
+      "auth": true
+    },
+    {
+      "name": "admin-einstellungen-ai",
+      "path": "/admin/settings?tab=ai",
       "auth": true
     },
     {
@@ -198,14 +263,14 @@
     "dialogs": [
       {
         "route": "beitrag",
-        "trigger": "share.open"
+        "trigger": "stream.share"
       },
       {
         "route": "admin-daten",
         "trigger": "export.start"
       },
       {
-        "route": "admin-medien",
+        "route": "admin-uebersicht",
         "trigger": "adminBar.new"
       }
     ]

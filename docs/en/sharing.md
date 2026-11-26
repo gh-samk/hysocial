@@ -13,16 +13,16 @@ Public posts only, newest 50:
 | All posts             | `/feed.xml`                                                                     |
 | Per type              | `/feed/images.xml`, `/feed/reels.xml`, `/feed/videos.xml`, `/feed/podcasts.xml` |
 | Per public collection | `/feed/c-<id>.xml`                                                              |
-| Thoughts | `/feed/notes.xml` (only while the area is on) |
+| Tweets                | `/feed/notes.xml` (only while the area is on)                                   |
 
-The addresses are listed in the admin area under "Share" and in the page head (autodiscovery).
+The addresses are listed in the admin area under "Sharing and feeds" and in the page head (autodiscovery).
 
 **Podcast app:** enter `/feed/podcasts.xml` as the feed address. For directories such as Apple Podcasts the instance needs a name, description and a public cover of at least 1400 pixels under "Share". Whether the feed passes the directories' checks has not yet been verified with their validators (see [Status](../../README.en.md#status-and-known-limits)).
 
 ## Embedding
 
-- On every public post page and for "Link only" posts, "Share" shows an `<iframe>` code (`/embed/<id>`, no autoplay, no cookies). Embeds do not count in the [statistics](privacy.md).
-- **Embed policy** (admin area, "Share"): _Anywhere_, _Only certain sites_ (list of `https://host` origins, a leading `*.` is allowed) or _Nowhere_. The instance serves it as `frame-ancestors`. All other pages can never be embedded (`X-Frame-Options: DENY`).
+- On every public post page and for "Link only" posts, "Share" opens a sheet with the link; its "Embed" button opens a dialog with a size choice (small, medium, large), the `<iframe>` code to copy and a preview (`/embed/<id>`, no autoplay, no cookies). Images, videos, reels and podcast episodes can be embedded, tweets cannot. Embeds do not count in the [statistics](privacy.md).
+- **Embed policy** (admin area, "Sharing and feeds"): _Anywhere_, _Only certain sites_ (list of `https://host` origins, a leading `*.` is allowed) or _Nowhere_. The instance serves it as `frame-ancestors`. All other pages can never be embedded (`X-Frame-Options: DENY`).
 - Password-protected and private posts can never be embedded.
 - The reverse proxy must not set its own frame headers for `/embed/*`; the shipped Caddyfile does not.
 - **oEmbed:** post pages point to `/api/oembed?url=<post address>&format=json`. The response is of type `rich` with the `<iframe>`. With the policy _Nowhere_ and for non-public posts it answers 404.

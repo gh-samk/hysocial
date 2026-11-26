@@ -62,17 +62,18 @@ Check: `docker compose ps` shows `app` and `worker` as `healthy`, and `curl http
 1. Open the setup link (`/setup?token=<SETUP_TOKEN>`). The wizard has three steps: account (display name, email), sign-in (passkey, or password with at least 12 characters), recovery codes. Open the link through the address from `APP_URL`; from any other address it is rejected.
 2. **Save the recovery codes.** There are ten, each works once, and they are shown only now. Keep them apart from this device.
 3. The token works exactly once. After that setup is closed and the link reports "already set up".
-4. In the admin area (`/admin`) upload under "Media", choose a visibility (public, link only, password, private) and publish. The worker creates previews and web formats; until then the post shows "Processing".
-5. Under "Settings" set instance name, language, theme and statistics, under "Share" the profile and embed policy, and under "Data" check the first backup.
+4. In the admin area (`/admin`) upload via "Create new" or under "Posts", choose a visibility (public, link only, password, private) and publish. The worker creates previews and web formats; until then the post shows "Processing".
+5. Under "Settings", tab "Profile", set the profile picture, name, short text and links; in tab "Appearance" the color scheme; in tab "Content" the content types and statistics; under "Sharing and feeds" the embed policy; and under "Data" check the first backup (and the backup target if needed).
 
 Signing in later: `/login`, with a recovery code `/login/recovery`.
 
-## Thoughts, autoplay and speed
+## Tweets, content types, autoplay and speed
 
-- **Thoughts** ("Gedanken") are plain-text short posts: 1 to 200 characters, at most 6 lines, no images. Visibility: public, link only or private. They appear in the "Thoughts" tab, mixed into the start page and the "All" feed, on their own page `/n/<id>` and in the feed `/feed/notes.xml`. You write them in the admin area through the "+" ("Write a short post").
-- **Can be switched off:** Under "Settings", "Feed and thoughts", "Show thoughts" hides the whole area. Tab, pages and feed are then unreachable (404); the texts stay stored and return when you switch it on again.
-- **Autoplay:** Videos and reels in the feed start muted as soon as they are in view; sound stays off until a visitor turns it on. The switch "Autoplay videos in the feed, muted" in the same settings turns this off, and a video then starts only after a tap. Visitors with reduced motion or data saver never get autoplay. Podcast episodes never start on their own.
-- **Speed:** The podcast player and the videos in the feed offer playback speeds from 0.5 to 2.0 (0.5, 0.75, 1, 1.25, 1.5, 1.75, 2). The choice is not saved.
+- **Tweets** are plain-text short posts: 1 to 200 characters, at most 6 lines, no images, with date and time. Visibility: public, link only or private. They appear in the "Tweets" navigation entry, as a row on the start page, on a page of their own `/n/<id>` and in the feed `/feed/notes.xml`. They are written in a window: on the "Tweets" page ("What is on your mind?"), via "Create new", or in the admin area under "Tweets" (a table, edited in a window too).
+- **Content types:** Under "Settings", tab "Content", you switch images, reels, videos, podcasts and tweets off one by one. A switched-off type disappears from navigation, filter bar, start page, feed, search and routes (404 with a notice); the data stays stored and returns when you switch it back on. The last switch that is still on is locked. Tweets are off by default.
+- **Autoplay:** Videos and reels in the feed start muted as soon as they are in view; sound stays off until a visitor turns it on. The switch "Autoplay videos in the feed, muted" in the tab "Content" turns this off, and a video then starts only after a tap. Visitors with reduced motion or data saver never see autoplay. Podcast episodes never start by themselves.
+- **Speed and fullscreen:** The podcast player and the videos in the feed offer playback speeds from 0.5 to 2.0 on a slider with seven steps (0.5, 0.75, 1, 1.25, 1.5, 1.75, 2). The choice is not saved. Videos and reels have a fullscreen button in the player bar.
+- **Cover image:** For videos and reels ("Edit post", panel "Cover image") you upload your own image (JPG, PNG or WebP, at most 5 MB, at least 640 pixels wide for videos and 360 for reels) or pick a frame from the video. "Automatic" resets it.
 
 ## Status and known limits
 

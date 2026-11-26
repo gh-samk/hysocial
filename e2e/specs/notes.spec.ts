@@ -1,33 +1,35 @@
-// Gedanken (Schritt 7): aktivieren, schreiben (200 gegen 201 Zeichen), Liste, Einzelseite, Link-Gedanke, Feeds, Verwaltung, abschalten.
-// Läuft gegen eine Testinstanz mit Besitzer (flow.spec.ts legt ihn an); räumt auf und lässt den Bereich abgeschaltet zurück.
+// Tweets: einschalten (Einstellungen, Inhalt), schreiben (200 gegen 201 Zeichen), Liste, Einzelseite, Link-Tweet, Feeds,
+// Verwaltung (Tabelle mit Modal), abschalten. Läuft gegen eine Testinstanz mit Besitzer (flow.spec.ts legt ihn an);
+// räumt auf und lässt den Bereich abgeschaltet zurück.
 import { expect, test, type Page } from "playwright/test";
-import { api, axeSerious, cfg, label, login, t } from "./helpers.ts";
+import { allTypesOn, api, axeSerious, cfg, label, login, t } from "./helpers.ts";
 
 test.describe.configure({ mode: "serial" });
 
 const text200 = "a".repeat(200);
 let publicId = "";
 
-/** Schalter "Gedanken" in den Einstellungen setzen und speichern. */
+/** Schalter "Tweets" in den Einstellungen (Reiter Inhalt) setzen und speichern. */
 async function setNotes(page: Page, on: boolean) {
-  await page.goto("/admin/settings?lang=de");
-  const box = page.getByRole("checkbox", { name: t("prefs.notesLabel") });
+  await page.goto("/admin/settings?tab=content&lang=de");
+  const box = page.getByRole("switch", { name: t("mosaic.chipNotes"), exact: true });
   if ((await box.isChecked()) === on) return; // schon im Zielzustand: nichts zu speichern
   await box.setChecked(on);
   await page.getByRole("button", { name: t("account.instanceSave"), exact: true }).click();
   await expect(page.getByText(t("account.instanceSaved"))).toBeVisible();
 }
 
-/** Alle Gedanken löschen (Ausgangslage und Aufräumen). */
+/** Alle Tweets löschen (Ausgangslage und Aufräumen). */
 async function clearNotes(page: Page) {
   const a = await api(page);
   const items = ((await (await a.get("/api/notes")).json()) as { items: { id: string }[] }).items;
   for (const n of items) await a.send("DELETE", `/api/notes/${n.id}`);
 }
 
-test("Gedanken einschalten: Tab und Verwaltungs-Eintrag erscheinen", async ({ page }) => {
+test("Tweets einschalten: Navigation und Verwaltung zeigen sie", async ({ page }) => {
   await login(page);
   await clearNotes(page);
+  await allTypesOn(page, false);
   await setNotes(page, true);
   await page.goto("/?lang=de");
   await expect(
@@ -35,8 +37,8 @@ test("Gedanken einschalten: Tab und Verwaltungs-Eintrag erscheinen", async ({ pa
       name: t("shell.tabNotes"),
     }),
   ).toBeVisible();
-  await page.goto("/admin/more?lang=de");
-  await expect(page.getByRole("link", { name: t("notes.title"), exact: true })).toBeVisible();
+  await page.goto("/admin/notes?lang=de");
+  await expect(page.getByRole("heading", { name: t("adminNav.notes"), level: 1 })).toBeVisible();
 });
 
 test("Schreiben: 200 Zeichen gehen, 201 nicht (auch Emoji je Codepunkt)", async ({ page }) => {
@@ -66,7 +68,7 @@ test("Schreiben: 200 Zeichen gehen, 201 nicht (auch Emoji je Codepunkt)", async 
   await publish.click();
   await expect(dialog).toHaveCount(0);
   // der Text steht auch im noch nicht ausgehängten Editor (Textfeld): nur die Liste zählt
-  await expect(page.locator(".note-text", { hasText: text200 }).first()).toBeVisible();
+  await expect(page.locator(".post-text", { hasText: text200 }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: t("composer.placeholder") })).toBeFocused();
 });
 
@@ -83,10 +85,7 @@ test("Verwerfen-Rückfrage bei ungespeichertem Text", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
 });
 
-test("Liste, Einzelseite, Link-Gedanke und private Gedanken für Gäste", async ({
-  page,
-  browser,
-}) => {
+test("Liste, Einzelseite, Link-Tweet und private Tweets für Gäste", async ({ page, browser }) => {
   const { base } = cfg();
   await login(page);
   const a = await api(page);
@@ -98,16 +97,16 @@ test("Liste, Einzelseite, Link-Gedanke und private Gedanken für Gäste", async 
     items: { publicId: string; body: string }[];
   };
   publicId = mine.items.find((n) => n.body === text200)!.publicId;
-  const unlisted = await make("Nur mit Link-Gedanke", "unlisted");
-  const priv = await make("Privater Gedanke", "private");
+  const unlisted = await make("Nur mit Link-Tweet", "unlisted");
+  const priv = await make("Privater Tweet", "private");
 
   const guest = await browser.newContext({ baseURL: base, locale: "de-DE" });
   const g = await guest.newPage();
   await g.goto("/notes?lang=de");
   await expect(g.getByRole("heading", { name: t("notes.title"), level: 1 })).toBeVisible();
   await expect(g.getByText(text200)).toBeVisible();
-  await expect(g.getByText("Nur mit Link-Gedanke")).toHaveCount(0);
-  await expect(g.getByText("Privater Gedanke")).toHaveCount(0);
+  await expect(g.getByText("Nur mit Link-Tweet")).toHaveCount(0);
+  await expect(g.getByText("Privater Tweet")).toHaveCount(0);
   await expect(g.getByRole("button", { name: t("composer.placeholder") })).toHaveCount(0);
   await expect(g.locator('link[rel="alternate"][type="application/rss+xml"]')).toHaveAttribute(
     "href",
@@ -134,12 +133,12 @@ test("Liste, Einzelseite, Link-Gedanke und private Gedanken für Gäste", async 
   expect(p?.status()).toBe(404);
   expect((await g.goto("/n/gibtesnicht?lang=de"))?.status()).toBe(404);
 
-  // Besitzer sieht Link-Gedanken in der Liste, mit Hinweis
+  // Besitzerin sieht Link-Tweets in der Liste, mit Hinweis
   await page.goto("/notes?lang=de");
-  await expect(page.getByText("Nur mit Link-Gedanke")).toBeVisible();
+  await expect(page.getByText("Nur mit Link-Tweet")).toBeVisible();
   await expect(page.getByText(t("notes.unlistedHint"))).toBeVisible();
 
-  // RSS und Sitemap: nur öffentliche Gedanken, kein enclosure
+  // RSS und Sitemap: nur öffentliche Tweets, kein enclosure
   const rss = await (await g.request.get(`${base}/feed/notes.xml`)).text();
   expect(rss).toContain(`/n/${publicId}`);
   expect(rss).not.toContain(unlisted.publicId);
@@ -150,29 +149,38 @@ test("Liste, Einzelseite, Link-Gedanke und private Gedanken für Gäste", async 
   await guest.close();
 });
 
-test("Verwaltung: bearbeiten, Sichtbarkeit ändern, löschen mit Bestätigung", async ({ page }) => {
+test("Verwaltung: Tabelle mit Uhrzeit, bearbeiten im Modal, Sichtbarkeit ändern, löschen mit Bestätigung", async ({
+  page,
+}) => {
   await login(page);
   await page.goto("/admin/notes?lang=de");
+  const table = page.getByRole("table", { name: t("notes.listLabel") });
+  await expect(table).toBeVisible();
+  await expect(table.locator("tbody time").first()).toHaveText(/\d{2}:\d{2}/); // Datum mit Uhrzeit
   expect(await axeSerious(page)).toEqual([]);
-  const row = page.getByRole("listitem").filter({ hasText: "Nur mit Link-Gedanke" });
+  const row = table.getByRole("row").filter({ hasText: "Nur mit Link-Tweet" });
   await row.getByRole("button", { name: t("notes.edit") }).click();
   const dialog = page.locator("dialog[open]");
   await expect(dialog.getByRole("heading", { name: t("composer.editTitle") })).toBeVisible();
+  await expect(dialog.getByLabel(label("composer.fieldLabel"))).toBeFocused();
   await dialog.getByLabel(label("composer.fieldLabel")).fill("Geändert");
-  await dialog.getByLabel(t("visibility.private")).check();
+  await dialog.getByRole("button", { name: t("visibility.private"), exact: true }).click();
   await dialog.getByRole("button", { name: t("composer.save") }).click();
   await expect(dialog).toHaveCount(0);
-  const changed = page.getByRole("listitem").filter({ hasText: "Geändert" });
+  const changed = table.getByRole("row").filter({ hasText: "Geändert" });
   await expect(changed.getByText(t("visibility.private"))).toBeVisible();
 
   await changed.getByRole("button", { name: t("notes.delete") }).click();
   await expect(dialog.getByRole("heading", { name: t("notes.deleteTitle") })).toBeVisible();
   await dialog.getByRole("button", { name: t("notes.deleteConfirm") }).click();
-  await expect(page.getByText("Geändert")).toHaveCount(0);
+  await expect(table.getByText("Geändert")).toHaveCount(0);
   await expect(page.getByText(t("notes.deleted"))).toBeAttached();
 });
 
-test("Ausschalten: Tab, Seiten und Feed werden 404, Daten bleiben", async ({ page, browser }) => {
+test("Ausschalten: Navigation, Seiten und Feed fallen weg, Daten bleiben", async ({
+  page,
+  browser,
+}) => {
   const { base } = cfg();
   await login(page);
   await setNotes(page, false);
@@ -180,7 +188,9 @@ test("Ausschalten: Tab, Seiten und Feed werden 404, Daten bleiben", async ({ pag
   const g = await guest.newPage();
   const list = await g.goto("/notes?lang=de");
   expect(list?.status()).toBe(404);
-  await expect(g.getByRole("heading", { name: t("notes.disabledTitle") })).toBeVisible();
+  await expect(
+    g.getByRole("heading", { name: t("types.offTitle", { type: t("mosaic.chipNotes") }) }),
+  ).toBeVisible();
   expect((await g.goto(`/n/${publicId}?lang=de`))?.status()).toBe(404);
   expect((await g.request.get(`${base}/feed/notes.xml`)).status()).toBe(404);
   expect(await (await g.request.get(`${base}/sitemap.xml`)).text()).not.toContain("/n/");
@@ -191,7 +201,7 @@ test("Ausschalten: Tab, Seiten und Feed werden 404, Daten bleiben", async ({ pag
     }),
   ).toHaveCount(0);
   await guest.close();
-  // Daten bleiben: nach dem erneuten Einschalten sind die Gedanken noch da; danach aufräumen
+  // Daten bleiben: nach dem erneuten Einschalten sind die Tweets noch da; danach aufräumen
   const a = await api(page);
   await a.send("PATCH", "/api/settings/site", { data: { notesEnabled: true } });
   const left = (await (await a.get("/api/notes")).json()) as { items: unknown[] };

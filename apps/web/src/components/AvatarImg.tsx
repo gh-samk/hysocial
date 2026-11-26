@@ -3,8 +3,10 @@ export default function AvatarImg({ url, name }: { url: string | null; name: str
   return url ? (
     <img className="avatar avatar-sm" src={url} alt="" width="32" height="32" />
   ) : (
-    <span className="avatar avatar-sm avatar-initial" aria-hidden="true">
-      {[...name][0]?.toUpperCase()}
-    </span>
+    <span
+      className="avatar avatar-sm avatar-initial"
+      aria-hidden="true"
+      data-i={[...name][0]?.toUpperCase()}
+    />
   );
 }

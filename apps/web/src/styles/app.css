@@ -575,6 +575,9 @@ kbd,
 .notice ul {
   margin: 0;
 }
+.notice a {
+  text-decoration: underline; /* Links im Fließtext brauchen mehr als Farbe (WCAG 1.4.1) */
+}
 .notice ul {
   padding-inline-start: var(--space-4);
   margin-top: var(--space-2);

@@ -65,11 +65,34 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 
 The link works once. If the instance is already set up it shows "already set up". Before setup, the `SETUP_TOKEN` from `.env` must appear exactly in the link (`/setup?token=...`).
 
-## Thoughts missing or videos do not start by themselves
+## Tweets missing or videos do not start by themselves
 
-- The "Thoughts" tab, `/notes`, `/n/<id>` and `/feed/notes.xml` answer 404 while "Show thoughts" is off in the settings. Only the owner sees "Private" thoughts, and "Link only" thoughts appear in no list.
-- A thought is rejected above 200 characters (counted as Unicode characters, one emoji counts 1), above 6 lines or with control characters.
+- The "Tweets" navigation entry, `/notes`, `/n/<id>` and `/feed/notes.xml` answer 404 while "Tweets" is off in the settings (tab "Content"); this is the default. Only the owner sees "Private" tweets, and "Link only" tweets appear in no list.
+- A tweet is rejected above 200 characters (counted as Unicode characters, one emoji counts 1), above 6 lines or with control characters.
 - Autoplay is off when "Autoplay videos in the feed, muted" is off or the browser reports reduced motion or data saver. Sound never starts by itself. The behavior on iOS and Safari has not yet been tested on a device.
+
+## There is no "Feed" navigation entry
+
+This is intended: Start is the entry to all posts. "All" shows one row per content type, and every other filter in the filter bar (Images, Reels, Videos, Podcasts, Tweets) is a feed. The addresses `/feed`, `/images`, `/reels` and `/videos` remain as direct links.
+
+## A content type or a tab is missing
+
+Switched-off content types (Settings, tab "Content") are missing from navigation, filter bar, start page, search and "More"; their address shows "... are switched off" with status 404. The owner sees a notice with a link to the settings on the start page. After switching back on, everything returns. A settings tab can be chosen by address: `/admin/settings?tab=profile`, `look`, `content`, `security` or `ai`.
+
+## AI access: 401 or 404
+
+- **404** from `/mcp`: AI access is off (the default). Switch it on under Settings, tab "AI access". Even with a valid key the address then answers 404.
+- **401** (with `WWW-Authenticate: Bearer`): the key is missing, misspelled, expired or revoked; these cases look the same. A key is shown only once; if it is lost, create a new one and revoke the old one.
+- **403** `forbidden_origin`: `Origin` or `Host` do not match `APP_URL`. The client must use the address from `APP_URL`.
+- **429**: more than 60 calls per minute per key. A tool reports a missing level when the key may only read or create drafts. Details: [AI access](mcp.md).
+
+## Backup target (S3) cannot be saved
+
+Saving works only after a successful "Test connection". "Addresses in the private network are not allowed" means the endpoint points to loopback, a private network or a link-local address; use the provider's public address. Other messages name the reason (server not found, access denied, bucket missing). The secret is never shown again; to change it you enter a new one. A change does not move existing backups, see [Backup](backup.md).
+
+## Cover image is rejected
+
+JPG, PNG and WebP up to 5 MB are allowed, at least 640 pixels wide for videos and 360 for reels. If the aspect ratio differs, the image is cropped in the center (nothing is stretched). The "Cover image" panel exists only for finished videos and reels; "Automatic" restores the image taken from the video. A custom cover image is not overwritten by processing.
 
 ## Search finds nothing
 
@@ -77,8 +100,8 @@ The search index is checked at API start and rebuilt if it differs ("Suchindex n
 
 ## Embedding is blocked
 
-Check the embed policy under "Share". If a proxy sets its own frame headers for `/embed/*`, it overrides it. Password-protected and private posts can never be embedded.
+Check the embed policy under "Sharing and feeds". If a proxy sets its own frame headers for `/embed/*`, it overrides it. Password-protected and private posts can never be embedded.
 
 ## Statistics stay empty
 
-"Statistics" in the settings must be on. Owner, bots, embeds and non-public posts do not count, see [Statistics and privacy](privacy.md).
+"Statistics" in the settings (tab "Content") must be on. The owner, bots, embeds and non-public posts do not count, nor does a repeat visit by the same visitor within 30 minutes (unique visits), see [Statistics and privacy](privacy.md).

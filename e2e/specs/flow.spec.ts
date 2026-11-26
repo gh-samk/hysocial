@@ -35,12 +35,11 @@ test("Login", async ({ page }) => {
 
 test("Upload eines Bildes, Verarbeitung bis fertig", async ({ page }) => {
   await login(page);
-  await page.goto("/admin/media?lang=de");
   await openUpload(page);
   await page
-    .getByRole("radio", { name: t("media.typeImage") })
+    .getByRole("button", { name: t("media.typeImage"), exact: true })
     .first()
-    .check();
+    .click();
   await page
     .locator("#upload-input")
     .setInputFiles({ name: `${title}.png`, mimeType: "image/png", buffer: PNG });
@@ -74,7 +73,7 @@ test("Beitrag ansehen und Sichtbarkeit in allen vier Stufen", async ({ page, bro
   expect(await status()).toBe(200);
   const view = await anon.newPage();
   await view.goto(`/p/${publicId}?lang=de`);
-  await expect(view.getByRole("heading", { name: title })).toBeVisible();
+  await expect(view.getByRole("heading", { name: title, level: 2 })).toBeVisible();
   expect((await set({ visibility: "unlisted" })).ok()).toBe(true);
   expect(await status()).toBe(200);
   expect((await set({ visibility: "password", password: "e2e-passwort-1" })).ok()).toBe(true);
@@ -87,7 +86,7 @@ test("Beitrag ansehen und Sichtbarkeit in allen vier Stufen", async ({ page, bro
   await expect(view.getByText(t("visibility.gateWrong"))).toBeVisible();
   await view.getByLabel(label("visibility.gatePassword")).fill("e2e-passwort-1");
   await view.getByRole("button", { name: t("visibility.gateSubmit") }).click();
-  await expect(view.getByRole("heading", { name: title })).toBeVisible();
+  await expect(view.getByRole("heading", { name: title, level: 2 })).toBeVisible();
   expect((await set({ visibility: "private" })).ok()).toBe(true);
   expect(await status()).toBe(404);
   expect((await set({ visibility: "public" })).ok()).toBe(true);
@@ -156,7 +155,7 @@ test("Sammlung anlegen, Beitrag aufnehmen, öffentlich ansehen", async ({ page, 
   const anon = await browser.newPage({ baseURL: cfg().base });
   await anon.goto(`/c/${col.publicId}?lang=de`);
   await expect(anon.getByRole("heading", { name: col.title })).toBeVisible();
-  await expect(anon.getByText(title)).toBeVisible();
+  await expect(anon.getByText(title).first()).toBeVisible();
   await anon.close();
 });
 

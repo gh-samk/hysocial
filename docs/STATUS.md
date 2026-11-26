@@ -1,6 +1,17 @@
 # Projektstand HySocial
 
-Stand: 2026-11-25 (Phase 4, m4: Feed-App umgesetzt, nicht freigegeben) · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
+Stand: 2026-11-26 (Phase 5, m5: überarbeitete Gestaltung umgesetzt, nicht freigegeben) · Version im Repo: 0.1.0 (nicht getaggt, bleibt so bis zur Freigabe von Samuel) · Branch `main`
+
+## Phase 5 (m5): überarbeitete Gestaltung
+
+Spezifikation: `docs/design/m5-spec.md` (ersetzt `m4-spec.md`, was dort nicht geändert wird, gilt weiter). Umgesetzt (Backend 29a973f, Oberfläche F1a bis F2b, Tests, Demo und Doku F3):
+
+- Navigation Start, Tweets, Mehr (kein Punkt "Feed" mehr; Start mit Profilkopf, Filterleiste und Reihen je Inhaltsart), Konto-Menü oben rechts nur für die Inhaberin, Besucher mit Anmelde-Symbol, Sprache und Hell/Dunkel unter "Mehr" bzw. in den Einstellungen.
+- "Gedanken" heißen "Tweets" (mit Uhrzeit, Tabelle und Fenster in der Verwaltung). Profil (Bild, Kurztext, zwei Links), Inhaltsarten einzeln abschaltbar, eindeutige Besuche (30 Minuten, nur im Arbeitsspeicher), Titelbild für Videos und Reels, Sicherungsziel S3, KI-Zugang per MCP (Standard aus, Entwürfe von KI), Tempo-Schieberegler, Vollbild, Einbetten-Dialog, Statistik nach Medienart.
+- Prüfung (2026-11-26, Wegwerf-Instanzen mit eigenem Datenverzeichnis): 1075 Tests, `pnpm e2e` 43 Szenarien grün (3 übersprungen: Passwort-Reset ohne Mail, Einrichtung auf bereits eingerichteter Instanz, ein nicht beschriebenes Szenario), `pnpm a11y` 846 axe-Läufe (47 Routen inklusive Einstellungs-Reiter, 3 Farbwelten, Hell und Dunkel, 3 Breiten) ohne Verstoß, Tastaturdurchlauf 0 Verstöße (21 Hinweise zu Elementen, die per Tab bewusst nicht einzeln erreichbar sind, etwa Reiter mit Pfeiltasten). Dabei behobene Befunde: Zielgröße des Positionsreglers (WCAG 2.5.8), sichtbarer Name im Namen von Konto-Knopf, Navigations-Marke, Tweet-Karte und Medienart-Zeilen (WCAG 2.5.3), Links in Hinweisen ohne Unterstreichung (WCAG 1.4.1), fehlende Beschriftung des Profilbild-Felds.
+- Demo und Screenshots (40 Bilder) sind auf den neuen Stand gebracht.
+
+Offen für m5: Abnahme und Freigabe durch Samuel; Safari und iOS auf einem echten Gerät (Autoplay, Vollbild, Scrollen, Player); S3 als Sicherungsziel und Speicher mit einem echten Anbieter (bisher nur Testspeicher); Passkey mit echtem Gerät; Bedienung mit einem Screenreader (bisher nur axe und Tastatur); ein MCP-Client eines echten KI-Programms; Untertitel für Videos fehlen weiter. Nicht getaggt, Version bleibt 0.1.0.
 
 ## Phase 4 (m4): Feed-App
 
@@ -12,7 +23,7 @@ Die Oberfläche ist auf eine mobil-erste Feed-App umgebaut (Spezifikation: `docs
 - Verwaltung mobil-first: Admin-Leiste, "+"-Sheet, Kachel-Medienliste.
 - Demo, Screenshots, README und Doku auf den neuen Stand gebracht (Schritt 9).
 
-Offen für m4: Abnahme und Freigabe durch Samuel, Test von Autoplay, `playsinline` und Scrollverhalten in Safari auf einem iPhone (bisher nur Chrome), keine Untertitel. Die Prüfzahlen im nächsten Abschnitt gelten für den Stand M3. Nicht getaggt, Version bleibt 0.1.0.
+Offen für m4: Abnahme und Freigabe durch Samuel, Test von Autoplay, `playsinline` und Scrollverhalten in Safari auf einem iPhone (bisher nur Chrome), keine Untertitel. Die Prüfzahlen im Abschnitt "Stand M0 bis M3" gelten für den Stand M3. Nicht getaggt, Version bleibt 0.1.0.
 
 ## Stand M0 bis M3
 
@@ -74,4 +85,4 @@ release-please, v1.0.0 nach M3, Betrieb über saas-instant (Instanz-Vertrag).
 
 ## KI-Zugang (MCP)
 
-Implementiert (Migration 0009, `apps/api/src/mcp/`), Standard aus, siehe `docs/de/mcp.md`. Web-Oberfläche (Reiter KI-Zugang, Entwurfsfilter, Dashboard-Karte) steht noch aus.
+Implementiert (Migration 0009, `apps/api/src/mcp/`), Standard aus, siehe `docs/de/mcp.md`. Die Web-Oberfläche (Reiter KI-Zugang, Entwurfsfilter, Dashboard-Karte) ist mit m5 umgesetzt.

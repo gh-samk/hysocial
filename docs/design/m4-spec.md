@@ -1,3 +1,5 @@
+> **Ersetzt durch [m5-spec.md](m5-spec.md) (Stand 2026-11-26).** Was dort nicht geändert wird, gilt aus dieser Datei weiter (Feed-Verhalten Abschnitt 7, Barrierefreiheit Abschnitt 8, Tempo 6.15, Sheets 6.14, Podcast-Player 6.9). Der Rest bleibt als Verlauf stehen.
+
 # M4: Mobil-erste Feed-App (Design-Spezifikation)
 
 Status: Entwurf zur Freigabe durch Samuel (Runde 2, Stand 2026-11-25). Quelle der Wahrheit nach Freigabe. Dazu gehören `m4-tokens.css` (ersetzt `apps/web/src/styles/tokens.css`), `copy.de.json` und `copy.en.json` (nur neue Schlüssel, bestehende unverändert) und der klickbare Prototyp `prototype/index.html`. Der Prototyp ist die verbindliche Anschauung für Abstände, Zustände und Verhalten; bei Widerspruch gilt diese Datei.
