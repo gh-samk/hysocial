@@ -1,5 +1,5 @@
 import { relUrl, type MediaType } from "./media.ts";
-import type { MosaicFilter } from "./mosaic.ts";
+import type { HomeFilter } from "./home.ts";
 
 /** Eintrag von GET /api/public/feed (apps/api/src/public-feed.ts), nur die hier genutzten Felder. */
 export type StreamEntry =
@@ -17,6 +17,7 @@ export type StreamEntry =
       tags?: string[];
       /** Nur Podcast: aufgelöstes Cover (Folge, sonst Podcast-Cover der Instanz). */
       coverUrl?: string | null;
+      previewUrl?: string | null;
       urls: { play?: string; poster?: string; display?: string };
     }
   | { kind: "note"; publicId: string; body: string; createdAt: string };
@@ -51,7 +52,7 @@ export type NoteItem = Base & { type: "note"; text: string };
 export type StreamItem = VideoItem | ImageItem | PodcastItem | NoteItem;
 
 /** Feed-Ansichten; jede hat eine eigene Adresse und eine eigene Abfolge. */
-export type StreamFilter = Extract<MosaicFilter, "all" | "reel" | "video" | "image">;
+export type StreamFilter = Extract<HomeFilter, "all" | "reel" | "video" | "image">;
 export const FILTER_PATH = {
   all: "/feed",
   reel: "/reels",

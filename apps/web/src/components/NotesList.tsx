@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
-import { formatDate } from "../lib/format.ts";
+import { formatNoteTime } from "../lib/format.ts";
 import { noteHref } from "../lib/notes.ts";
 import type { NoteData, NotePage } from "../lib/notes.ts";
 import NoteComposer from "./NoteComposer.tsx";
@@ -104,7 +104,7 @@ export default function NotesList(props: Props) {
       ) : (
         <ul className="notes" aria-label={t("notes.listLabel")}>
           {list.map((n) => {
-            const date = formatDate(n.createdAt, locale);
+            const date = formatNoteTime(n.createdAt, locale);
             const hint =
               n.visibility === "unlisted"
                 ? t("notes.unlistedHint")
@@ -114,7 +114,7 @@ export default function NotesList(props: Props) {
             return (
               <li key={n.publicId} className="note-row" aria-label={t("notes.rowLabel", { date })}>
                 {avatarUrl ? (
-                  <img className="avatar" src={avatarUrl} alt="" width="40" height="40" />
+                  <img className="avatar" src={avatarUrl} alt="" width="32" height="32" />
                 ) : (
                   <span className="avatar avatar-initial" aria-hidden="true">
                     {[...name][0]?.toUpperCase()}

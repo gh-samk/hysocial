@@ -34,10 +34,10 @@ export default function SearchForm({ locale, q, state, truncated, retryHref }: P
         aria-label={t("search.formLabel")}
       >
         <input type="hidden" name="lang" value={locale} />
-        <label htmlFor="search-q">{t("search.label")}</label>
         <div className="search-row">
           <input
             id="search-q"
+            aria-label={t("search.label")}
             type="search"
             name="q"
             defaultValue={q}
@@ -48,9 +48,6 @@ export default function SearchForm({ locale, q, state, truncated, retryHref }: P
             aria-invalid={noTerms || undefined}
             aria-describedby={noTerms ? NOTE_ID : undefined}
           />
-          <button className="btn btn-primary" type="submit">
-            {t("search.submit")}
-          </button>
         </div>
         <p className="help">{t("search.hint", { max: SEARCH_MAX_WORDS })}</p>
       </form>

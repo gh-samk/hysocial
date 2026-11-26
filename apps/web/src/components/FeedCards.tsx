@@ -1,5 +1,5 @@
 import { createT, type Locale } from "@hysocial/i18n";
-import { formatDate, formatDuration } from "../lib/format.ts";
+import { formatDate, formatDuration, formatNoteTime } from "../lib/format.ts";
 import { noteHref } from "../lib/notes.ts";
 import type { ImageItem, NoteItem, PodcastItem } from "../lib/stream.ts";
 import AudioPlayer from "./AudioPlayer.tsx";
@@ -56,7 +56,7 @@ export function NoteCard({
   shareUrl: string;
 }) {
   const t = createT(locale);
-  const date = formatDate(item.date, locale);
+  const date = formatNoteTime(item.date, locale);
   return (
     <article
       className="fcard"
@@ -66,7 +66,7 @@ export function NoteCard({
     >
       <div className="note-row">
         {avatarUrl ? (
-          <img className="avatar" src={avatarUrl} alt="" width="40" height="40" />
+          <img className="avatar" src={avatarUrl} alt="" width="32" height="32" />
         ) : (
           <span className="avatar avatar-initial" aria-hidden="true">
             {[...name][0]?.toUpperCase()}

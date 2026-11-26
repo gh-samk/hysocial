@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
 import { formatDate } from "../lib/format.ts";
 import { typeKey } from "../lib/media.ts";
-import { feedApiUrl } from "../lib/mosaic.ts";
+import { feedApiUrl, type TypeFlags } from "../lib/home.ts";
 import {
   autoplayAllowed,
   formatRate,
@@ -24,7 +24,7 @@ import {
 } from "../lib/stream.ts";
 import { FeedEnd, ImageCard, NoteCard, PodcastCard } from "./FeedCards.tsx";
 import FeedVideo from "./FeedVideo.tsx";
-import FilterChips from "./FilterChips.tsx";
+import FilterBar from "./FilterBar.tsx";
 import { Sheet, SpeedSheet } from "./Sheet.tsx";
 import { Icon, Notice } from "./ui.tsx";
 
@@ -40,6 +40,10 @@ type Props = {
   origin: string;
   siteName: string;
   avatarUrl: string | null;
+  /** Inhaltsarten der Instanz für die Filterleiste. */
+  types: TypeFlags;
+  /** Profilkopf (statisch aus der Seite); scrollt mit dem Feed weg, die Filterleiste klebt oben. */
+  children?: ReactNode;
 };
 
 const MODE = { all: "all", reel: "reels", video: "videos", image: "images" } as const;
@@ -50,7 +54,7 @@ const saveDataOn = () =>
 export default function Feed(props: Props) {
   const { locale, origin } = props;
   const t = createT(locale);
-  const [filter, setFilter] = useState(props.filter);
+  const filter = props.filter;
   const [list, setList] = useState(props.items);
   const [cursor, setCursor] = useState(props.nextCursor);
   const [busy, setBusy] = useState(false);
@@ -242,13 +246,6 @@ export default function Feed(props: Props) {
     return () => io.disconnect();
   }, [cursor, busy, failed, filter]);
 
-  const choose = (f: StreamFilter) => {
-    if (f === filter) return;
-    setFilter(f);
-    history.replaceState(null, "", `${FILTER_PATH[f]}?lang=${locale}`);
-    void load(f, null, true);
-  };
-
   const toggleSound = (id: string | null) => {
     const next = !muted;
     setMuted(next);
@@ -294,11 +291,6 @@ export default function Feed(props: Props) {
     e.preventDefault();
   }
 
-  const chips = [
-    { key: "all", icon: "grid", label: t("stream.chipAll") },
-    { key: "reel", icon: "reel", label: t("stream.chipReels") },
-    { key: "video", icon: "video", label: t("stream.chipVideos") },
-  ] as const;
   const empty = list.length === 0 && !busy && !failed;
   const video = (item: VideoItem) => (
     <FeedVideo
@@ -348,17 +340,6 @@ export default function Feed(props: Props) {
   return (
     <div className="feed-view on-media" onKeyDown={onKeyDown}>
       <h1 className="visually-hidden">{t("stream.label")}</h1>
-      {filter !== "image" && (
-        <div className="feed-chips">
-          <FilterChips
-            items={chips}
-            value={filter as "all" | "reel" | "video"}
-            onChange={choose}
-            label={t("stream.filterLabel")}
-            onMedia
-          />
-        </div>
-      )}
       <div
         className="feed"
         ref={feed}
@@ -367,6 +348,8 @@ export default function Feed(props: Props) {
         onScroll={onScroll}
         aria-busy={busy || undefined}
       >
+        {props.children}
+        <FilterBar locale={locale} types={props.types} value={filter} onMedia />
         {empty && (
           <div className="feed-end">
             <h2>{t("stream.emptyTitle")}</h2>

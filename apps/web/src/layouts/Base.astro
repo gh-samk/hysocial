@@ -1,11 +1,13 @@
 ---
 import "../styles/tokens.css";
 import "../styles/app.css";
+import "../styles/site.css";
 import { createT, type Locale } from "@hysocial/i18n";
 import AppAside from "../components/AppAside.astro";
 import AppNav, { type NavCurrent } from "../components/AppNav.astro";
+import SiteTop from "../components/SiteTop.astro";
 import Switchers from "../components/Switchers.astro";
-import { publicCollections, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
+import { maxUploadBytes, meOf, parseSiteInfo, recentTags, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
 import type { Theme } from "../lib/settings.ts";
 
 interface Props {
@@ -14,13 +16,13 @@ interface Props {
   /** false: nur <slot/> (Verwaltung bringt eigenen Rahmen mit). */
   chrome?: boolean;
   noindex?: boolean;
-  /** Aktiver Eintrag der App-Navigation (Start, Feed, Gedanken, Mehr). */
+  /** Aktiver Eintrag der App-Navigation (Start, Tweets, Mehr). */
   current?: NavCurrent;
   /** false: Anmeldung und Einrichtung ohne Navigation; nur Wortmarke und Umschalter oben. */
   nav?: boolean;
-  /** Inhalt ohne seitlichen Rand (Mosaik der Startseite); die Seite setzt ihn selbst. */
-  bleed?: boolean;
-  /** Feed: dunkle Medienfläche mit angepasster Navigation; der Inhalt füllt die Fläche selbst (position: fixed). */
+  /** Profilkopf-Seite (Start, Tweets, Direktlinks): in der Kopfzeile erscheint nach dem Scrollen die Mini-Zeile. */
+  profile?: boolean;
+  /** Feed: dunkle Medienfläche, die den Platz unter der Kopfzeile füllt (eigener Scrollbereich). */
   media?: boolean;
   /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
   feed?: string | null;
@@ -34,15 +36,19 @@ const {
   noindex = true,
   current,
   nav = true,
-  bleed = false,
+  profile = false,
   media = false,
   feed = "/feed.xml",
   skin,
 } = Astro.props;
 const t = createT(locale);
 // Mit festem skin (500-Seite) kein API-Abruf.
-const site: SiteInfo = skin ? { notesEnabled: false, autoplay: true } : await siteInfo(Astro.request);
-const collections = chrome && nav && !skin ? ((await publicCollections()).data?.items ?? []) : [];
+const site: SiteInfo = skin ? parseSiteInfo(null) : await siteInfo(Astro.request);
+const shell = chrome && nav && !skin;
+const [me, tags] = shell ? await Promise.all([meOf(Astro.request), recentTags()]) : ["none" as const, []];
+const owner = typeof me === "object" ? me : null;
+// Die Kopfzeile zeigt der Inhaberin ihr Konto: nie aus einem gemeinsamen Cache ausliefern.
+if (owner) Astro.response.headers.set("cache-control", "private, no-store");
 const dataSkin = skin ?? site.theme;
 const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
@@ -78,22 +84,34 @@ const origin = siteOrigin();
     <a class="skip-link" href="#main">{t("app.skipToContent")}</a>
     {
       chrome ? (
-        <div class={nav ? "app" : "app app-bare"}>
-          {nav ? (
-            <AppNav locale={locale} current={current} notesEnabled={site.notesEnabled} siteName={siteName} onMedia={media} />
-          ) : (
+        nav ? (
+          <div class="site">
+            <SiteTop locale={locale} siteName={siteName} avatarUrl={site.avatarUrl} profile={profile} owner={owner} tags={tags} />
+            <AppNav
+              locale={locale}
+              current={current}
+              notesEnabled={site.types.note}
+              siteName={siteName}
+              owner={owner && { csrf: owner.csrf, maxBytes: maxUploadBytes() }}
+            />
+            <main id="main" class:list={["site-main", { "main-feed": media }]} tabindex="-1">
+              <slot />
+            </main>
+            <AppAside locale={locale} tags={tags} />
+          </div>
+        ) : (
+          <div class="app app-bare">
             <header class="bare-head">
               <a class="wordmark" href={`/?lang=${locale}`}>
                 {siteName}
               </a>
               <Switchers locale={locale} />
             </header>
-          )}
-          <main id="main" class:list={["main", { "main-bleed": bleed || media, "main-feed": media }]} tabindex="-1">
-            <slot />
-          </main>
-          {nav && <AppAside locale={locale} about={site.description} collections={collections} onMedia={media} />}
-        </div>
+            <main id="main" class="main" tabindex="-1">
+              <slot />
+            </main>
+          </div>
+        )
       ) : (
         <slot />
       )
@@ -116,6 +134,26 @@ const origin = siteOrigin();
         });
       };
       mark();
+      // Profilkopf aus dem Sichtfeld: Mini-Zeile (Avatar und Name) in der Kopfzeile. Im Feed scrollt .feed, sonst die Seite unter der Kopfzeile.
+      const bar = document.querySelector<HTMLElement>("[data-top]");
+      const head = document.querySelector("[data-ph]");
+      if (bar && head) {
+        const feed = head.closest(".feed");
+        new IntersectionObserver(([e]) => bar.classList.toggle("scrolled", !e!.isIntersecting), {
+          root: feed,
+          rootMargin: feed ? "0px" : `-${bar.offsetHeight}px 0px 0px 0px`,
+        }).observe(head);
+      }
+      // "/" fokussiert die Suche in der rechten Spalte (nicht in Eingaben, nicht bei offenem Dialog).
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+        if ((e.target as HTMLElement).closest("input,textarea,select,[contenteditable],dialog[open]")) return;
+        const q = document.getElementById("aside-q");
+        if (q && q.offsetParent) {
+          e.preventDefault();
+          q.focus();
+        }
+      });
       document.addEventListener("click", (e) => {
         const el = e.target instanceof Element ? e.target : null;
         const theme = el?.closest<HTMLElement>("[data-theme-set]");

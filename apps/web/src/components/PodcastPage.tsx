@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
 import { formatDate, formatDuration } from "../lib/format.ts";
-import { feedApiUrl } from "../lib/mosaic.ts";
+import { feedApiUrl } from "../lib/home.ts";
 import { toStream, type PodcastItem, type StreamPage } from "../lib/stream.ts";
 import AudioPlayer from "./AudioPlayer.tsx";
 import ShareButton from "./ShareButton.tsx";
@@ -92,8 +92,8 @@ export default function PodcastPage({
 
   return (
     <div className="narrow podpage" ref={root}>
-      <a className="back" href={`/?lang=${locale}`}>
-        <Icon name="back" size={20} />
+      <a className="backlink" href={`/?lang=${locale}`}>
+        <Icon name="back" size={24} />
         {t("podcast.backTo")}
       </a>
       <header className="pod-head">

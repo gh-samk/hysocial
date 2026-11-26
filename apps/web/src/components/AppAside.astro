@@ -1,34 +1,37 @@
 ---
 import { createT, type Locale } from "@hysocial/i18n";
-import { collectionPath } from "../lib/public.ts";
+import { SEARCH_MAX_LENGTH, tagPath } from "../lib/public.ts";
+import { Icon } from "./ui.tsx";
 
-/** Rechte Spalte ab 1024: Über und Sammlungen (eine Tag-Liste bietet die API nicht an). */
-const { locale, about, collections, onMedia = false } = Astro.props as {
-  locale: Locale;
-  about?: string;
-  onMedia?: boolean;
-  collections: { publicId: string; title: string }[];
-};
+/** Rechte Spalte ab 1200: Suche, Tags als Pills, unten der Fußtext. */
+const { locale, tags } = Astro.props as { locale: Locale; tags: string[] };
 const t = createT(locale);
 ---
 
-<aside class:list={["aside", { "on-media": onMedia }]}>
-  <section>
-    <h2>{t("shell.aboutHeading")}</h2>
-    <p>{about ?? t("shell.aboutEmpty")}</p>
-  </section>
+<aside class="saside" aria-label={t("search.title")}>
+  <form class="search" role="search" method="get" action="/search">
+    <input type="hidden" name="lang" value={locale} />
+    <div class="input-wrap">
+      <Icon name="search" size={24} />
+      <input class="input" id="aside-q" type="search" name="q" maxlength={SEARCH_MAX_LENGTH} placeholder={t("topbar.searchPlaceholder")} aria-label={t("search.label")} enterkeyhint="search" autocomplete="off" spellcheck="false" />
+      <kbd aria-hidden="true">/</kbd>
+    </div>
+  </form>
   {
-    collections.length > 0 && (
+    tags.length > 0 && (
       <section>
-        <h2>{t("shell.collectionsHeading")}</h2>
-        <ul>
-          {collections.map((c) => (
+        <h2>{t("shell.tagsHeading")}</h2>
+        <ul class="tagpills">
+          {tags.map((tag) => (
             <li>
-              <a class="aside-link" href={`${collectionPath(c.publicId)}?lang=${locale}`}>{c.title}</a>
+              <a class="tagpill" href={`${tagPath(tag)}?lang=${locale}`}>
+                #{tag}
+              </a>
             </li>
           ))}
         </ul>
       </section>
     )
   }
+  <p class="aside-foot">{t("home.footerNote")}</p>
 </aside>

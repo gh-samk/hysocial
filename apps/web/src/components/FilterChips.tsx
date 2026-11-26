@@ -11,8 +11,9 @@ export type Chip<K extends string> = {
 type Tip = { text: string; anchor: DOMRect | null; show: boolean; warm: boolean };
 
 /**
- * Filter-Chips nur mit Symbol; der aktive zeigt zusätzlich das Wort. Der Name kommt immer aus aria-label.
- * Ein gemeinsamer Tooltip bei Maus-Hover (verzögert) und Tastaturfokus; Escape schließt, der Zeiger darf hinein (WCAG 1.4.13).
+ * Filter als verbundenes Segment: ab 1024 alle mit Wort, darunter nur Symbole (der aktive zeigt das Wort, CSS).
+ * Der Name kommt immer aus aria-label. Ein gemeinsamer Tooltip bei Maus-Hover (verzögert) und Tastaturfokus;
+ * Escape schließt, der Zeiger darf hinein (WCAG 1.4.13).
  */
 export default function FilterChips<K extends string>({
   items,
@@ -82,7 +83,7 @@ export default function FilterChips<K extends string>({
 
   return (
     <div
-      className={onMedia ? "filter-chips on-media" : "filter-chips"}
+      className={onMedia ? "segment filter scroll on-media" : "segment filter scroll"}
       role="group"
       aria-label={label}
     >
@@ -90,7 +91,6 @@ export default function FilterChips<K extends string>({
         <button
           key={c.key}
           type="button"
-          className="filter-chip"
           aria-label={c.label}
           aria-pressed={c.key === value}
           onClick={() => {
@@ -124,7 +124,7 @@ export default function FilterChips<K extends string>({
           }}
         >
           <Icon name={c.icon} size={24} />
-          <span className="filter-chip-l">{c.label}</span>
+          <span className="lbl">{c.label}</span>
         </button>
       ))}
       <div

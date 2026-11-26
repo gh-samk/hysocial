@@ -1,72 +1,51 @@
 ---
 import { createT } from "@hysocial/i18n";
-import Mosaic from "../components/Mosaic.tsx";
-import ShareButton from "../components/ShareButton.tsx";
+import HomeHead from "../components/HomeHead.astro";
+import HomeRows from "../components/HomeRows.astro";
 import { Notice } from "../components/ui.tsx";
 import Base from "../layouts/Base.astro";
-import { toTile } from "../lib/mosaic.ts";
-import { appOrigin, localeOf, publicFeedPage, siteInfo, siteOrigin } from "../lib/server.ts";
+import { highlights, homeRows, localeOf, meOf, siteInfo, siteOrigin } from "../lib/server.ts";
 
+/** Start mit Filter "Alles": Profilkopf, Filterleiste und je Inhaltsart eine Reihe mit den neuesten vier Einträgen. */
 const locale = localeOf(Astro);
 const t = createT(locale);
 const site = await siteInfo(Astro.request);
 const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
-const cursor = Astro.url.searchParams.get("cursor");
-const res = await publicFeedPage("all", cursor);
-const tiles = (res.data?.items ?? []).map(toTile);
-if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
+const [me, { rows, failed }, hl] = await Promise.all([meOf(Astro.request), homeRows(site.types), highlights()]);
+const empty = Object.values(rows).every((r) => !r?.length);
+if (failed && empty) Astro.response.status = 503;
 ---
 
-<Base locale={locale} title={siteName} noindex={false} current="home" bleed>
+<Base locale={locale} title={siteName} noindex={false} current="home" profile>
   <Fragment slot="head">
     <meta name="description" content={t("seo.siteDescription", { name: siteName })} />
     {origin && <link rel="canonical" href={`${origin}/`} />}
   </Fragment>
-  <div class="home-wrap">
-    <header class="profile">
-      {
-        site.coverUrl ? (
-          <img class="avatar" src={site.coverUrl} alt={t("shell.avatarAlt", { name: siteName })} width="56" height="56" />
-        ) : (
-          <span class="avatar avatar-initial" aria-hidden="true">
-            {[...siteName][0]?.toUpperCase()}
-          </span>
-        )
-      }
-      <div class="profile-main">
-        <h1>{siteName}</h1>
-        {site.description && <p>{site.description}</p>}
+  <HomeHead locale={locale} site={site} name={siteName} highlights={hl} value="all" owner={typeof me === "object"} />
+  <HomeRows locale={locale} rows={rows} />
+  {
+    failed && (
+      <div class="cw">
+        <Notice kind="danger">
+          <p>{t("mosaic.error")}</p>
+          <a class="btn btn-secondary" href={`${Astro.url.pathname}?lang=${locale}`}>
+            {t("app.retry")}
+          </a>
+        </Notice>
       </div>
-      <ShareButton client:load locale={locale} url={`${appOrigin(Astro.url)}/`} title={siteName} />
-    </header>
-    {
-      tiles.length > 0 && (
-        <Mosaic client:load locale={locale} items={tiles} nextCursor={res.data?.nextCursor ?? null} notesEnabled={site.notesEnabled} />
-      )
-    }
-    {
-      !res.data && (
-        <div class="mosaic-box">
-          <Notice kind="danger">
-            <p>{t("mosaic.error")}</p>
-            <a class="text-link" href={`${Astro.url.pathname}?lang=${locale}`}>
-              {t("app.retry")}
-            </a>
-          </Notice>
-        </div>
-      )
-    }
-    {
-      res.data && tiles.length === 0 && (
-        <div class="state">
-          <h2>{t("mosaic.emptyTitle")}</h2>
-          <p>{t("mosaic.emptyBody")}</p>
-          <p class="muted">
-            {t("home.ownerHint")} <a class="text-link" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a>
-          </p>
-        </div>
-      )
-    }
-  </div>
+    )
+  }
+  {
+    !failed && empty && (
+      <div class="cw state">
+        <h2>{t("mosaic.emptyTitle")}</h2>
+        <p>{t("mosaic.emptyBody")}</p>
+        <p class="muted">
+          {t("home.ownerHint")} <a class="linkrow" href={`/login?lang=${locale}`}>{t("home.ownerAction")}</a>
+        </p>
+      </div>
+    )
+  }
+  <p class="foot-m cw">{t("home.footerNote")}</p>
 </Base>

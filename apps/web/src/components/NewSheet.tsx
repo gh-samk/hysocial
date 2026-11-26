@@ -18,11 +18,14 @@ export default function NewSheet({
   csrf,
   notesEnabled,
   maxBytes,
+  trigger = true,
 }: {
   locale: Locale;
   csrf: string;
   notesEnabled: boolean;
   maxBytes: number;
+  /** false: ohne eigenen Knopf (öffentliche Navigation löst das Ereignis hysocial:new aus). */
+  trigger?: boolean;
 }) {
   const t = createT(locale);
   const [step, setStep] = useState<Step>(null);
@@ -56,18 +59,20 @@ export default function NewSheet({
 
   return (
     <>
-      <button
-        ref={plus}
-        type="button"
-        className="nav-item nav-plus"
-        aria-haspopup="dialog"
-        onClick={() => setStep("menu")}
-      >
-        <span className="nav-ic">
-          <Icon name="add" size={24} />
-        </span>
-        <span className="nav-label plus-label">{t("adminBar.new")}</span>
-      </button>
+      {trigger && (
+        <button
+          ref={plus}
+          type="button"
+          className="nav-item nav-plus"
+          aria-haspopup="dialog"
+          onClick={() => setStep("menu")}
+        >
+          <span className="nav-ic">
+            <Icon name="add" size={24} />
+          </span>
+          <span className="nav-label plus-label">{t("adminBar.new")}</span>
+        </button>
+      )}
       {step === "menu" && (
         <Sheet locale={locale} title={t("newSheet.title")} onClose={close}>
           <ul className="sheet-list">

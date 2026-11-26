@@ -1,0 +1,18 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { KIND_NAME, type HomeRow } from "../lib/home.ts";
+import { Icon } from "./ui.tsx";
+
+/** Hinweis-Seite, wenn die Inhaltsart dieser Adresse in den Einstellungen abgeschaltet ist (Status setzt die Seite). */
+const { locale, type } = Astro.props as { locale: Locale; type: HomeRow };
+const t = createT(locale);
+---
+
+<div class="cw offpage">
+  <Icon name="eyeOff" size={32} />
+  <h1>{t("types.offTitle", { type: t(KIND_NAME[type]) })}</h1>
+  <p>{t("types.offBody")}</p>
+  <a class="btn btn-secondary" href={`/?lang=${locale}`}>
+    {t("media.notFoundLink")}
+  </a>
+</div>

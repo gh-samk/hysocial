@@ -4,8 +4,10 @@ import Base from "../layouts/Base.astro";
 import { typeSlug } from "../lib/feed.ts";
 import { DESC_KEY, SECTION_KEY } from "../lib/public.ts";
 import { FILTER_PATH, toStream, type StreamFilter, type StreamItem } from "../lib/stream.ts";
-import { appOrigin, localeOf, siteInfo, siteOrigin, type loadFeed } from "../lib/server.ts";
+import { appOrigin, highlights, localeOf, siteInfo, siteOrigin, type loadFeed } from "../lib/server.ts";
 import Feed from "./Feed.tsx";
+import ProfileHead from "./ProfileHead.astro";
+import OffPage from "./OffPage.astro";
 import { Notice } from "./ui.tsx";
 
 /** Feed-Seite: gemischt (/feed), nur Reels, nur Videos oder nur Bilder. ?start=<id> beginnt an dieser Stelle (noindex, ohne canonical), ?cursor= ist der Weg ohne JS. Status und Abruf liegen in den Seiten (loadFeed). */
@@ -17,6 +19,10 @@ const siteName = site.title ?? t("app.name");
 const origin = siteOrigin();
 const items = (res.data?.items ?? []).map(toStream).filter((i): i is StreamItem => i !== null);
 const type = filter === "all" ? null : filter;
+// Abgeschaltete Art: Hinweis-Seite statt Feed (die API liefert dafür ohnehin nichts).
+const off = type !== null && !site.types[type];
+if (off) Astro.response.status = 404;
+const hl = off ? [] : await highlights();
 const title = type ? t(SECTION_KEY[type]) : t("stream.label");
 const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDescription", { name: siteName });
 ---
@@ -24,9 +30,10 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
 <Base
   locale={locale}
   title={title}
-  noindex={!res.data || !!start}
-  current="feed"
-  media
+  noindex={!res.data || !!start || off}
+  current="home"
+  profile={!off}
+  media={!off}
   feed={type ? `/feed/${typeSlug(type)}.xml` : "/feed.xml"}
 >
   <Fragment slot="head">
@@ -34,7 +41,12 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
     {origin && !start && res.data && <link rel="canonical" href={`${origin}${FILTER_PATH[filter]}`} />}
   </Fragment>
   {
-    res.data ? (
+    off && type && (
+      <OffPage locale={locale} type={type} />
+    )
+  }
+  {
+    !off && res.data && (
       <Feed
         client:load
         locale={locale}
@@ -45,9 +57,15 @@ const description = type ? t(DESC_KEY[type], { site: siteName }) : t("seo.siteDe
         autoplay={site.autoplay}
         origin={appOrigin(Astro.url)}
         siteName={siteName}
-        avatarUrl={site.coverUrl ?? null}
-      />
-    ) : (
+        avatarUrl={site.avatarUrl ?? null}
+        types={site.types}
+      >
+        <ProfileHead locale={locale} site={site} name={siteName} highlights={hl} />
+      </Feed>
+    )
+  }
+  {
+    !off && !res.data && (
       <div class="feed-view on-media">
         <h1 class="visually-hidden">{title}</h1>
         <div class="feed-end">

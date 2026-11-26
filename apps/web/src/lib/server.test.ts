@@ -3,11 +3,18 @@ import {
   adminGet,
   appOrigin,
   countView,
+  clearHighlightCache,
+  clearTagCache,
   getMe,
+  highlights,
+  homeRows,
+  meOf,
+  parseSiteInfo,
   publicDetail,
   publicSearch,
   loadFeed,
   publicStream,
+  recentTags,
   siteOrigin,
   siteInfo,
   visitorIp,
@@ -49,21 +56,21 @@ describe("getMe", () => {
 describe("siteInfo", () => {
   it("Titel und gültige Farbwelt aus /api/public/site, sonst leer (API weg, 5xx, leer, unbekannt)", async () => {
     reply(200, { title: " Mein Kanal ", theme: "kontrast" });
-    expect(await siteInfo(new Request("http://x/1"))).toEqual({
+    expect(await siteInfo(new Request("http://x/1"))).toMatchObject({
       title: "Mein Kanal",
       theme: "kontrast",
       notesEnabled: false,
       autoplay: true,
     });
     reply(200, { title: "  ", theme: "neon" });
-    expect(await siteInfo(new Request("http://x/2"))).toEqual({
+    expect(await siteInfo(new Request("http://x/2"))).toMatchObject({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
       autoplay: true,
     });
     reply(503);
-    expect(await siteInfo(new Request("http://x/3"))).toEqual({
+    expect(await siteInfo(new Request("http://x/3"))).toMatchObject({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
@@ -71,7 +78,7 @@ describe("siteInfo", () => {
       down: true,
     });
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
-    expect(await siteInfo(new Request("http://x/4"))).toEqual({
+    expect(await siteInfo(new Request("http://x/4"))).toMatchObject({
       title: undefined,
       theme: undefined,
       notesEnabled: false,
@@ -310,5 +317,106 @@ describe("loadFeed", () => {
     const c = page("");
     await loadFeed(c, "all");
     expect(c.response.status).toBe(503);
+  });
+});
+
+describe("Profil und Inhaltsarten aus /api/public/site", () => {
+  it("Avatar als Pfad, Bio, höchstens zwei gültige Links; Arten ohne Angabe sind an, Tweets nur bei notesEnabled", () => {
+    const s = parseSiteInfo({
+      avatarUrl: "https://example.org/api/public/avatar?v=a",
+      bio: " Hallo ",
+      language: "en",
+      links: [
+        { url: "https://a.example", label: "A", kind: "web" },
+        { url: "javascript:alert(1)", label: "x", kind: "web" },
+        { url: "mailto:me@a.example", label: null, kind: "mail" },
+        { url: "https://c.example", label: "C", kind: "web" },
+      ],
+      imagesEnabled: false,
+      notesEnabled: true,
+    });
+    expect(s.avatarUrl).toBe("/api/public/avatar?v=a");
+    expect(s.bio).toBe("Hallo");
+    expect(s.language).toBe("en");
+    expect(s.links).toEqual([
+      { url: "https://a.example", label: "A", kind: "web" },
+      { url: "mailto:me@a.example", label: null, kind: "mail" },
+    ]);
+    expect(s.types).toEqual({ image: false, reel: true, video: true, podcast: true, note: true });
+    expect(parseSiteInfo(null).types).toMatchObject({ image: true, note: false });
+  });
+});
+
+describe("meOf", () => {
+  it("ohne Sitzungs-Cookie nicht angemeldet, ohne API-Aufruf", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await meOf(new Request("http://x/a"))).toBe("none");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("Startseite: Reihen, Tags, Sammlungs-Cover", () => {
+  it("homeRows: je eingeschalteter Art ein Abruf, höchstens vier Einträge, Fehler gemeldet", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (u: URL) => {
+      calls.push(u.search);
+      if (u.search.includes("types=reel")) return new Response("{}", { status: 503 });
+      const items = Array.from({ length: 6 }, (_, i) => ({
+        kind: "note",
+        publicId: `n${i}`,
+        body: "x",
+        createdAt: "2026-01-01T00:00:00Z",
+      }));
+      return Response.json({ items, nextCursor: null });
+    });
+    const r = await homeRows({ image: true, reel: true, video: false, podcast: false, note: true });
+    expect(calls.sort()).toEqual(["?types=image", "?types=note", "?types=reel"]);
+    expect(r.rows.image).toHaveLength(4);
+    expect(r.rows.reel).toBeUndefined();
+    expect(r.failed).toBe(true);
+  });
+
+  it("recentTags: häufigste Tags der neuesten Beiträge, kurz gemerkt", async () => {
+    clearTagCache();
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        items: [
+          { kind: "media", tags: ["a", "b"] },
+          { kind: "media", tags: ["b"] },
+          { kind: "note", publicId: "n", body: "x", createdAt: "" },
+        ],
+        nextCursor: null,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await recentTags()).toEqual(["b", "a"]);
+    expect(await recentTags()).toEqual(["b", "a"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    clearTagCache();
+  });
+
+  it("highlights: Cover aus dem ersten Bild der Sammlung, ohne Treffer null", async () => {
+    clearHighlightCache();
+    vi.stubGlobal("fetch", async (u: URL) =>
+      u.pathname.endsWith("/collections")
+        ? Response.json({
+            items: [
+              { publicId: "c1", title: "A", description: "" },
+              { publicId: "c2", title: "B", description: "" },
+            ],
+          })
+        : Response.json({
+            publicId: "x",
+            items: u.pathname.endsWith("c1")
+              ? [
+                  { type: "video", previewUrl: "https://e.org/api/files/v/thumb" },
+                  { type: "image", previewUrl: "https://e.org/api/files/i/thumb" },
+                ]
+              : [],
+          }),
+    );
+    expect((await highlights()).map((h) => h.cover)).toEqual(["/api/files/i/thumb", null]);
+    clearHighlightCache();
   });
 });

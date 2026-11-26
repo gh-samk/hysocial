@@ -1,0 +1,54 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { formatDuration, formatNoteTime } from "../lib/format.ts";
+import { cardHref, FILTER_HREF, HOME_ROWS, KIND_NAME, toCard, type HomeRow } from "../lib/home.ts";
+import { typeKey } from "../lib/media.ts";
+import type { StreamEntry } from "../lib/stream.ts";
+import { Icon } from "./ui.tsx";
+
+/** Startseite "Alles": je Inhaltsart eine Reihe mit den neuesten Einträgen (Bilder, Reels, Videos, Podcasts, Tweets). */
+const { locale, rows } = Astro.props as { locale: Locale; rows: Partial<Record<HomeRow, StreamEntry[]>> };
+const t = createT(locale);
+const sections = HOME_ROWS.flatMap((type) => {
+  const cards = (rows[type] ?? []).map(toCard).filter((c) => c !== null);
+  return cards.length ? [{ type, cards }] : [];
+});
+const label = (c: (typeof sections)[number]["cards"][number]) => {
+  const title = c.title || t("media.untitled");
+  const duration = c.durationMs === null ? "" : formatDuration(c.durationMs);
+  if (c.type === "note") return t("mosaic.tileNoteLabel", { text: c.text ?? "" });
+  if (c.type === "podcast") return t("mosaic.tilePodcastLabel", { title, duration });
+  return t("mosaic.tileLabel", { title, type: t(typeKey(c.type)) });
+};
+---
+
+{
+  sections.map(({ type, cards }) => (
+    <section class="osec cw" aria-labelledby={`os-${type}`}>
+      <div class="osec-h">
+        <h2 id={`os-${type}`}>
+          <Icon name={type} size={24} />
+          {t(KIND_NAME[type])}
+        </h2>
+        <a class="btn-all" href={`${FILTER_HREF[type]}?lang=${locale}`} aria-label={t("home.allOf", { type: t(KIND_NAME[type]) })}>
+          {t("home.all")}
+          <Icon name="arrowRight" size={24} />
+        </a>
+      </div>
+      <ul class="orow" data-type={type}>
+        {cards.map((c) => (
+          <li class="oc" data-type={c.type} style={c.type === "image" ? `--ar:${c.ratio.toFixed(4)}` : undefined}>
+            <a class="oc-a" href={cardHref(c, locale)} aria-label={label(c)}>
+              {c.type === "note" ? (
+                <span class="oc-m note">{c.text}</span>
+              ) : (
+                <span class="oc-m">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" decoding="async" /> : <Icon name={c.type} size={32} />}</span>
+              )}
+              <span class="oc-c">{c.type === "note" ? formatNoteTime(c.date, locale) : c.title || t("media.untitled")}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))
+}

@@ -1,7 +1,9 @@
 ---
 import { createT, locales, type Locale } from "@hysocial/i18n";
+import { Icon } from "./ui.tsx";
 
-const { locale } = Astro.props as { locale: Locale };
+/** segment: Zeilen der Seite "Mehr" (Sprache als Text, Hell/Dunkel/System als Symbole mit Namen im aria-label). */
+const { locale, segment = false } = Astro.props as { locale: Locale; segment?: boolean };
 const t = createT(locale);
 const names: Record<Locale, string> = { de: "Deutsch", en: "English" };
 const hrefFor = (l: Locale) => {
@@ -10,11 +12,37 @@ const hrefFor = (l: Locale) => {
   return u.pathname + u.search;
 };
 const themes = [
-  ["system", "app.themeSystem"],
-  ["light", "app.themeLight"],
-  ["dark", "app.themeDark"],
+  ["system", "app.themeSystem", "desktop"],
+  ["light", "app.themeLight", "sun"],
+  ["dark", "app.themeDark", "moon"],
 ] as const;
 ---
+
+{
+  segment ? (
+    <div class="setbox">
+      <div class="setrow">
+        <span>{t("app.language")}</span>
+        <div class="segment" role="group" aria-label={t("app.language")}>
+          {locales.map((l) => (
+            <a href={hrefFor(l)} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>
+              {l.toUpperCase()}
+            </a>
+          ))}
+        </div>
+      </div>
+      <div class="setrow">
+        <span>{t("app.theme")}</span>
+        <div class="segment" role="group" aria-label={t("app.theme")}>
+          {themes.map(([id, key, icon]) => (
+            <button type="button" data-theme-set={id} aria-pressed="false" aria-label={t(key)}>
+              <Icon name={icon} size={24} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  ) : (
 
 <div class="switchers">
   <div class="switch" role="group" aria-label={t("app.language")}>
@@ -36,3 +64,5 @@ const themes = [
     }
   </div>
 </div>
+)
+}

@@ -1,6 +1,7 @@
 ---
 import { createT } from "@hysocial/i18n";
 import FeedHint from "../../components/FeedHint.astro";
+import OffPage from "../../components/OffPage.astro";
 import PodcastPage from "../../components/PodcastPage.tsx";
 import { Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
@@ -16,24 +17,27 @@ const origin = siteOrigin();
 const id = Astro.params.id ?? null;
 if (id !== null && !/^[\w-]{1,64}$/.test(id)) return new Response(null, { status: 404 });
 const cursor = Astro.url.searchParams.get("cursor");
-let res = await publicStream("podcast", cursor);
+const off = !site.types.podcast; // abgeschaltet: Hinweis-Seite, kein Abruf
+if (off) Astro.response.status = 404;
+let res = off ? { status: 404, data: null } : await publicStream("podcast", cursor);
 // Liegt die Folge nicht auf der ersten Seite, beginnt die Liste bei ihr (zweiter Abruf, siehe publicStream).
 if (id && !cursor && res.data && !res.data.items.some((e) => e.publicId === id))
   res = await publicStream("podcast", null, id);
 const episodes = (res.data?.items ?? []).map(toStream).filter((i): i is PodcastItem => i?.type === "podcast");
-if (!res.data) Astro.response.status = res.status === 400 ? 400 : 503;
+if (!res.data && !off) Astro.response.status = res.status === 400 ? 400 : 503;
 // Unbekannte Folge: die Seite zeigt den Podcast ohne geöffnete Folge.
 const open = id && episodes.some((e) => e.id === id) ? id : null;
 const base = appOrigin(Astro.url);
 ---
 
-<Base locale={locale} title={t("media.typePodcasts")} noindex={false} current="home" feed="/feed/podcasts.xml">
+<Base locale={locale} title={t("media.typePodcasts")} noindex={off} current="home" feed="/feed/podcasts.xml">
   <Fragment slot="head">
     <meta name="description" content={t("seo.descPodcasts", { site: siteName })} />
     {origin && <link rel="canonical" href={`${origin}/podcast`} />}
   </Fragment>
+  {off && <OffPage locale={locale} type="podcast" />}
   {
-    res.data ? (
+    !off && (res.data ? (
       <>
         <PodcastPage
           client:load
@@ -57,6 +61,6 @@ const base = appOrigin(Astro.url);
           {t("app.retry")}
         </a>
       </Notice>
-    )
+    ))
   }
 </Base>

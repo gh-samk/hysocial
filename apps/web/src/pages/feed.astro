@@ -1,7 +1,10 @@
 ---
 import FeedPage from "../components/FeedPage.astro";
-import { loadFeed } from "../lib/server.ts";
+import { loadFeed, localeOf } from "../lib/server.ts";
 
+// "Feed" ist kein eigener Navigationspunkt mehr: ohne Startbeitrag und Cursor zeigt /feed die Übersicht (Filter "Alles").
+const q = Astro.url.searchParams;
+if (!q.has("start") && !q.has("cursor")) return Astro.redirect(`/?lang=${localeOf(Astro)}`, 302);
 const feed = await loadFeed(Astro, "all");
 ---
 

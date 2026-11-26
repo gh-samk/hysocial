@@ -1,0 +1,39 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { KIND_NAME, type HomeFilter, type HomeRow } from "../lib/home.ts";
+import type { Highlight, SiteInfo } from "../lib/server.ts";
+import FilterBar from "./FilterBar.tsx";
+import ProfileHead from "./ProfileHead.astro";
+import { Icon } from "./ui.tsx";
+
+/** Kopf der Seiten mit Profil (Start, Tweets): Profilkopf, Filterleiste, für die Inhaberin der Hinweis auf abgeschaltete Arten. */
+const { locale, site, name, highlights, value, owner } = Astro.props as {
+  locale: Locale;
+  site: SiteInfo;
+  name: string;
+  highlights: Highlight[];
+  value: HomeFilter;
+  owner: boolean;
+};
+const t = createT(locale);
+const off = (Object.keys(KIND_NAME) as HomeRow[]).filter((k) => !site.types[k]).map((k) => t(KIND_NAME[k]));
+---
+
+<ProfileHead locale={locale} site={site} name={name} highlights={highlights} />
+<FilterBar client:load locale={locale} types={site.types} value={value} />
+{
+  owner && off.length > 0 && (
+    <div class="cw">
+      <div class="notice notice-warning">
+        <Icon name="eyeOff" size={24} />
+        <p>
+          {t("types.ownerNote", { types: off.join(", ") })}{" "}
+          <a class="linkrow" href={`/admin/settings?lang=${locale}`}>
+            {t("types.ownerLink")}
+            <Icon name="arrowRight" size={24} />
+          </a>
+        </p>
+      </div>
+    </div>
+  )
+}

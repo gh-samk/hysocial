@@ -1,0 +1,55 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { collectionPath } from "../lib/public.ts";
+import type { Highlight, SiteInfo } from "../lib/server.ts";
+import Avatar from "./Avatar.astro";
+import { Icon } from "./ui.tsx";
+
+/** Profilkopf: Avatar, Name, Bio, bis zu zwei Links, darunter die Sammlungen als Highlights. Scrollt mit dem Inhalt weg. */
+const { locale, site, name, highlights } = Astro.props as {
+  locale: Locale;
+  site: SiteInfo;
+  name: string;
+  highlights: Highlight[];
+};
+const t = createT(locale);
+const label = (l: SiteInfo["links"][number]) => l.label ?? l.url.replace(/^(https?:\/\/|mailto:)/i, "").replace(/\/$/, "");
+---
+
+<header class="profilehead cw" data-ph>
+  <div class="ph-top">
+    <Avatar url={site.avatarUrl} name={name} size="xl" alt={t("shell.avatarAlt", { name })} />
+    <div class="ph-main">
+      <h1 class="ph-name">{name}</h1>
+      {site.bio && <p class="ph-bio">{site.bio}</p>}
+      {
+        site.links.length > 0 && (
+          <ul class="ph-links">
+            {site.links.map((l) => (
+              <li>
+                <a class="linkrow" href={l.url} rel="noopener nofollow me">
+                  <Icon name={l.kind === "mail" ? "mail" : "world"} size={24} />
+                  {label(l)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
+  </div>
+  {
+    highlights.length > 0 && (
+      <ul class="hl" aria-label={t("shell.collectionsHeading")} lang={site.language ?? locale}>
+        {highlights.map((c) => (
+          <li>
+            <a class="hl-i" href={`${collectionPath(c.publicId)}?lang=${locale}`}>
+              {c.cover ? <img class="hl-c" src={c.cover} alt="" loading="lazy" width="88" height="88" /> : <span class="hl-c hl-none" aria-hidden="true"><Icon name="grid" size={32} /></span>}
+              <span>{c.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</header>
