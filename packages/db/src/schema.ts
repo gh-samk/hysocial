@@ -333,6 +333,11 @@ export const note = sqliteTable(
     publicId: text("public_id").notNull().unique(),
     body: text("body").notNull(),
     visibility: text("visibility", { enum: noteVisibilities }).notNull().default("public"),
+    // "ai" = von einem KI-Agenten angelegt (wie media.created_via); der Schlüssel kann später widerrufen oder gelöscht sein.
+    createdVia: text("created_via", { enum: mediaCreators }).notNull().default("user"),
+    createdByTokenId: text("created_by_token_id").references(() => aiToken.id, {
+      onDelete: "set null",
+    }),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
   },

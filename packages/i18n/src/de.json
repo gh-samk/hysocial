@@ -1181,7 +1181,10 @@
     "draftsTitle": "{n} Entwürfe warten auf dich",
     "draftOne": "1 Entwurf wartet auf dich",
     "draftsBody": "Ein KI-Agent hat sie angelegt. Sie sind privat, bis du sie veröffentlichst.",
-    "draftsCta": "Entwürfe prüfen"
+    "draftsCta": "Entwürfe prüfen",
+    "stalled": "Steht still",
+    "stalledHint": "Der Hintergrunddienst hat sich seit über einer Minute nicht gemeldet. Prüfe, ob er läuft.",
+    "queueEmpty": "Nichts in Verarbeitung, nichts fehlgeschlagen."
   },
   "list": {
     "searchPlaceholder": "Titel suchen",

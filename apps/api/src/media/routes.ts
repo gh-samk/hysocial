@@ -178,7 +178,10 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   const adminQuery = z.object({
     type: z.enum(mediaTypes).optional(),
     status: z.enum(mediaStatuses).optional(),
+    visibility: z.enum(mediaVisibilities).optional(),
     created_via: z.enum(mediaCreators).optional(),
+    // Titelsuche der Verwaltung: Teilstring ohne Groß-/Kleinschreibung; % und _ gelten wörtlich.
+    q: z.string().trim().max(100).optional(),
     cursor: z.string().max(100).optional(),
   });
   r.get("/media", authed, (c) => {
@@ -189,6 +192,10 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
       [
         q.data.type ? eq(media.type, q.data.type) : undefined,
         q.data.status ? eq(media.status, q.data.status) : undefined,
+        q.data.visibility ? eq(media.visibility, q.data.visibility) : undefined,
+        q.data.q
+          ? sql`${media.title} like ${`%${q.data.q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`
+          : undefined,
         q.data.created_via ? eq(media.createdVia, q.data.created_via) : undefined,
       ].filter((w): w is SQL => w !== undefined),
       adminView,

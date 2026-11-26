@@ -1,28 +1,37 @@
 ---
-import { createT } from "@hysocial/i18n";
-import StatsPanel from "../../components/StatsPanel.tsx";
+import Dashboard from "../../components/Dashboard.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import type { MediaPage } from "../../lib/media.ts";
-import { adminGet, adminGuard } from "../../lib/server.ts";
+import type { BackupRow, Overview } from "../../lib/overview.ts";
+import { adminGet, adminGuard, siteInfo } from "../../lib/server.ts";
 
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
-const t = createT(g.locale);
-const media = g.me ? await adminGet<MediaPage>(Astro.request, "/api/media") : null;
-if (media?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
-const hasMedia = (media?.data?.items.length ?? 0) > 0;
+const site = await siteInfo(Astro.request);
+const get = <T,>(path: string) => (g.me ? adminGet<T>(Astro.request, path) : Promise.resolve(null));
+// Die Übersicht bündelt vorhandene Endpunkte plus /api/overview (Zahlen, die keine Liste liefert).
+const [overview, recent, processing, failed, backups] = await Promise.all([
+  get<Overview>("/api/overview"),
+  get<MediaPage>("/api/media?status=ready"),
+  get<MediaPage>("/api/media?status=processing"),
+  get<MediaPage>("/api/media?status=failed"),
+  get<{ keep: number; target: "server" | "s3"; items: BackupRow[] }>("/api/backups"),
+]);
+if ([overview, recent, processing, failed, backups].some((r) => r?.status === 401))
+  return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const queue = processing?.data && failed?.data ? { processing: processing.data.items, failed: failed.data.items } : null;
 ---
 
-<AdminLayout locale={g.locale} me={g.me} current="overview" title="admin.overviewTitle">
-  <h1>{t("admin.overviewTitle")}</h1>
-  {
-    hasMedia ? (
-      <StatsPanel client:load locale={g.locale} scope="instance" />
-    ) : (
-      <>
-        <h2>{t("admin.overviewEmptyTitle")}</h2>
-        <p>{t("admin.overviewEmptyBody")}</p>
-      </>
-    )
-  }
+<AdminLayout locale={g.locale} me={g.me} current="overview" title="adminNav.overview">
+  <Dashboard
+    client:load
+    locale={g.locale}
+    csrf={g.me?.csrf ?? ""}
+    notesEnabled={site.types.note}
+    overview={overview?.data ?? null}
+    recent={recent?.data ? recent.data.items.filter((i) => i.visibility !== "private").slice(0, 5) : null}
+    queue={queue}
+    draftCount={recent?.data?.draftCount ?? 0}
+    backups={backups?.data ? { keep: backups.data.keep, target: backups.data.target, items: backups.data.items } : null}
+  />
 </AdminLayout>

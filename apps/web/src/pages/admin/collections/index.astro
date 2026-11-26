@@ -1,5 +1,4 @@
 ---
-import { createT } from "@hysocial/i18n";
 import CollectionList from "../../../components/CollectionList.tsx";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import type { CollectionRow } from "../../../lib/collections.ts";
@@ -7,13 +6,11 @@ import { adminGet, adminGuard } from "../../../lib/server.ts";
 
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
-const t = createT(g.locale);
 const list = g.me ? await adminGet<{ items: CollectionRow[] }>(Astro.request, "/api/collections") : null;
 if (list?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
 const deleted = Astro.url.searchParams.get("deleted") === "1";
 ---
 
-<AdminLayout locale={g.locale} me={g.me} current="collections" title="admin.collectionsTitle">
-  <h1>{t("admin.collectionsTitle")}</h1>
+<AdminLayout locale={g.locale} me={g.me} current="collections" title="adminNav.collections">
   <CollectionList client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={list?.data?.items ?? null} deleted={deleted} />
 </AdminLayout>

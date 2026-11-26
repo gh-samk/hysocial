@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ratioVar,
   relUrl,
   statusKey,
   visibilityKey,
@@ -9,13 +8,50 @@ import {
   type Visibility,
 } from "../lib/media.ts";
 import type { Key } from "@hysocial/i18n";
-import { Icon, Notice, Spinner, type T } from "./ui.tsx";
+import { Icon, Notice, Pill, Spinner, type T } from "./ui.tsx";
+
+type IconName = Parameters<typeof Icon>[0]["name"];
 
 const DELETE_KEYS = {
   media: {
     title: "media.deleteTitle",
     body: "media.deleteBody",
     confirm: "media.deleteConfirm",
+    busy: "media.deleting",
+    error: "media.deleteError",
+  },
+  note: {
+    title: "notes.deleteTitle",
+    body: "notes.deleteBody",
+    confirm: "notes.deleteConfirm",
+    busy: "media.deleting",
+    error: "media.deleteError",
+  },
+  discard: {
+    title: "ai.discardTitle",
+    body: "ai.discardBody",
+    confirm: "ai.discardConfirm",
+    busy: "media.deleting",
+    error: "media.deleteError",
+  },
+  publish: {
+    title: "ai.publishTitle",
+    body: "ai.publishBody",
+    confirm: "ai.publishConfirm",
+    busy: "composer.publishing",
+    error: "media.saveError",
+  },
+  bulkPublish: {
+    title: "ai.bulkPublish",
+    body: "ai.bulkPublishBody",
+    confirm: "ai.bulkPublish",
+    busy: "composer.publishing",
+    error: "media.saveError",
+  },
+  bulkDiscard: {
+    title: "ai.bulkDiscard",
+    body: "ai.bulkDiscardBody",
+    confirm: "ai.bulkDiscard",
     busy: "media.deleting",
     error: "media.deleteError",
   },
@@ -28,51 +64,34 @@ const DELETE_KEYS = {
   },
 } as const satisfies Record<string, Record<string, Key>>;
 
-const CIRCLE = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0";
-const TRIANGLE =
-  "M12 9v4m0 3.5h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z";
-/** Strichzeichnungen (24er Raster, 1,5 Strich) je Status und Sichtbarkeit. */
-const CHIP_ICONS: Record<MediaStatus | Visibility, string[]> = {
-  uploading: ["M12 19V5m0 0-6 6m6-6 6 6"],
-  processing: [CIRCLE, "M12 7v5l3 2"],
-  ready: ["M5 12.5 10 17.5 19 7"],
-  failed: [TRIANGLE],
-  public: [CIRCLE, "M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"],
-  unlisted: [
-    "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-  ],
-  password: ["M4.5 15a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0", "M10.5 12.5 19 4m-3 3 3 3m-5-1 2 2"],
-  private: [
-    "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z",
-    "M8 11V8a4 4 0 0 1 8 0v3",
-  ],
+const PILL: Record<MediaStatus | Visibility, { icon: IconName; tone?: "ok" | "warn" | "bad" }> = {
+  uploading: { icon: "upload", tone: "warn" },
+  processing: { icon: "hourglass", tone: "warn" },
+  ready: { icon: "circleCheck", tone: "ok" },
+  failed: { icon: "warning", tone: "bad" },
+  public: { icon: "world", tone: "ok" },
+  unlisted: { icon: "link" },
+  password: { icon: "key" },
+  private: { icon: "lock" },
 };
 
-/** Status oder Sichtbarkeit als Chip: Icon und Text, nie nur Farbe; processing/ready/failed haben eigene Farben. */
+/** Status oder Sichtbarkeit als Pill: Symbol und Text, Farbe trägt nie allein. */
 export function Chip({ kind, t }: { kind: MediaStatus | Visibility; t: T }) {
   const isStatus =
     kind !== "public" && kind !== "unlisted" && kind !== "password" && kind !== "private";
   return (
-    <span className={`chip${isStatus ? ` chip-${kind}` : ""}`}>
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {CHIP_ICONS[kind].map((d) => (
-          <path key={d} d={d} />
-        ))}
-      </svg>
+    <Pill kind={PILL[kind].tone} icon={PILL[kind].icon}>
       {t(isStatus ? statusKey(kind) : visibilityKey(kind))}
-    </span>
+    </Pill>
   );
 }
+
+/** "Entwurf von KI": Pill mit Roboter-Symbol (Liste, Kartenliste, Bearbeiten). */
+export const DraftPill = ({ t }: { t: T }) => (
+  <Pill kind="acc" icon="robot">
+    {t("ai.draftPill")}
+  </Pill>
+);
 
 type DeleteProps = {
   t: T;
@@ -80,8 +99,10 @@ type DeleteProps = {
   title: string;
   busy: boolean;
   failed: boolean;
-  /** Welche Texte: Beitrag (Standard) oder Sammlung. */
+  /** Welche Texte: Beitrag (Standard), Sammlung, KI-Entwurf verwerfen oder veröffentlichen (ohne Gefahrfarbe). */
   scope?: keyof typeof DELETE_KEYS;
+  /** Weitere Platzhalter des Textes, z. B. die Anzahl bei Sammelaktionen. */
+  params?: Record<string, string | number>;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -94,6 +115,7 @@ export function DeleteDialog({
   busy,
   failed,
   scope = "media",
+  params,
   onCancel,
   onConfirm,
 }: DeleteProps) {
@@ -121,7 +143,7 @@ export function DeleteDialog({
     >
       <div className="dialog-body">
         <h2 id="delete-title">{t(k.title)}</h2>
-        <p id="delete-body">{t(k.body, { title })}</p>
+        <p id="delete-body">{t(k.body, { title, ...params })}</p>
         {failed && <Notice kind="danger">{t(k.error)}</Notice>}
         <div className="dialog-actions">
           <button
@@ -134,7 +156,9 @@ export function DeleteDialog({
           </button>
           <button
             type="button"
-            className="btn btn-danger"
+            className={
+              scope === "publish" || scope === "bulkPublish" ? "btn btn-primary" : "btn btn-danger"
+            }
             aria-disabled={busy || undefined}
             aria-busy={busy || undefined}
             onClick={() => !busy && onConfirm()}
@@ -148,27 +172,38 @@ export function DeleteDialog({
   );
 }
 
-/** Vorschau-Kachel der Medienliste; ohne previewUrl oder bei Ladefehler das Typ-Symbol statt eines leeren Rahmens. */
-export function MediaThumb({ type, previewUrl }: { type: MediaType; previewUrl: string | null }) {
+/** Vorschau 48 x 48 (0 Radius, Format bleibt zugeschnitten sichtbar); ohne Bild oder bei Ladefehler das Typ-Symbol, bei KI-Herkunft ein Roboter-Abzeichen. */
+export function MediaThumb({
+  type,
+  previewUrl,
+  fromAi,
+  aiLabel,
+}: {
+  type: MediaType;
+  previewUrl: string | null;
+  fromAi?: boolean;
+  aiLabel?: string;
+}) {
   const [broken, setBroken] = useState(false);
   return (
-    <span
-      className="media-thumb"
-      style={{ aspectRatio: type === "image" ? "1 / 1" : ratioVar(type) }}
-      data-type={type}
-    >
-      {previewUrl && !broken ? (
-        <img
-          src={relUrl(previewUrl)}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setBroken(true)}
-        />
-      ) : (
-        <span className="media-thumb-empty">
+    <span className="thw">
+      <span className="th" data-type={type}>
+        {previewUrl && !broken ? (
+          <img
+            src={relUrl(previewUrl)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setBroken(true)}
+          />
+        ) : (
           <Icon name={type} />
-        </span>
+        )}
+      </span>
+      {fromAi && (
+        <i className="aib" title={aiLabel}>
+          <Icon name="robot" size={16} />
+        </i>
       )}
     </span>
   );

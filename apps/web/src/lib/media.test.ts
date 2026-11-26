@@ -5,8 +5,11 @@ import {
   editDirty,
   editValuesOf,
   errorKey,
+  isFiltered,
   isRestrictive,
+  listUrl,
   mergeFirstPage,
+  NO_FILTER,
   passwordProblem,
   embedUrl,
   relUrl,
@@ -37,6 +40,10 @@ const item = (id: string, createdAt: string, over: Partial<MediaItem> = {}): Med
   season: null,
   episode: null,
   explicit: false,
+  posterSource: "auto",
+  createdVia: "user",
+  createdBy: { via: "user" },
+  draft: false,
   ...over,
 });
 const values = (over: Partial<EditValues> = {}): EditValues => ({
@@ -218,5 +225,25 @@ describe("embedUrl", () => {
     expect(embedUrl("https://hy.example.org/api/files/abc/web")).toBe("/api/files/abc/web?e=1");
     expect(embedUrl("/api/files/abc/web?exp=1&sig=x")).toBe("/api/files/abc/web?exp=1&sig=x&e=1");
     expect(embedUrl("/api/files/abc/web?e=0")).toBe("/api/files/abc/web?e=1");
+  });
+});
+
+describe("Beitragsliste: Filter", () => {
+  it("baut die Abfrage: Sichtbarkeit und Verarbeitungszustand getrennt, Suche, KI, Cursor", () => {
+    expect(listUrl(NO_FILTER)).toBe("/api/media?");
+    expect(listUrl({ type: "video", status: "failed", q: " Meer ", ai: false })).toBe(
+      "/api/media?type=video&status=failed&q=Meer",
+    );
+    expect(listUrl({ ...NO_FILTER, status: "public", ai: true }, "c 1")).toBe(
+      "/api/media?visibility=public&created_via=ai&cursor=c+1",
+    );
+    expect(listUrl({ ...NO_FILTER, status: "processing" })).toBe("/api/media?status=processing");
+  });
+
+  it("erkennt einen aktiven Filter; nur Leerraum in der Suche zählt nicht", () => {
+    expect(isFiltered(NO_FILTER)).toBe(false);
+    expect(isFiltered({ ...NO_FILTER, q: "  " })).toBe(false);
+    expect(isFiltered({ ...NO_FILTER, ai: true })).toBe(true);
+    expect(isFiltered({ ...NO_FILTER, type: "reel" })).toBe(true);
   });
 });

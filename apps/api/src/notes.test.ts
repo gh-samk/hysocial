@@ -152,6 +152,35 @@ describe("Kurzbeiträge: Verwaltung", () => {
   });
 });
 
+describe("Kurzbeiträge: Herkunft", () => {
+  it("Verwaltungsliste liefert createdVia, draftCount und Filter created_via", async () => {
+    const f = await withNotes();
+    await f.make("von mir");
+    f.db
+      .insert(note)
+      .values({
+        id: crypto.randomUUID(),
+        ownerId: f.ownerId,
+        publicId: "kiEntwurf1",
+        body: "von KI",
+        visibility: "private",
+        createdVia: "ai",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .run();
+    type L = { items: { body: string; createdVia: string; draft: boolean }[]; draftCount: number };
+    const all = (await (await f.req("GET", "/api/notes", undefined, true)).json()) as L;
+    expect(all.items).toHaveLength(2);
+    expect(all.draftCount).toBe(1);
+    const ai = (await (
+      await f.req("GET", "/api/notes?created_via=ai", undefined, true)
+    ).json()) as L;
+    expect(ai.items).toMatchObject([{ body: "von KI", createdVia: "ai", draft: true }]);
+    expect((await f.req("GET", "/api/notes?created_via=x", undefined, true)).status).toBe(400);
+  });
+});
+
 describe("Kurzbeiträge: öffentlich", () => {
   it("nur public in der Liste; private nie; unlisted nur per Link mit noindex", async () => {
     const f = await withNotes();

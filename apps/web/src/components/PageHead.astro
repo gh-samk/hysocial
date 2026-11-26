@@ -1,0 +1,32 @@
+---
+import { createT, type Locale } from "@hysocial/i18n";
+import { Icon } from "./ui.tsx";
+
+/** Titelzeile der Verwaltung (m5-spec P7): Titel links (Symbol oder Zurück-Pfeil), Aktionen rechts, optional eine gedämpfte Zeile. */
+const { locale, title, icon, back, sub } = Astro.props as {
+  locale: Locale;
+  title: string;
+  icon?: Parameters<typeof Icon>[0]["name"];
+  back?: string;
+  sub?: string;
+};
+const t = createT(locale);
+---
+
+<div class="phead">
+  <div class="ttl">
+    {
+      back && (
+        <a class="iconbtn" href={back} aria-label={t("app.back")} data-tip={t("app.back")}>
+          <Icon name="back" size={24} />
+        </a>
+      )
+    }
+    <h1>
+      {!back && icon && <Icon name={icon} size={24} />}
+      {title}
+    </h1>
+  </div>
+  <div class="acts"><slot /></div>
+  {sub && <p class="sub">{sub}</p>}
+</div>

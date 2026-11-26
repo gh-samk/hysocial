@@ -1181,7 +1181,10 @@
     "draftsTitle": "{n} drafts are waiting for you",
     "draftOne": "1 draft is waiting for you",
     "draftsBody": "An AI agent created them. They stay private until you publish them.",
-    "draftsCta": "Review drafts"
+    "draftsCta": "Review drafts",
+    "stalled": "Stalled",
+    "stalledHint": "The background service has not reported in for over a minute. Check that it is running.",
+    "queueEmpty": "Nothing is processing, nothing has failed."
   },
   "list": {
     "searchPlaceholder": "Search titles",

@@ -9,11 +9,14 @@ export default function AccountMenu({
   name,
   avatarUrl,
   csrf,
+  admin,
 }: {
   locale: Locale;
   name: string;
   avatarUrl: string | null;
   csrf: string;
+  /** In der Verwaltung: "Verwaltung" ist aktiv und "Zur Seite" kommt dazu. */
+  admin?: boolean;
 }) {
   const t = createT(locale);
   const [open, setOpen] = useState(false);
@@ -82,7 +85,11 @@ export default function AccountMenu({
             </span>
           </div>
           <hr />
-          <a className="mi" href={`/admin?lang=${locale}`}>
+          <a
+            className="mi"
+            href={`/admin?lang=${locale}`}
+            aria-current={admin ? "page" : undefined}
+          >
             <Icon name="dashboard" size={24} />
             {t("adminBar.label")}
             <Icon name="chevronRight" size={24} />
@@ -92,6 +99,12 @@ export default function AccountMenu({
             {t("accountMenu.settings")}
             <Icon name="chevronRight" size={24} />
           </a>
+          {admin && (
+            <a className="mi" href={`/?lang=${locale}`}>
+              <Icon name="world" size={24} />
+              {t("adminBar.toSite")}
+            </a>
+          )}
           <hr />
           <button
             type="button"

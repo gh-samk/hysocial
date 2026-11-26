@@ -20,8 +20,6 @@ const back = `/admin/media?lang=${g.locale}`;
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="media" title="media.editTitle">
-  <p><a class="text-link" href={back}>{t("media.backTo", { section: t("admin.navMedia") })}</a></p>
-  <h1>{notFound ? t("media.editNotFoundTitle") : t("media.editTitle")}</h1>
   {
     detail ? (
       <MediaEditForm
@@ -32,12 +30,18 @@ const back = `/admin/media?lang=${g.locale}`;
         files={detail.files}
         origin={appOrigin(Astro.url)}
       />
-    ) : notFound ? (
-      <>
+    ) : null}
+  {
+    !detail && notFound && (
+      <div class="empty">
+        <h1>{t("media.editNotFoundTitle")}</h1>
         <p>{t("media.editNotFoundBody")}</p>
-        <a class="text-link" href={back}>{t("media.editNotFoundLink")}</a>
-      </>
-    ) : (
+        <a class="btn btn-secondary" href={back}>{t("media.editNotFoundLink")}</a>
+      </div>
+    )
+  }
+  {
+    !detail && !notFound && (
       <div class="notice notice-danger" role="alert">
         <div>
           <p>{t("admin.loadError")}</p>

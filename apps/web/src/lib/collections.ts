@@ -192,6 +192,8 @@ export type CollectionRow = {
   description: string;
   visibility: Visibility;
   itemCount: number;
+  /** Bis zu vier Vorschau-URLs der ersten Beiträge, nur in der Verwaltungsliste. */
+  covers?: string[];
   createdAt: string;
   updatedAt: string;
 };

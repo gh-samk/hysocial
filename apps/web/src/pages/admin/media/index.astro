@@ -1,5 +1,4 @@
 ---
-import { createT } from "@hysocial/i18n";
 import MediaList from "../../../components/MediaList.tsx";
 import AdminLayout from "../../../layouts/AdminLayout.astro";
 import type { MediaPage } from "../../../lib/media.ts";
@@ -7,15 +6,13 @@ import { adminGet, adminGuard } from "../../../lib/server.ts";
 
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
-const t = createT(g.locale);
-const csrf = g.me?.csrf ?? "";
+const ai = Astro.url.searchParams.get("ai") === "1";
+// Mit ?ai=1 lädt die Liste die Entwürfe selbst; die Seite liefert nur den ungefilterten Stand (und den Zähler).
 const list = g.me ? await adminGet<MediaPage>(Astro.request, "/api/media") : null;
+if (list?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
 const deleted = Astro.url.searchParams.get("deleted") === "1";
 ---
 
-<AdminLayout locale={g.locale} me={g.me} current="media" title="admin.mediaTitle">
-  <h1>{t("admin.mediaTitle")}</h1>
-  <div class="media-admin">
-    <MediaList client:load locale={g.locale} csrf={csrf} initial={list?.data ?? null} deleted={deleted} />
-  </div>
+<AdminLayout locale={g.locale} me={g.me} current="media" title="adminNav.posts">
+  <MediaList client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={list?.data ?? null} deleted={deleted} ai={ai} />
 </AdminLayout>

@@ -25,7 +25,9 @@ h1:focus {
   outline: none;
 } /* programmatischer Fokus nach Zustandswechsel, kein Tastaturziel */
 button,
-input {
+input,
+textarea,
+select {
   font: inherit;
   color: inherit;
 }
@@ -998,46 +1000,6 @@ kbd,
   border-collapse: collapse;
   margin-bottom: var(--space-4);
 }
-.media-table,
-.media-table tbody,
-.media-table tr,
-.media-table td {
-  display: block;
-}
-.media-head {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.media-table tr {
-  padding-block: var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-.media-table td {
-  padding-block: var(--space-1);
-}
-.media-table td[data-label] {
-  display: inline-block;
-  margin-inline-end: var(--space-3);
-}
-.media-table td[data-label]::before {
-  content: attr(data-label) ": ";
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-}
-.media-title-row {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-.media-title-row > div {
-  min-width: 0;
-}
-.media-title-row p {
-  margin: var(--space-1) 0 0;
-}
 .media-thumb {
   flex: none;
   display: block;
@@ -1061,55 +1023,11 @@ kbd,
   height: 100%;
   color: var(--text-muted);
 }
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
 .row-error {
   display: flex;
   gap: var(--space-2);
   color: var(--danger);
   font-size: var(--text-sm);
-}
-@media (min-width: 48em) {
-  .media-table {
-    display: table;
-  }
-  .media-head {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    display: table-header-group;
-  }
-  .media-table tbody {
-    display: table-row-group;
-  }
-  .media-table tr {
-    display: table-row;
-    padding: 0;
-  }
-  .media-table td,
-  .media-table td[data-label] {
-    display: table-cell;
-    vertical-align: middle;
-    padding: var(--space-3) var(--space-3) var(--space-3) 0;
-    margin: 0;
-  }
-  .media-table td[data-label]::before {
-    display: none;
-  }
-  .media-table th {
-    text-align: start;
-    padding: var(--space-2) var(--space-3) var(--space-2) 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    font-weight: var(--weight-medium);
-    border-bottom: 1px solid var(--border-strong);
-  }
 }
 
 /* Kachel-Raster der Medienliste: einheitliche 1:1-Bühne, die Vorschau behält ihr Format (Reel 9:16, Video 16:9, Bild und Podcast 1:1) */
@@ -1121,156 +1039,9 @@ kbd,
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--space-3);
 }
-.media-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.media-tile-preview {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  background: var(--sunken);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.media-tile .media-thumb {
-  width: 100%;
-  border: 0;
-  border-radius: 0;
-}
-.media-tile .media-thumb[data-type="reel"] {
-  width: calc(100% * 9 / 16); /* Höhe der Bühne bei Seitenverhältnis 9:16 */
-}
-.media-tile-body {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.media-tile-body > * {
-  margin: 0;
-}
-.media-tile-body h2 {
-  font-size: var(--text-base);
-  overflow-wrap: anywhere;
-}
-.media-tile-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-.media-tile .chip {
-  white-space: normal;
-}
-.media-tile .row-actions {
-  margin-top: auto;
-  gap: 0 var(--space-4);
-}
 @media (min-width: 48em) {
   .media-grid {
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: var(--space-4);
-  }
-}
-
-/* Upload */
-.type-pick {
-  margin-bottom: var(--space-4);
-}
-.type-pick-row {
-  display: grid;
-  gap: var(--space-2);
-}
-.type-pick-row .radio-card {
-  margin-bottom: 0;
-}
-@media (min-width: 48em) {
-  .type-pick-row {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.dropzone {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  padding: var(--space-6);
-  text-align: center;
-  background: var(--sunken);
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-}
-.dropzone p {
-  margin: 0;
-}
-.dropzone-drag {
-  display: none; /* Touch kennt kein Ziehen */
-}
-.dropzone-active {
-  background: var(--surface);
-  border: 2px solid var(--accent);
-}
-@media (min-width: 48em) {
-  .dropzone-drag {
-    display: block;
-  }
-}
-.upload-list {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-4) 0;
-}
-.upload-item {
-  display: grid;
-  gap: var(--space-2);
-  max-width: none;
-  padding-block: var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-.upload-name {
-  display: grid;
-  min-width: 0;
-}
-.upload-file {
-  font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
-}
-.upload-state > * {
-  margin: 0;
-}
-.upload-done {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--success);
-}
-.upload-progress {
-  display: grid;
-  gap: var(--space-1);
-}
-.upload-numbers {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.upload-actions,
-.upload-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.upload-confirm p {
-  margin: 0;
-}
-@media (min-width: 48em) {
-  .upload-item {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-    align-items: center;
     gap: var(--space-4);
   }
 }
@@ -1347,25 +1118,6 @@ progress::-moz-progress-bar {
     animation-name: dialog-fade;
   }
 }
-
-/* Bearbeiten */
-.edit-layout {
-  display: grid;
-  gap: var(--space-6);
-}
-@media (min-width: 64em) {
-  .edit-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, var(--container-text));
-    align-items: start;
-  }
-}
-.edit-aside h2 {
-  margin-top: 0;
-  font-size: var(--text-lg);
-}
-.edit-aside h2:not(:first-child) {
-  margin-top: var(--space-5);
-}
 .edit-main {
   max-width: var(--container-text);
 }
@@ -1395,10 +1147,6 @@ progress::-moz-progress-bar {
   object-fit: cover;
   margin-bottom: var(--space-3);
   border-radius: var(--radius-md);
-}
-.edit-aside audio {
-  width: 100%;
-  max-width: var(--container-text);
 }
 .preview-empty {
   padding: var(--space-5);
@@ -2529,46 +2277,6 @@ form + .stats {
 .icon-fill {
   fill: currentColor;
 }
-.seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  border: 0;
-}
-.seg label {
-  position: relative;
-  min-height: var(--tap);
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
-  background: var(--sunken);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-.seg input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  margin: 0;
-  cursor: pointer;
-}
-.seg label small {
-  margin-left: var(--space-1);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
-}
-.seg label:has(input:checked) {
-  background: var(--text);
-  color: var(--bg);
-}
-.seg label:has(input:focus-visible) {
-  outline: var(--focus-width) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
 /* Gedanken: Seite, Liste, Einzelseite, Editor */
 .notes-page {
   max-width: var(--container-text);
@@ -2608,24 +2316,6 @@ form + .stats {
 .composer textarea {
   width: 100%;
 }
-.composer-count {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-.composer-count p {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.composer-count .near {
-  color: var(--warning);
-}
-.composer-count .over {
-  color: var(--danger);
-}
 .meter {
   flex: 1;
   height: 3px;
@@ -2638,9 +2328,6 @@ form + .stats {
   height: 100%;
   background: var(--accent);
   transform-origin: left;
-}
-.composer-count:has(.over) .meter > span {
-  background: var(--danger);
 }
 .composer legend {
   padding: 0;

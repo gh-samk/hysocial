@@ -1,0 +1,17 @@
+---
+import { createT } from "@hysocial/i18n";
+import PageHead from "../../components/PageHead.astro";
+import StatsPanel from "../../components/StatsPanel.tsx";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { adminGuard } from "../../lib/server.ts";
+
+// Statistik: die Aufrufe und Wiedergaben der Instanz stehen nicht mehr in der Übersicht. Neugestaltung (Medienart-Filter) folgt in F2b.
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="stats" title="adminNav.stats">
+  <PageHead locale={g.locale} title={t("adminNav.stats")} icon="stats" />
+  <StatsPanel client:load locale={g.locale} scope="instance" />
+</AdminLayout>

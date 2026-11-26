@@ -1,48 +1,25 @@
 ---
 import { createT } from "@hysocial/i18n";
-import NotesList from "../../components/NotesList.tsx";
+import NotesTable from "../../components/NotesTable.tsx";
 import { Notice } from "../../components/ui.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { adminGuard, adminNotes, appOrigin, siteInfo } from "../../lib/server.ts";
+import { adminGuard, adminNotes, siteInfo } from "../../lib/server.ts";
 
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);
 const site = await siteInfo(Astro.request);
-const cursor = Astro.url.searchParams.get("cursor");
-const list = g.me ? await adminNotes(Astro.request, cursor) : null;
+const list = g.me ? await adminNotes(Astro.request, null) : null;
 if (list?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="notes" title="notes.title">
-  <h1>{t("notes.title")}</h1>
   {
-    !site.notesEnabled && (
+    !site.types.note && (
       <Notice kind="warning">
         <p>{t("newSheet.noteOff")}</p>
       </Notice>
     )
   }
-  {
-    list?.data ? (
-      <NotesList
-        client:load
-        locale={g.locale}
-        items={list.data.items}
-        nextCursor={list.data.nextCursor}
-        pagePath="/admin/notes"
-        apiPath="/api/notes"
-        name={site.title ?? t("app.name")}
-        avatarUrl={site.avatarUrl ?? null}
-        origin={appOrigin(Astro.url)}
-        csrf={g.me?.csrf ?? ""}
-        manage
-      />
-    ) : (
-      <Notice kind="danger">
-        <p>{t("admin.loadError")}</p>
-        <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
-      </Notice>
-    )
-  }
+  <NotesTable client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={list?.data ?? null} openCompose={Astro.url.searchParams.get("open") === "compose"} />
 </AdminLayout>

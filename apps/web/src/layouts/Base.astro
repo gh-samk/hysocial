@@ -7,7 +7,7 @@ import { createT, type Locale } from "@hysocial/i18n";
 import AppAside from "../components/AppAside.astro";
 import AppNav, { type NavCurrent } from "../components/AppNav.astro";
 import SiteTop from "../components/SiteTop.astro";
-import { maxUploadBytes, meOf, parseSiteInfo, recentTags, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
+import { meOf, parseSiteInfo, recentTags, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
 import type { Theme } from "../lib/settings.ts";
 
 interface Props {
@@ -92,7 +92,7 @@ const origin = siteOrigin();
               current={current}
               notesEnabled={site.types.note}
               siteName={siteName}
-              owner={owner && { csrf: owner.csrf, maxBytes: maxUploadBytes() }}
+              owner={owner && { csrf: owner.csrf }}
             />
             <main id="main" class:list={["site-main", { "main-feed": media }]} tabindex="-1">
               <slot />

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
 import type { CollectionRow } from "../lib/collections.ts";
-import { formatDate } from "../lib/format.ts";
+import { relUrl } from "../lib/media.ts";
 import { Chip, DeleteDialog } from "./MediaParts.tsx";
-import { Notice } from "./ui.tsx";
+import { Icon, IconBtn, IconLink, Notice } from "./ui.tsx";
 
 type Props = {
   locale: Locale;
@@ -73,17 +73,25 @@ export default function CollectionList({ locale, csrf, initial, deleted }: Props
 
   return (
     <div aria-busy={loading || undefined}>
-      <p>
-        <a className="btn btn-primary" href={`/admin/collections/new${q}`}>
-          {t("collection.newButton")}
-        </a>
-      </p>
+      <div className="phead">
+        <div className="ttl">
+          <h1>
+            <Icon name="folders" size={24} />
+            {t("adminNav.collections")}
+          </h1>
+        </div>
+        <div className="acts">
+          <a className="btn btn-primary" href={`/admin/collections/new${q}`}>
+            <Icon name="folderPlus" size={24} />
+            {t("collection.newButton")}
+          </a>
+        </div>
+      </div>
       {flash && (
         <div ref={flashRef} tabIndex={-1}>
           <Notice kind="success">{t("collection.deleted")}</Notice>
         </div>
       )}
-      <h2>{t("collection.listLabel")}</h2>
       {slow && <p role="status">{t("collection.loading")}</p>}
       {failed && (
         <Notice kind="danger">
@@ -95,78 +103,73 @@ export default function CollectionList({ locale, csrf, initial, deleted }: Props
       )}
       {!failed && !loading && items.length === 0 && (
         <div className="empty">
-          <h3>{t("collection.emptyTitle")}</h3>
+          <Icon name="folders" size={24} />
+          <h2>{t("collection.emptyTitle")}</h2>
           <p>{t("collection.emptyBody")}</p>
-          <a className="text-link" href={`/admin/collections/new${q}`}>
+          <a className="btn btn-primary" href={`/admin/collections/new${q}`}>
+            <Icon name="folderPlus" size={24} />
             {t("collection.newButton")}
           </a>
         </div>
       )}
       {items.length > 0 && (
-        <table className="media-table" role="table">
-          <thead role="rowgroup" className="media-head">
-            <tr role="row">
-              {(["colTitle", "colVisibility", "colDate", "colActions"] as const).map((k) => (
-                <th key={k} role="columnheader" scope="col">
-                  {t(`media.${k}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {items.map((c) => (
-              <tr key={c.id} role="row">
-                <td role="cell">
-                  <a
+        <ul className="coll-admin" aria-label={t("collection.listLabel")}>
+          {items.map((c) => (
+            <li key={c.id} className="cadmin">
+              <div className="mos" aria-hidden="true">
+                {[0, 1, 2, 3].map((n) =>
+                  c.covers?.[n] ? (
+                    <img
+                      key={n}
+                      src={relUrl(c.covers[n]!)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <span key={n} className="th" />
+                  ),
+                )}
+              </div>
+              <div>
+                <h2 className={c.title ? undefined : "muted"}>{titleOf(c)}</h2>
+                <p className="muted xs">{t("collection.itemCount", { n: c.itemCount })}</p>
+              </div>
+              <div className="foot">
+                <Chip kind={c.visibility} t={t} />
+                <div className="rowacts">
+                  <IconLink
+                    icon="pencil"
+                    label={t("collection.editAria", { title: titleOf(c) })}
                     href={`/admin/collections/${c.id}${q}`}
-                    className={`collection-title${c.title ? "" : " muted"}`}
-                  >
-                    {titleOf(c)}
-                  </a>
-                </td>
-                <td role="cell" data-label={t("media.colVisibility")}>
-                  <Chip kind={c.visibility} t={t} />
-                </td>
-                <td role="cell" data-label={t("media.colDate")}>
-                  <time dateTime={c.updatedAt} suppressHydrationWarning>
-                    {formatDate(c.updatedAt, locale)}
-                  </time>
-                </td>
-                <td role="cell">
-                  <div className="row-actions">
-                    <a
-                      className="text-link"
-                      href={`/admin/collections/${c.id}${q}`}
-                      aria-label={t("collection.editAria", { title: titleOf(c) })}
-                    >
-                      {t("media.rowEdit")}
-                    </a>
-                    {c.visibility !== "private" && (
-                      <a
-                        className="text-link"
-                        href={`/c/${c.publicId}`}
-                        aria-label={t("collection.viewAria", { title: titleOf(c) })}
-                      >
-                        {t("media.rowView")}
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="link-btn"
-                      aria-label={t("collection.deleteAria", { title: titleOf(c) })}
-                      onClick={() => {
-                        setDeleteFailed(false);
-                        setTarget(c);
-                      }}
-                    >
-                      {t("media.rowDelete")}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  />
+                  <IconLink
+                    icon="externalLink"
+                    label={t("collection.viewAria", { title: titleOf(c) })}
+                    href={`/c/${c.publicId}`}
+                    disabled={c.visibility === "private"}
+                  />
+                  <IconBtn
+                    icon="trash"
+                    danger
+                    label={t("collection.deleteAria", { title: titleOf(c) })}
+                    onClick={() => {
+                      setDeleteFailed(false);
+                      setTarget(c);
+                    }}
+                  />
+                </div>
+              </div>
+            </li>
+          ))}
+          <li>
+            <a className="cadmin add" href={`/admin/collections/new${q}`}>
+              <Icon name="folderPlus" size={24} />
+              <b>{t("collection.newButton")}</b>
+              <span className="muted xs">{t("collection.emptyBody")}</span>
+            </a>
+          </li>
+        </ul>
       )}
       <DeleteDialog
         t={t}

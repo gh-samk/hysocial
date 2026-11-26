@@ -528,6 +528,8 @@ export const TOOLS: Tool[] = [
           publicId: publicId(),
           body,
           visibility: "private",
+          createdVia: "ai",
+          createdByTokenId: c.token.id,
           createdAt: now,
           updatedAt: now,
         })
