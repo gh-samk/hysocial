@@ -30,7 +30,7 @@ Password, passkeys, sessions, recovery codes, export, import, backups and backup
 | `draft`   | `create_note`, `update_draft_metadata`, `create_collection`, `add_to_collection`, `remove_from_collection`, `upload_media_small`, `upload_media_start`, `upload_media_finish`, `delete_media` (AI drafts only) |
 | `publish` | `publish_media`, `update_media_metadata`, `delete_media` (anything, with `confirm: true`; there is no trash), `delete_note`                                                        |
 
-Tweets have at most 200 characters, as in the interface. `search` finds public, finished posts only (the search index).
+Tweets have at most 200 characters, as in the interface. `search` finds public, finished posts only (the search index). `create_collection` is limited to 500 collections per owner over MCP (the interface has no limit).
 
 ## Uploading
 

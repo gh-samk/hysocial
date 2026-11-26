@@ -30,7 +30,7 @@ Passwort, Passkeys, Sitzungen, Wiederherstellungscodes, Export, Import, Sicherun
 | `draft`   | `create_note`, `update_draft_metadata`, `create_collection`, `add_to_collection`, `remove_from_collection`, `upload_media_small`, `upload_media_start`, `upload_media_finish`, `delete_media` (nur Entwürfe von KI) |
 | `publish` | `publish_media`, `update_media_metadata`, `delete_media` (alles, mit `confirm: true`; es gibt keinen Papierkorb), `delete_note`                                                |
 
-Tweets haben höchstens 200 Zeichen wie in der Oberfläche. `search` findet nur öffentliche, fertige Beiträge (der Suchindex).
+Tweets haben höchstens 200 Zeichen wie in der Oberfläche. `search` findet nur öffentliche, fertige Beiträge (der Suchindex). `create_collection` ist über MCP auf 500 Sammlungen je Besitzer begrenzt (die Verwaltung hat kein Limit).
 
 ## Hochladen
 

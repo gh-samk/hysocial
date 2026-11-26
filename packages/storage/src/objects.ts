@@ -28,6 +28,7 @@ const MAX_LIST_PAGES = 100;
 /**
  * quick: kurze Fristen und kein Wiederholen (Verbindungstest, Liste), damit die Oberfläche nicht minutenlang hängt.
  * lookup: wird beim Verbinden befragt (Pinning gegen DNS-Rebinding); das SDK folgt keinen Weiterleitungen.
+ * Die Agents erhalten keepAlive: false, damit pro Client keine offenen Sockets zurückbleiben.
  */
 export const s3Client = (c: S3Config, quick = false, lookup?: LookupFunction) =>
   new S3Client({
@@ -41,8 +42,8 @@ export const s3Client = (c: S3Config, quick = false, lookup?: LookupFunction) =>
       requestTimeout: quick ? 20_000 : 60_000,
       connectionTimeout: 8_000,
       ...(lookup && {
-        httpAgent: new HttpAgent({ lookup }),
-        httpsAgent: new HttpsAgent({ lookup }),
+        httpAgent: new HttpAgent({ lookup, keepAlive: false }),
+        httpsAgent: new HttpsAgent({ lookup, keepAlive: false }),
       }),
     },
   });
