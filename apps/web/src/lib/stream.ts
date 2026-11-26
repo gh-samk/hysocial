@@ -1,4 +1,4 @@
-import { relUrl, type MediaType } from "./media.ts";
+import { relUrl, type MediaFile, type MediaType } from "./media.ts";
 import type { HomeFilter } from "./home.ts";
 
 /** Eintrag von GET /api/public/feed (apps/api/src/public-feed.ts), nur die hier genutzten Felder. */
@@ -37,6 +37,7 @@ export type ImageItem = Base & {
   type: "image";
   title: string | null;
   description: string | null;
+  tags: string[];
   src: string;
   width: number | null;
   height: number | null;
@@ -44,6 +45,8 @@ export type ImageItem = Base & {
 export type PodcastItem = Base & {
   type: "podcast";
   title: string | null;
+  description: string | null;
+  tags: string[];
   src: string;
   coverUrl: string | null;
   durationMs: number | null;
@@ -71,7 +74,8 @@ export function toStream(e: StreamEntry): StreamItem | null {
           ...base,
           type: "image",
           title: e.title,
-          description: e.description,
+          description: e.description || null,
+          tags: e.tags ?? [],
           src: relUrl(e.urls.display),
           width: e.width,
           height: e.height,
@@ -83,6 +87,8 @@ export function toStream(e: StreamEntry): StreamItem | null {
       ...base,
       type: "podcast",
       title: e.title,
+      description: e.description || null,
+      tags: e.tags ?? [],
       src: play,
       coverUrl: e.coverUrl ? relUrl(e.coverUrl) : null,
       durationMs: e.durationMs,
@@ -99,17 +105,38 @@ export function toStream(e: StreamEntry): StreamItem | null {
   };
 }
 
-/** Reels sind eigene Folien, alles Übrige zwischen zwei Reels ein Stapel von Karten. */
-export type Block = { kind: "slide"; item: VideoItem } | { kind: "stack"; items: StreamItem[] };
-export function toBlocks(items: readonly StreamItem[]): Block[] {
-  const out: Block[] = [];
-  for (const item of items) {
-    if (item.type === "reel") out.push({ kind: "slide", item });
-    else {
-      const last = out.at(-1);
-      if (last?.kind === "stack") last.items.push(item);
-      else out.push({ kind: "stack", items: [item] });
-    }
-  }
-  return out;
+/** Seitenverhältnis (Breite durch Höhe) eines Bildes; ohne Maße 4:3. */
+export const imageRatio = (width: number | null, height: number | null) =>
+  width && height && width > 0 && height > 0 ? width / height : 4 / 3;
+
+/** Einzelbeitrag (GET /api/public/media/<id>, Sammlungsseite) im Format der Feed-Einträge, damit dieselben Karten ihn zeigen. */
+export function detailToEntry(d: {
+  publicId: string;
+  type: MediaType;
+  title: string | null;
+  description: string | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  createdAt: string;
+  publishedAt: string | null;
+  tags: string[];
+  files: Pick<MediaFile, "variant" | "url">[];
+}): StreamEntry {
+  const url = (v: string) => d.files.find((f) => f.variant === v)?.url;
+  return {
+    kind: "media",
+    publicId: d.publicId,
+    type: d.type,
+    title: d.title,
+    description: d.description,
+    width: d.width,
+    height: d.height,
+    durationMs: d.durationMs,
+    createdAt: d.createdAt,
+    publishedAt: d.publishedAt,
+    tags: d.tags,
+    coverUrl: url("cover") ?? null,
+    urls: { play: url("web"), poster: url("poster"), display: url("display") },
+  };
 }

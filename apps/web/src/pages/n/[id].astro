@@ -5,7 +5,7 @@ import { Icon } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { formatNoteTime } from "../../lib/format.ts";
 import { noteSeo } from "../../lib/seo.ts";
-import { appOrigin, countView, localeOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
+import { appOrigin, countView, localeOf, meOf, publicNote, siteInfo, siteOrigin } from "../../lib/server.ts";
 
 /** Einzelner Gedanke. Unbekannt, privat und Bereich aus sehen gleich aus (neutrale 404); Link-Gedanken sind noindex. */
 const locale = localeOf(Astro);
@@ -24,6 +24,7 @@ if (!n) {
 const origin = siteOrigin();
 const seo = n && origin ? noteSeo({ ...n, visibility: n.visibility }, { origin, t, siteName }) : null;
 const date = n ? formatNoteTime(n.createdAt, locale) : "";
+const owner = typeof (await meOf(Astro.request)) === "object";
 ---
 
 <Base
@@ -40,20 +41,29 @@ const date = n ? formatNoteTime(n.createdAt, locale) : "";
   </Fragment>
   {
     n && (
-      <article class="post note-page">
-        <a class="backlink" href={`/notes?lang=${locale}`}>
-          <Icon name="back" size={24} />
-          {t("notes.backTo")}
-        </a>
-        <h1 class="visually-hidden">{t("notes.pageTitle", { date })}</h1>
-        <p class="note-big">{n.body}</p>
-        <p class="muted post-meta">
-          <time datetime={n.createdAt}>{t("media.publishedOn", { date })}</time>
-        </p>
-        <p class="post-share">
-          <ShareButton client:load locale={locale} url={`${appOrigin(Astro.url)}/n/${n.publicId}`} title={n.body} className="icon-btn" />
-        </p>
-      </article>
+      <div class="postpage">
+        <div class="cw">
+          <a class="backlink" href={`/notes?lang=${locale}`}>
+            <Icon name="back" size={24} />
+            {t("notes.backTo")}
+          </a>
+        </div>
+        <article class="post" data-type="note">
+          <h1 class="visually-hidden">{t("notes.pageTitle", { date })}</h1>
+          <p class="note-big">{n.body}</p>
+          <div class="actionrow">
+            <time datetime={n.createdAt}>{date}</time>
+            <div class="acts">
+              {owner && (
+                <a class="iconbtn" href={`/admin/notes?lang=${locale}`} data-tip={t("media.rowEdit")} aria-label={t("media.editAria", { title: n.body })}>
+                  <Icon name="pencil" size={24} />
+                </a>
+              )}
+              <ShareButton client:load locale={locale} url={`${appOrigin(Astro.url)}/n/${n.publicId}`} title={n.body} />
+            </div>
+          </div>
+        </article>
+      </div>
     )
   }
   {

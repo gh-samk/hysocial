@@ -20,13 +20,11 @@ export default function FilterChips<K extends string>({
   value,
   onChange,
   label,
-  onMedia = false,
 }: {
   items: readonly Chip<K>[];
   value: K;
   onChange: (key: K) => void;
   label: string;
-  onMedia?: boolean;
 }) {
   const [tip, setTip] = useState<Tip>({ text: "", anchor: null, show: false, warm: false });
   const [left, setLeft] = useState(0);
@@ -82,11 +80,7 @@ export default function FilterChips<K extends string>({
   }, []);
 
   return (
-    <div
-      className={onMedia ? "segment filter scroll on-media" : "segment filter scroll"}
-      role="group"
-      aria-label={label}
-    >
+    <div className="segment filter scroll" role="group" aria-label={label}>
       {items.map((c) => (
         <button
           key={c.key}
@@ -130,7 +124,7 @@ export default function FilterChips<K extends string>({
       <div
         ref={tipEl}
         role="tooltip"
-        className={`tip${tip.show ? " show" : ""}${tip.warm ? " warm" : ""}${onMedia ? " on-media" : ""}`}
+        className={`tip${tip.show ? " show" : ""}${tip.warm ? " warm" : ""}`}
         style={{ left, top: (tip.anchor?.bottom ?? 0) - 2 }}
         onPointerEnter={() => clearTimeout(hideTimer.current)}
         onPointerLeave={() => hide(TIP_HIDE_MS)}

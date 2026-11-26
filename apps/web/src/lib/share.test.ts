@@ -7,6 +7,7 @@ import {
   coverWarning,
   EMBED_SIZE,
   embedCode,
+  embedSize,
   policyTightened,
   validateSite,
 } from "./share.ts";
@@ -14,10 +15,10 @@ import {
 describe("embedCode", () => {
   it("Größen je Typ", () => {
     expect(EMBED_SIZE).toEqual({
-      video: { width: 560, height: 315 },
-      reel: { width: 315, height: 560 },
-      image: { width: 560, height: 420 },
-      podcast: { width: 560, height: 200 },
+      video: { width: 640, height: 360 },
+      reel: { width: 360, height: 640 },
+      image: { width: 640, height: 480 },
+      podcast: { width: 640, height: 152 },
     });
     expect(
       embedCode({
@@ -27,8 +28,32 @@ describe("embedCode", () => {
         title: "x",
       }),
     ).toBe(
-      `<iframe src="https://hy.example/embed/${"a".repeat(16)}" title="x" width="315" height="560" loading="lazy" allowfullscreen></iframe>`,
+      `<iframe src="https://hy.example/embed/${"a".repeat(16)}" title="x" width="360" height="640" loading="lazy" allowfullscreen></iframe>`,
     );
+  });
+
+  it("Größen: Video 16:9, Reel 9:16, Bild im Seitenverhältnis, Podcast Höhe 152", () => {
+    expect([0, 1, 2].map((p) => embedSize("video", p as 0 | 1 | 2))).toEqual([
+      { width: 480, height: 270 },
+      { width: 640, height: 360 },
+      { width: 800, height: 450 },
+    ]);
+    expect(embedSize("reel", 0)).toEqual({ width: 270, height: 480 });
+    expect(embedSize("reel", 2)).toEqual({ width: 450, height: 800 });
+    expect(embedSize("image", 1, 3 / 2)).toEqual({ width: 640, height: 427 });
+    expect(embedSize("image", 1, null)).toEqual({ width: 640, height: 480 });
+    expect(embedSize("podcast", 2)).toEqual({ width: 800, height: 152 });
+  });
+
+  it("eigene Größe landet im Code", () => {
+    const html = embedCode({
+      origin: "https://hy.example",
+      publicId: "a".repeat(16),
+      type: "video",
+      title: "x",
+      size: embedSize("video", 2),
+    });
+    expect(html).toContain('width="800" height="450"');
   });
 
   it("bösartiger Titel bricht aus dem Attribut nicht aus", () => {

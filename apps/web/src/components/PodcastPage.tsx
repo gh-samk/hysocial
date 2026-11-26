@@ -110,17 +110,15 @@ export default function PodcastPage({
         <div className="pod-head-main">
           <h1>{title}</h1>
           {description && <p>{description}</p>}
-          <ShareButton
-            locale={locale}
-            url={shareUrl}
-            title={title}
-            className="icon-btn icon-btn-quiet"
-          />
+          <ShareButton locale={locale} url={shareUrl} title={title} />
         </div>
       </header>
       {list.length > 0 ? (
         <>
-          <h2 className="group-title">{t("podcast.episodesTitle")}</h2>
+          <h2 className="h-sec first">
+            <Icon name="podcast" size={20} />
+            {t("podcast.episodesTitle")}
+          </h2>
           <ul className="eps" aria-label={t("podcast.episodesLabel")}>
             {list.map((ep) => {
               const name = ep.title || t("media.untitled");
@@ -154,7 +152,7 @@ export default function PodcastPage({
                         setStarted(true);
                       }}
                     >
-                      <Icon name="play" size={24} filled />
+                      <Icon name="play" size={24} />
                     </button>
                   </div>
                   {open === ep.id && (

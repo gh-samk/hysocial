@@ -144,7 +144,7 @@ export default function AudioPlayer({
             keepFocus();
           }}
         >
-          <Icon name="stop" size={24} filled />
+          <Icon name="stop" size={24} />
         </button>
         <button
           type="button"
@@ -163,11 +163,7 @@ export default function AudioPlayer({
           disabled={err}
           onClick={() => (playing ? a?.pause() : play())}
         >
-          <Icon
-            name={playing ? "pause" : state === "ended" ? "replay" : "play"}
-            size={28}
-            filled={state !== "ended"}
-          />
+          <Icon name={playing ? "pause" : state === "ended" ? "replay" : "play"} size={28} />
         </button>
         <button
           type="button"

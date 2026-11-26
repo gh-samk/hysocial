@@ -4,7 +4,7 @@ import { post } from "../lib/client.ts";
 import { classify, messageFor, waitMinutes } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { useHeadingFocus } from "../lib/useHeadingFocus.ts";
-import { Button, ErrorSummary, Field, Notice } from "./ui.tsx";
+import { Button, ErrorSummary, Field, Icon, Notice } from "./ui.tsx";
 
 export default function RecoveryForm({ locale }: { locale: Locale }) {
   const t = createT(locale);
@@ -46,29 +46,37 @@ export default function RecoveryForm({ locale }: { locale: Locale }) {
           : t("recovery.remaining", { count: remaining });
     return (
       <>
-        <h1 ref={h1} tabIndex={-1}>
-          {t("recovery.successTitle")}
-        </h1>
-        <p>{t("recovery.successBody")}</p>
+        <div className="auth-head">
+          <h1 ref={h1} tabIndex={-1}>
+            {t("recovery.successTitle")}
+          </h1>
+          <p>{t("recovery.successBody")}</p>
+        </div>
         <Notice kind={remaining <= 1 ? "warning" : "success"}>{text}</Notice>
-        <a className="btn btn-primary btn-block" href="/admin">
-          {t("admin.overviewTitle")}
-        </a>
+        <div className="auth-act">
+          <a className="btn btn-primary btn-block" href="/admin">
+            {t("admin.overviewTitle")}
+          </a>
+        </div>
       </>
     );
   }
 
   return (
     <>
-      <h1>{t("recovery.title")}</h1>
-      <p>{t("recovery.intro")}</p>
-      {error && <Notice kind="danger">{error}</Notice>}
-      <form ref={f.root} onSubmit={submit} noValidate>
+      <div className="auth-head">
+        <h1>{t("recovery.title")}</h1>
+        <p>{t("recovery.intro")}</p>
+      </div>
+      <div className="auth-msg">
+        {error && <Notice kind="danger">{error}</Notice>}
         <ErrorSummary
           t={t}
           errors={f.summary}
           labels={{ email: t("recovery.email"), code: t("recovery.code") }}
         />
+      </div>
+      <form ref={f.root} className="authform" onSubmit={submit} noValidate>
         <Field
           t={t}
           {...f.bind("email")}
@@ -77,6 +85,7 @@ export default function RecoveryForm({ locale }: { locale: Locale }) {
           inputMode="email"
           autoComplete="username"
           required
+          reserve
         />
         <Field
           t={t}
@@ -87,22 +96,24 @@ export default function RecoveryForm({ locale }: { locale: Locale }) {
           autoComplete="off"
           code
           required
+          reserve
         />
-        <Button
-          block
-          type="submit"
-          aria-disabled={blocked || undefined}
-          busy={busy}
-          busyLabel={t("recovery.submitting")}
-        >
-          {t("recovery.submit")}
-        </Button>
+        <div className="auth-act">
+          <Button
+            block
+            type="submit"
+            aria-disabled={blocked || undefined}
+            busy={busy}
+            busyLabel={t("recovery.submitting")}
+          >
+            {t("recovery.submit")}
+          </Button>
+          <a className="btn btn-secondary btn-block" href={`/login?lang=${locale}`}>
+            <Icon name="back" size={24} />
+            {t("recovery.backToLogin")}
+          </a>
+        </div>
       </form>
-      <ul className="links">
-        <li>
-          <a href={`/login?lang=${locale}`}>{t("recovery.backToLogin")}</a>
-        </li>
-      </ul>
     </>
   );
 }

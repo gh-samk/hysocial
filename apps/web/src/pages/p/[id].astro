@@ -1,21 +1,19 @@
 ---
 import { createT } from "@hysocial/i18n";
-import PodcastEpisode from "../../components/PodcastEpisode.tsx";
-import Player from "../../components/Player.tsx";
-import ShareDialog from "../../components/ShareDialog.tsx";
+import PostFlow from "../../components/PostFlow.tsx";
 import UnlockForm from "../../components/UnlockForm.tsx";
 import { Icon, Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
-import { formatDate, formatDuration } from "../../lib/format.ts";
-import { relUrl } from "../../lib/media.ts";
-import { SECTION_KEY, SECTION_PATH, playerSources, tagPath } from "../../lib/public.ts";
+import { SECTION_KEY, SECTION_PATH } from "../../lib/public.ts";
 import { canonicalUrl, jsonLd, ogTags, robotsMeta } from "../../lib/seo.ts";
-import { appOrigin, countView, localeOf, publicDetail, siteOrigin, siteInfo } from "../../lib/server.ts";
+import { appOrigin, countView, localeOf, meOf, publicDetail, siteOrigin, siteInfo } from "../../lib/server.ts";
+import { detailToEntry, toStream } from "../../lib/stream.ts";
 import { embedSite } from "../../lib/site.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
-const siteName = (await siteInfo(Astro.request)).title ?? t("app.name");
+const site = await siteInfo(Astro.request);
+const siteName = site.title ?? t("app.name");
 const id = Astro.params.id ?? "";
 const res = await publicDetail(Astro.request, id);
 const m = res.data;
@@ -36,17 +34,16 @@ const ctx = { origin: origin ?? "", t, siteName };
 const tags = m && origin ? ogTags(m, ctx) : [];
 const canonical = m && origin ? canonicalUrl(m, ctx) : null;
 const ld = m && origin ? jsonLd(m, ctx) : null;
-const file = (variant: string) => m?.files.find((f) => f.variant === variant);
-const display = file("display");
-const media = m && m.type !== "image" ? playerSources(m.type, m.files) : null;
+const item = m ? toStream(detailToEntry(m)) : null;
+// Folge ohne eigenes Cover zeigt das Podcast-Cover der Instanz (im Feed löst die API das auf, hier die Seite).
+if (item?.type === "podcast" && !item.coverUrl) item.coverUrl = site.coverUrl ?? null;
 // oEmbed-Autodiscovery nur für public/unlisted (password/private nie); die API prüft Richtlinie und Rechte erneut.
 const oembedHref =
   m && origin && (m.visibility === "public" || m.visibility === "unlisted")
     ? `${origin}/api/oembed?${new URLSearchParams({ url: `${origin}/p/${m.publicId}`, format: "json" })}`
     : null;
-// Teilen-Dialog nur für öffentliche und Link-Beiträge; ohne Antwort der API gilt die Einbettung als aus.
-const shareable = m && (m.visibility === "public" || m.visibility === "unlisted") ? m : null;
-const embedPolicy = shareable ? ((await embedSite())?.embedPolicy ?? "off") : "off";
+const embedPolicy = m ? ((await embedSite())?.embedPolicy ?? "off") : "off";
+const owner = typeof (await meOf(Astro.request)) === "object";
 const base = appOrigin(Astro.url);
 const noindex = !m || robotsMeta(m.visibility) !== null;
 ---
@@ -65,86 +62,34 @@ const noindex = !m || robotsMeta(m.visibility) !== null;
   </Fragment>
   {
     m && (
-      <article class="post">
-        <a class="backlink" href={back}>
-          <Icon name="back" size={24} />
-          {t("media.backTo", { section: t(SECTION_KEY[m.type]) })}
-        </a>
-        <h1 class={m.title?.trim() ? undefined : "muted"}>{title}</h1>
-        {m.type === "image" && (
-          <figure class="post-figure">
-            {display ? (
-              <img
-                src={relUrl(display.url)}
-                alt={title}
-                width={m.width ?? display.width ?? undefined}
-                height={m.height ?? display.height ?? undefined}
-                decoding="async"
-              />
-            ) : (
-              <div class="media-frame">
-                <span class="muted">{t("media.noThumb")}</span>
-              </div>
-            )}
-          </figure>
-        )}
-        {m.type === "podcast" && media && (
-          <div class="player player-podcast">
-            {media.poster && (
-              <img class="pod-cover-lg" src={media.poster} alt={t("player.coverAlt", { title })} width="288" height="288" decoding="async" />
-            )}
-            <PodcastEpisode client:visible locale={locale} title={title} src={media.src} durationMs={m.durationMs} />
+      <div class="postpage">
+        <div class="cw">
+          <a class="backlink" href={back}>
+            <Icon name="back" size={24} />
+            {t("media.backTo", { section: t(SECTION_KEY[m.type]) })}
+          </a>
+        </div>
+        <h1 class="visually-hidden">{title}</h1>
+        {item ? (
+          <PostFlow
+            client:load
+            locale={locale}
+            owner={owner}
+            origin={base}
+            embedPolicy={embedPolicy}
+            restricted={m.visibility === "password"}
+            items={[item]}
+            siteName={siteName}
+            avatarUrl={site.avatarUrl ?? null}
+          />
+        ) : (
+          <div class="cw">
+            <Notice kind="danger">
+              <p>{t("player.error")}</p>
+            </Notice>
           </div>
         )}
-        {(m.type === "video" || m.type === "reel") && media && (
-          <Player
-            client:visible
-            locale={locale}
-            type={m.type}
-            src={media.src}
-            poster={media.poster}
-            title={title}
-            width={m.width}
-            height={m.height}
-          />
-        )}
-        {m.type !== "image" && !media && (
-          <Notice kind="danger">
-            <p>{t("player.error")}</p>
-          </Notice>
-        )}
-        <p class="muted post-meta">
-          {t("media.publishedOn", { date: formatDate(m.publishedAt ?? m.createdAt, locale) })}
-          {m.type !== "image" && m.durationMs !== null && (
-            <> · {t("player.durationLabel", { duration: formatDuration(m.durationMs) })}</>
-          )}
-        </p>
-        {shareable && (
-          <p class="post-share">
-            <ShareDialog
-              client:only="react"
-              locale={locale}
-              postUrl={`${base}/p/${shareable.publicId}`}
-              type={shareable.type}
-              publicId={shareable.publicId}
-              title={title}
-              visibility={shareable.visibility === "public" ? "public" : "unlisted"}
-              embedPolicy={embedPolicy}
-              origin={base}
-            />
-          </p>
-        )}
-        {m.description && <p class="post-desc">{m.description}</p>}
-        {m.tags.length > 0 && (
-          <ul class="tag-links" aria-label={t("tag.postLabel")}>
-            {m.tags.map((tag) => (
-              <li>
-                <a href={`${tagPath(tag)}?lang=${locale}`}>{tag}</a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
+      </div>
     )
   }
   {

@@ -120,6 +120,15 @@ describe("Verwaltungs-API: Zugriff", () => {
     expect(own).toContain("/original");
   });
 
+  it("Verwaltung findet einen Beitrag auch über die öffentliche Kennung (Bearbeiten-Knopf im Feed); ohne Session 401", async () => {
+    const f = await fixture();
+    const m = await f.add({ visibility: "private" });
+    const res = await f.admin("GET", `/api/media/${m.pid}`);
+    expect(res.status).toBe(200);
+    expect((await res.json()).id).toBe(m.id);
+    expect((await f.req("GET", `/api/media/${m.pid}`)).status).toBe(401);
+  });
+
   it("unbekannte und ungültige IDs: 404", async () => {
     const f = await fixture();
     for (const id of [crypto.randomUUID(), "nope", "..%2Fx"])

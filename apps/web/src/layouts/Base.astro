@@ -2,11 +2,11 @@
 import "../styles/tokens.css";
 import "../styles/app.css";
 import "../styles/site.css";
+import "../styles/feed.css";
 import { createT, type Locale } from "@hysocial/i18n";
 import AppAside from "../components/AppAside.astro";
 import AppNav, { type NavCurrent } from "../components/AppNav.astro";
 import SiteTop from "../components/SiteTop.astro";
-import Switchers from "../components/Switchers.astro";
 import { maxUploadBytes, meOf, parseSiteInfo, recentTags, siteInfo, siteOrigin, type SiteInfo } from "../lib/server.ts";
 import type { Theme } from "../lib/settings.ts";
 
@@ -18,11 +18,11 @@ interface Props {
   noindex?: boolean;
   /** Aktiver Eintrag der App-Navigation (Start, Tweets, Mehr). */
   current?: NavCurrent;
-  /** false: Anmeldung und Einrichtung ohne Navigation; nur Wortmarke und Umschalter oben. */
+  /** false: Anmeldung, Wiederherstellung, Passwort-Reset und Einrichtung: Karte mittig im Fenster, oben nur die Wortmarke. */
   nav?: boolean;
   /** Profilkopf-Seite (Start, Tweets, Direktlinks): in der Kopfzeile erscheint nach dem Scrollen die Mini-Zeile. */
   profile?: boolean;
-  /** Feed: dunkle Medienfläche, die den Platz unter der Kopfzeile füllt (eigener Scrollbereich). */
+  /** Feed: Fläche, die den Platz unter der Kopfzeile füllt (eigener Scrollbereich). */
   media?: boolean;
   /** Pfad der RSS-Adresse dieser Seite (Autodiscovery); Standard: Instanz-Feed. null: keine. Nur auf indexierbaren Seiten. */
   feed?: string | null;
@@ -100,14 +100,13 @@ const origin = siteOrigin();
             <AppAside locale={locale} tags={tags} />
           </div>
         ) : (
-          <div class="app app-bare">
+          <div class="authpage">
             <header class="bare-head">
               <a class="wordmark" href={`/?lang=${locale}`}>
                 {siteName}
               </a>
-              <Switchers locale={locale} />
             </header>
-            <main id="main" class="main" tabindex="-1">
+            <main id="main" class="authmain" tabindex="-1">
               <slot />
             </main>
           </div>
@@ -144,6 +143,40 @@ const origin = siteOrigin();
           rootMargin: feed ? "0px" : `-${bar.offsetHeight}px 0px 0px 0px`,
         }).observe(head);
       }
+      // Ein gemeinsamer Tooltip für alle [data-tip]: bei Maus nach 350 ms (kurz nach einem anderen sofort), bei Tastaturfokus sofort, nie bei Touch; Escape schließt.
+      const tipEl = Object.assign(document.createElement("div"), { className: "tip", role: "tooltip" });
+      document.body.append(tipEl);
+      let tipTimer = 0;
+      let tipWarm = 0;
+      const hideTip = () => {
+        clearTimeout(tipTimer);
+        if (tipEl.classList.contains("show")) tipWarm = Date.now();
+        tipEl.classList.remove("show");
+      };
+      const showTip = (el: HTMLElement) => {
+        tipEl.textContent = el.dataset.tip ?? "";
+        tipEl.classList.toggle("warm", Date.now() - tipWarm < 600);
+        const r = el.getBoundingClientRect();
+        const w = tipEl.offsetWidth;
+        tipEl.style.left = `${Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8)}px`;
+        const below = r.bottom + 4;
+        tipEl.style.top = `${below + tipEl.offsetHeight > innerHeight ? r.top - tipEl.offsetHeight - 4 : below}px`;
+        tipEl.classList.add("show");
+      };
+      document.addEventListener("pointerover", (e) => {
+        const el = (e.target as Element).closest<HTMLElement>("[data-tip]");
+        if (e.pointerType !== "mouse" || !el) return;
+        clearTimeout(tipTimer);
+        tipTimer = window.setTimeout(() => showTip(el), Date.now() - tipWarm < 600 ? 0 : 350);
+      });
+      document.addEventListener("pointerout", (e) => (e.target as Element).closest("[data-tip]") && hideTip());
+      document.addEventListener("pointerdown", hideTip);
+      document.addEventListener("focusin", (e) => {
+        const el = (e.target as Element).closest<HTMLElement>("[data-tip]");
+        if (el?.matches(":focus-visible")) showTip(el);
+      });
+      document.addEventListener("focusout", hideTip);
+      document.addEventListener("keydown", (e) => e.key === "Escape" && hideTip());
       // "/" fokussiert die Suche in der rechten Spalte (nicht in Eingaben, nicht bei offenem Dialog).
       document.addEventListener("keydown", (e) => {
         if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;

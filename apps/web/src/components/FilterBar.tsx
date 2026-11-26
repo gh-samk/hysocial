@@ -7,12 +7,10 @@ export default function FilterBar({
   locale,
   types,
   value,
-  onMedia = false,
 }: {
   locale: Locale;
   types: TypeFlags;
   value: HomeFilter;
-  onMedia?: boolean;
 }) {
   const t = createT(locale);
   const chips = filterChips(types).map((c) => ({ ...c, label: t(c.label) }));
@@ -25,7 +23,6 @@ export default function FilterBar({
           if (k !== value) location.assign(`${FILTER_HREF[k]}?lang=${locale}`);
         }}
         label={t("mosaic.filterLabel")}
-        onMedia={onMedia}
       />
     </div>
   );

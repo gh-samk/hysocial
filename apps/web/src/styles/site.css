@@ -844,37 +844,8 @@ dialog.searchdlg::backdrop {
     background: var(--hover);
   }
 }
-/* Feed (dunkle Medienfläche): Profilkopf und Filterleiste folgen ihr */
-.feed .profilehead,
-.feed .hl-i {
-  color: var(--on-media);
-}
-.feed .ph-bio,
-.feed .hl-c {
-  color: var(--on-media-muted);
-}
-.feed .linkrow {
-  color: var(--on-media);
-}
 .feed[data-mode="reels"] .profilehead {
   scroll-snap-align: start; /* im Reel-Filter ist der Kopf ein Snap-Ziel, damit man zu ihm zurückkommt */
-}
-.feed .filterbar {
-  background: var(--media-bg);
-}
-.segment.on-media {
-  background: var(--media-bg);
-  box-shadow: 0 0 0 1px var(--media-border);
-}
-.segment.on-media button {
-  color: var(--on-media);
-}
-.segment.on-media button + button {
-  border-left-color: var(--media-border);
-}
-.segment.on-media button[aria-pressed="true"] {
-  background: var(--on-media);
-  color: var(--media-bg);
 }
 
 /* ---------- Startseite "Alles": Kategorie-Reihen ---------- */
@@ -1167,7 +1138,8 @@ dialog.searchdlg::backdrop {
 }
 
 /* Seiten ohne eigenen Rahmen (Verwaltung der Inhalte, Suche, Sammlungen, Hinweise): seitlicher Abstand wie die Spalte */
-.site-main:not(.main-feed) > :not(.cw, .page, .osec, .profilehead, .filterbar, .foot-m) {
+.site-main:not(.main-feed)
+  > :not(.cw, .page, .osec, .profilehead, .filterbar, .foot-m, .postpage, .colpage, .narrow) {
   padding-inline: var(--gutter);
 }
 .notes-page {

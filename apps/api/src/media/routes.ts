@@ -155,9 +155,13 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     };
   }
 
+  // Die Verwaltung nimmt die UUID oder die öffentliche Kennung (Bearbeiten-Knopf an Beiträgen im Feed kennt nur diese).
   const ownMedia = (c: Context<Vars>) => {
     const id = c.req.param("id") ?? "";
-    return UUID.test(id) ? db.select().from(media).where(eq(media.id, id)).get() : undefined;
+    if (UUID.test(id)) return db.select().from(media).where(eq(media.id, id)).get();
+    return PUBLIC_ID.test(id)
+      ? db.select().from(media).where(eq(media.publicId, id)).get()
+      : undefined;
   };
 
   const tagsOf = (id: string) =>

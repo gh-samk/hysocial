@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { createT, type Locale } from "@hysocial/i18n";
-import { formatDate, formatDuration } from "../lib/format.ts";
+import { createT } from "@hysocial/i18n";
+import { formatDuration } from "../lib/format.ts";
 import { typeKey } from "../lib/media.ts";
 import { formatClock, formatRate, seekKey } from "../lib/player.ts";
-import { tagPath } from "../lib/public.ts";
 import type { VideoItem } from "../lib/stream.ts";
-import ShareButton from "./ShareButton.tsx";
+import { ActionRow, Tags, type PostCtx } from "./PostParts.tsx";
 import { Icon } from "./ui.tsx";
 
 type VState = "idle" | "playing" | "paused" | "ended" | "error";
 
 export type VideoProps = {
-  locale: Locale;
+  ctx: PostCtx;
   item: VideoItem;
   position: { current: number; total: number };
   /** Das eine Element, das gerade spielen darf. */
@@ -23,34 +22,44 @@ export type VideoProps = {
   canAuto: boolean;
   /** Rückmeldung nach dem Umschalten des Tons: welches Symbol 650 ms in der Mitte steht. */
   soundFlash: "on" | "off" | null;
-  /** Hinweistext unter den Chips (nur Reel, kurz nach dem Start), sonst null. */
+  /** Hinweistext im Bild (nur Reel, kurz nach dem Start), sonst null. */
   hint: string | null;
-  shareUrl: string;
   onSound: () => void;
   onSpeed: () => void;
   onInfo: () => void;
 };
 
+type IconName = "play" | "pause" | "vol" | "volOff" | "maximize" | "minimize";
+function IconBtn({ icon, text, onClick }: { icon: IconName; text: string; onClick: () => void }) {
+  return (
+    <button type="button" className="iconbtn" aria-label={text} data-tip={text} onClick={onClick}>
+      <Icon name={icon} size={24} />
+    </button>
+  );
+}
+
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 /**
- * Reel (9:16-Folie mit Rail) oder Videokarte (16:9 mit Steuerzeile darunter). Beide teilen eine Zustandsmaschine:
- * idle, playing, paused, ended, error. Kein loop, kein Wechsel nach dem Ende. Gespielt wird nur, wenn `active` gilt.
+ * Video (16:9) und Reel (9:16; mobil Vollbild-Folie mit Text im Bild): Bühne mit Player-Leiste (Wiedergabe, Ton, Tempo, Vollbild, Zeit),
+ * darunter Text und Aktionszeile. Zustände: idle, playing, paused, ended, error. Kein loop, kein Wechsel nach dem Ende.
+ * Gespielt wird nur, wenn `active` gilt.
  */
 export default function FeedVideo(p: VideoProps) {
-  const { item, active, near, muted, rate, canAuto } = p;
-  const t = createT(p.locale);
-  const reel = item.type === "reel";
+  const { item, active, near, muted, rate, canAuto, ctx } = p;
+  const { locale } = ctx;
+  const t = createT(locale);
   const v = useRef<HTMLVideoElement>(null);
-  const fill = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const seekEl = useRef<HTMLDivElement>(null);
   const hadSrc = useRef(near);
   const [state, setState] = useState<VState>("idle");
   const [time, setTime] = useState(0);
   const [length, setLength] = useState(item.durationMs === null ? 0 : item.durationMs / 1000);
+  const [full, setFull] = useState(false);
 
-  const show = (f: number) => {
-    if (fill.current) fill.current.style.transform = `scaleX(${clamp01(f)})`;
-  };
+  const show = (f: number) => seekEl.current?.style.setProperty("--p", String(clamp01(f)));
   const play = () => {
     const el = v.current;
     if (!el) return;
@@ -93,6 +102,19 @@ export default function FeedVideo(p: VideoProps) {
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
   }, [state]);
+  // Vollbild beendet (Knopf, Esc, Wischen): Symbol zurücksetzen.
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === stage.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+
+  const toggleFull = () => {
+    const st = stage.current;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else if (st?.requestFullscreen) st.requestFullscreen().catch(() => {});
+    else (v.current as FullscreenVideo | null)?.webkitEnterFullscreen?.(); // iOS Safari: nur das Video-Element
+  };
 
   const seek = (f: number) => {
     const el = v.current;
@@ -103,19 +125,16 @@ export default function FeedVideo(p: VideoProps) {
     if (el.currentTime < el.duration) setState((s) => (s === "ended" ? "paused" : s));
   };
   const frac = length ? clamp01(time / length) : 0;
+  const at = (e: React.PointerEvent<HTMLDivElement>) =>
+    (e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth;
   const bar = {
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
       e.currentTarget.classList.add("drag");
-      seek(
-        (e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth,
-      );
+      seek(at(e));
     },
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) =>
-      e.currentTarget.classList.contains("drag") &&
-      seek(
-        (e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth,
-      ),
+      e.currentTarget.classList.contains("drag") && seek(at(e)),
     onPointerUp: (e: React.PointerEvent<HTMLDivElement>) =>
       e.currentTarget.classList.remove("drag"),
     onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) =>
@@ -145,216 +164,142 @@ export default function FeedVideo(p: VideoProps) {
       : state === "idle" || state === "paused"
         ? t("stream.tapToPlay")
         : t(muted ? "reel.unmute" : "reel.mute");
-  const speed = t("player.speedValue", { rate: formatRate(rate, p.locale) });
-  const tap = () => (state === "playing" ? p.onSound() : play());
-
-  const media = (
-    <>
-      <video
-        ref={v}
-        src={near ? item.src : undefined}
-        poster={item.poster ?? undefined}
-        preload={active ? "auto" : "metadata"}
-        playsInline
-        tabIndex={-1}
-        aria-hidden="true"
-        onPlay={(e) => {
-          if (!e.currentTarget.muted) document.querySelectorAll("audio").forEach((a) => a.pause());
-          setState("playing");
-        }}
-        onPause={(e) => !e.currentTarget.ended && setState((s) => (s === "playing" ? "paused" : s))}
-        onEnded={() => {
-          setState("ended");
-          show(1);
-          setTime(v.current?.duration ?? 0);
-        }}
-        onError={(e) => e.currentTarget.getAttribute("src") && setState("error")}
-        onLoadedMetadata={(e) => {
-          setLength(e.currentTarget.duration);
-          e.currentTarget.playbackRate = rate;
-        }}
-        onTimeUpdate={(e) => {
-          setTime(e.currentTarget.currentTime);
-          if (state !== "playing" && e.currentTarget.duration)
-            show(e.currentTarget.currentTime / e.currentTarget.duration);
-        }}
-      />
-      <button type="button" className="tap" aria-label={tapLabel} onClick={tap} />
-    </>
-  );
-  const overlay = (
-    <>
-      <div className={p.soundFlash ? "flash show" : "flash"} aria-hidden="true">
-        <span>
-          <Icon name={flashIcon} filled={flashIcon === "play"} size={36} />
-        </span>
-      </div>
-      <div className="slide-err">
-        <p>{t("stream.videoError")}</p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            v.current?.load();
-            setState("idle");
-            play();
-          }}
-        >
-          {t("app.retry")}
-        </button>
-      </div>
-      <div
-        className="progress"
-        role="slider"
-        tabIndex={0}
-        aria-label={t("stream.progressLabel")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(frac * 100)}
-        aria-valuetext={t("stream.progressValue", {
-          current: formatClock(time),
-          total: length ? formatClock(length) : "–:––",
-        })}
-        {...bar}
-      >
-        <div className="track">
-          <div className="fill" ref={fill} />
-        </div>
-      </div>
-    </>
-  );
-  const tags = item.tags.length > 0 && (
-    <p className="tags">
-      {item.tags.map((tag) => (
-        <a key={tag} href={`${tagPath(tag)}?lang=${p.locale}`}>
-          #{tag}
-        </a>
-      ))}
-    </p>
-  );
+  const speed = t("player.speedValue", { rate: formatRate(rate, locale) });
+  const tap = () => (playing ? p.onSound() : play());
+  const rateLabel = t("player.speedButton", { rate: speed });
+  const fsLabel = t(full ? "stream.fullscreenExit" : "stream.fullscreen");
   const label = t("stream.slideLabel", {
     title,
     type: t(typeKey(item.type)),
     current: p.position.current,
     total: p.position.total,
   });
-  const share = (className: string) => (
-    <ShareButton locale={p.locale} url={p.shareUrl} title={title} className={className} />
-  );
-  function speedBtn() {
-    return (
-      <button
-        type="button"
-        className={rate === 1 ? "fbtn fbtn-rate" : "fbtn fbtn-rate mod"}
-        aria-label={t("player.speedButton", { rate: speed })}
-        onClick={p.onSpeed}
-      >
-        {speed}
-      </button>
-    );
-  }
-  function soundBtn() {
-    return (
-      <button
-        type="button"
-        className="fbtn"
-        aria-label={t(muted ? "reel.unmute" : "reel.mute")}
-        onClick={p.onSound}
-      >
-        <Icon name={muted ? "volOff" : "vol"} size={24} />
-      </button>
-    );
-  }
-  function ppBtn() {
-    return (
-      <button
-        type="button"
-        className="fbtn"
-        aria-label={t(playing ? "reel.pause" : state === "ended" ? "stream.replay" : "reel.play")}
-        onClick={() => (playing ? v.current?.pause() : play())}
-      >
-        <Icon name={playing ? "pause" : "play"} size={24} filled />
-      </button>
-    );
-  }
-  const infoBtn = (className: string) => (
-    <button type="button" className={className} aria-label={t("stream.info")} onClick={p.onInfo}>
-      <Icon name="info" size={24} />
-    </button>
-  );
-
-  if (reel) {
-    return (
-      <section
-        className={active ? "slide pl is-active" : "slide pl"}
-        data-id={item.id}
-        data-pl=""
-        data-step=""
-        data-state={state}
-        role="group"
-        aria-roledescription={t("stream.label")}
-        aria-label={label}
-      >
-        <div className="stage">
-          <div className="clip">
-            {media}
-            <div className="clip-scrim" />
-            <div className="meta">
-              <h2>{title}</h2>
-              {item.description && <p className="desc">{item.description}</p>}
-              {tags}
-            </div>
-            {p.hint && (
-              <div className="hint show" aria-hidden="true">
-                <span>{p.hint}</span>
-              </div>
-            )}
-            {overlay}
-          </div>
-          <div className="rail" role="group" aria-label={t("stream.actionsLabel")}>
-            {speedBtn()}
-            {soundBtn()}
-            {ppBtn()}
-            {share("fbtn")}
-            {infoBtn("fbtn")}
-          </div>
-        </div>
-      </section>
-    );
-  }
   return (
     <article
-      className={active ? "fcard vcard pl is-active" : "fcard vcard pl"}
+      className={active ? "post pl is-active" : "post pl"}
+      data-type={item.type}
       data-id={item.id}
       data-pl=""
       data-step=""
       data-state={state}
+      role="group"
+      aria-roledescription={t("stream.label")}
       aria-label={label}
     >
-      <div className="vframe">
-        {media}
-        {overlay}
-      </div>
-      <div className="vrow">
-        <div className="vctl" role="group" aria-label={t("stream.actionsLabel")}>
-          {ppBtn()}
-          {soundBtn()}
-          {speedBtn()}
+      <div className="stage" data-ratio={item.type} data-state={state} ref={stage}>
+        <video
+          ref={v}
+          src={near ? item.src : undefined}
+          poster={item.poster ?? undefined}
+          preload={active ? "auto" : "metadata"}
+          playsInline
+          tabIndex={-1}
+          aria-hidden="true"
+          onPlay={(e) => {
+            if (!e.currentTarget.muted)
+              document.querySelectorAll("audio").forEach((a) => a.pause());
+            setState("playing");
+          }}
+          onPause={(e) =>
+            !e.currentTarget.ended && setState((s) => (s === "playing" ? "paused" : s))
+          }
+          onEnded={() => {
+            setState("ended");
+            show(1);
+            setTime(v.current?.duration ?? 0);
+          }}
+          onError={(e) => e.currentTarget.getAttribute("src") && setState("error")}
+          onLoadedMetadata={(e) => {
+            setLength(e.currentTarget.duration);
+            e.currentTarget.playbackRate = rate;
+          }}
+          onTimeUpdate={(e) => {
+            setTime(e.currentTarget.currentTime);
+            if (state !== "playing" && e.currentTarget.duration)
+              show(e.currentTarget.currentTime / e.currentTarget.duration);
+          }}
+        />
+        <button type="button" className="tap" aria-label={tapLabel} onClick={tap}>
+          <span className={p.soundFlash ? "big flash" : "big"} aria-hidden="true">
+            <Icon name={flashIcon} size={36} />
+          </span>
+        </button>
+        {p.hint && (
+          <div className="hint show" aria-hidden="true">
+            <span>{p.hint}</span>
+          </div>
+        )}
+        <div className="slide-err">
+          <p>{t("stream.videoError")}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              v.current?.load();
+              setState("idle");
+              play();
+            }}
+          >
+            {t("app.retry")}
+          </button>
         </div>
-        <div className="row-btns">
-          {infoBtn("icon-btn")}
-          {share("icon-btn")}
+        <div className="pbar" role="group" aria-label={t("stream.actionsLabel")}>
+          <IconBtn
+            icon={playing ? "pause" : "play"}
+            text={t(playing ? "reel.pause" : state === "ended" ? "stream.replay" : "reel.play")}
+            onClick={() => (playing ? v.current?.pause() : play())}
+          />
+          <IconBtn
+            icon={muted ? "volOff" : "vol"}
+            text={t(muted ? "reel.unmute" : "reel.mute")}
+            onClick={p.onSound}
+          />
+          <button
+            type="button"
+            className={rate === 1 ? "iconbtn rate" : "iconbtn rate ring"}
+            aria-label={rateLabel}
+            data-tip={rateLabel}
+            onClick={p.onSpeed}
+          >
+            {speed}
+          </button>
+          <IconBtn icon={full ? "minimize" : "maximize"} text={fsLabel} onClick={toggleFull} />
+          <span className="time" aria-hidden="true">
+            {formatClock(time)}
+            {item.durationMs !== null && ` / ${formatDuration(item.durationMs)}`}
+          </span>
+        </div>
+        <div
+          className="seek"
+          ref={seekEl}
+          role="slider"
+          tabIndex={0}
+          aria-label={t("stream.progressLabel")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(frac * 100)}
+          aria-valuetext={t("stream.progressValue", {
+            current: formatClock(time),
+            total: length ? formatClock(length) : "–:––",
+          })}
+          {...bar}
+        >
+          <i />
         </div>
       </div>
-      <div className="vbody">
-        <h2>{title}</h2>
-        <p className="vmeta">
-          <time dateTime={item.date}>{formatDate(item.date, p.locale)}</time>
-          {item.durationMs !== null && <> · {formatDuration(item.durationMs)}</>}
-        </p>
-        {item.description && <p className="desc">{item.description}</p>}
-        {tags}
+      <div className="post-body">
+        <h2 className="post-title">{title}</h2>
+        {item.description && <p className="post-desc">{item.description}</p>}
+        <Tags locale={locale} tags={item.tags} />
       </div>
+      <ActionRow
+        ctx={ctx}
+        id={item.id}
+        date={item.date}
+        title={title}
+        type={item.type}
+        onInfo={p.onInfo}
+      />
     </article>
   );
 }

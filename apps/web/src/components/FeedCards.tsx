@@ -1,134 +1,148 @@
-import { createT, type Locale } from "@hysocial/i18n";
-import { formatDate, formatDuration, formatNoteTime } from "../lib/format.ts";
+import type { CSSProperties } from "react";
+import { createT } from "@hysocial/i18n";
+import { formatDuration, formatNoteTime } from "../lib/format.ts";
 import { noteHref } from "../lib/notes.ts";
-import type { ImageItem, NoteItem, PodcastItem } from "../lib/stream.ts";
+import { imageRatio, type ImageItem, type NoteItem, type PodcastItem } from "../lib/stream.ts";
 import AudioPlayer from "./AudioPlayer.tsx";
-import ShareButton from "./ShareButton.tsx";
+import AvatarImg from "./AvatarImg.tsx";
+import { ActionRow, Tags, type PostCtx } from "./PostParts.tsx";
 import { Icon } from "./ui.tsx";
 
-/** Bild-Karte: 4:3, Titel, Beschreibung, Datum und Teilen. */
+/**
+ * Bild: Box im eigenen Seitenverhältnis (3:2, 4:3, 5:4, 16:9, 9:16, 1:1), nichts wird beschnitten. Desktop höchstens 306 px hoch
+ * (Hochformat 480), mobil passt der ganze Beitrag in einen Bildschirm (--img-fit); beides regelt das Stylesheet über --ar und data-p.
+ * `link`: das Bild führt zur Einzelseite (im Feed), dort selbst nicht.
+ */
 export function ImageCard({
-  locale,
+  ctx,
   item,
-  shareUrl,
+  onInfo,
+  link = true,
 }: {
-  locale: Locale;
+  ctx: PostCtx;
   item: ImageItem;
-  shareUrl: string;
+  onInfo: () => void;
+  link?: boolean;
 }) {
+  const { locale } = ctx;
   const t = createT(locale);
   const title = item.title || t("media.untitled");
+  const ar = imageRatio(item.width, item.height);
+  const img = (
+    <img
+      className="imgf"
+      data-p={ar < 1 ? "" : undefined}
+      style={{ "--ar": ar.toFixed(4) } as CSSProperties}
+      src={item.src}
+      alt={title}
+      width={item.width ?? undefined}
+      height={item.height ?? undefined}
+      loading="lazy"
+      decoding="async"
+    />
+  );
   return (
-    <article className="fcard" data-id={item.id} data-step="" aria-label={title}>
-      <img
-        className="full"
-        src={item.src}
-        alt={title}
-        width={item.width ?? undefined}
-        height={item.height ?? undefined}
-        loading="lazy"
-        decoding="async"
+    <article className="post" data-type="image" data-id={item.id} data-step="" aria-label={title}>
+      <div className="imgwrap">
+        {link ? (
+          <a className="imgf-a" href={`/p/${item.id}?lang=${locale}`}>
+            {img}
+          </a>
+        ) : (
+          img
+        )}
+      </div>
+      <div className="post-body">
+        {item.title && <h2 className="post-title">{item.title}</h2>}
+        {item.description && <p className="post-desc">{item.description}</p>}
+        <Tags locale={locale} tags={item.tags} />
+      </div>
+      <ActionRow
+        ctx={ctx}
+        id={item.id}
+        date={item.date}
+        title={title}
+        type="image"
+        ratio={ar}
+        onInfo={onInfo}
       />
-      <div className="card-body">
-        {item.title && <h2>{item.title}</h2>}
-        {item.description && <p>{item.description}</p>}
-      </div>
-      <div className="card-row">
-        <time dateTime={item.date}>{formatDate(item.date, locale)}</time>
-        <ShareButton locale={locale} url={shareUrl} title={title} className="icon-btn" />
-      </div>
     </article>
   );
 }
 
-/** Gedanke im Stil von Threads; das Datum führt zur Einzelseite /n/<id>. */
+/** Tweet: Avatar (eine Quelle), Name, Text, Aktionszeile mit Datum und Uhrzeit; das Datum führt zur Einzelseite /n/<id>. */
 export function NoteCard({
-  locale,
+  ctx,
   item,
   name,
   avatarUrl,
-  shareUrl,
 }: {
-  locale: Locale;
+  ctx: PostCtx;
   item: NoteItem;
   name: string;
   avatarUrl: string | null;
-  shareUrl: string;
 }) {
+  const { locale } = ctx;
   const t = createT(locale);
   const date = formatNoteTime(item.date, locale);
   return (
     <article
-      className="fcard"
+      className="post"
+      data-type="note"
       data-id={item.id}
       data-step=""
       aria-label={t("notes.rowLabel", { date })}
     >
-      <div className="note-row">
-        {avatarUrl ? (
-          <img className="avatar" src={avatarUrl} alt="" width="32" height="32" />
-        ) : (
-          <span className="avatar avatar-initial" aria-hidden="true">
-            {[...name][0]?.toUpperCase()}
-          </span>
-        )}
-        <div className="note-main">
-          <div className="note-meta">
-            <b>{name}</b>
-            <a href={noteHref(item.id, locale)}>
-              <time dateTime={item.date}>{date}</time>
-            </a>
-          </div>
-          <p className="note-text">{item.text}</p>
-          <div className="note-actions">
-            <ShareButton locale={locale} url={shareUrl} title={item.text} className="icon-btn" />
-          </div>
-        </div>
+      <div className="byline">
+        <AvatarImg url={avatarUrl} name={name} />
+        <b>{name}</b>
       </div>
+      <a className="post-text" href={noteHref(item.id, locale)}>
+        {item.text}
+      </a>
+      <ActionRow ctx={ctx} id={item.id} date={item.date} title={item.text} type="note" />
     </article>
   );
 }
 
-/** Podcast-Karte: Cover 1:1, Titel, Link zur Podcast-Seite und der volle Player. Audio startet nur per Tippen. */
+/** Podcast-Karte: Cover 1:1 mit Text daneben (P6), Beschreibung, voller Player und Aktionszeile auf der Textkante. Audio startet nur per Tippen. */
 export function PodcastCard({
-  locale,
+  ctx,
   item,
   rate,
   onRate,
+  onInfo,
 }: {
-  locale: Locale;
+  ctx: PostCtx;
   item: PodcastItem;
   rate: number;
   onRate: (rate: number) => void;
+  onInfo: () => void;
 }) {
+  const { locale } = ctx;
   const t = createT(locale);
   const title = item.title || t("media.untitled");
   return (
-    <article className="fcard podcard" data-id={item.id} data-step="" aria-label={title}>
-      <div className="pod">
+    <article className="post" data-type="podcast" data-id={item.id} data-step="" aria-label={title}>
+      <div className="podcard">
         {item.coverUrl ? (
-          <img
-            className="pod-cover"
-            src={item.coverUrl}
-            alt=""
-            width="80"
-            height="80"
-            loading="lazy"
-            decoding="async"
-          />
+          <img src={item.coverUrl} alt="" loading="lazy" decoding="async" width="96" height="96" />
         ) : (
-          <span className="pod-cover pod-cover-none" aria-hidden="true">
+          <span className="cov-none" aria-hidden="true">
             <Icon name="headphones" size={32} />
           </span>
         )}
-        <div className="pod-main">
-          <h2>{title}</h2>
-          <p>
+        <div>
+          <p className="kind">
+            <Icon name="podcast" size={16} />
             {t("stream.podcastLabel")}
-            {item.durationMs !== null && <>, {formatDuration(item.durationMs)}</>}
+            {item.durationMs !== null && <> · {formatDuration(item.durationMs)}</>}
           </p>
-          <a className="pod-link" href={`/podcast/${item.id}?lang=${locale}`}>
+          <h2 className="post-title">{title}</h2>
+          {item.description && <p className="post-desc">{item.description}</p>}
+          <a className="linkrow" href={`/podcast/${item.id}?lang=${locale}`}>
             {t("stream.openPodcast")}
+            <Icon name="arrowRight" size={20} />
           </a>
         </div>
       </div>
@@ -140,23 +154,31 @@ export function PodcastCard({
         rate={rate}
         onRate={onRate}
       />
+      <ActionRow
+        ctx={ctx}
+        id={item.id}
+        date={item.date}
+        title={title}
+        type="podcast"
+        onInfo={onInfo}
+      />
     </article>
   );
 }
 
 /** Letzte Seite des Feeds: ruhiges Ende, kein Neustart. */
-export function FeedEnd({ locale, onTop }: { locale: Locale; onTop: () => void }) {
+export function FeedEnd({ locale, onTop }: { locale: PostCtx["locale"]; onTop: () => void }) {
   const t = createT(locale);
   return (
-    <div className="feed-end" data-step="" data-end="">
+    <div className="feedend" data-step="" data-end="">
       <h2>{t("stream.endTitle")}</h2>
       <p>{t("stream.endBody")}</p>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onTop}>
-          <Icon name="arrowUp" size={20} />
+      <div className="row">
+        <button type="button" className="btn btn-secondary" onClick={onTop}>
+          <Icon name="arrowUp" size={24} />
           {t("stream.endTop")}
         </button>
-        <a className="btn btn-quiet" href={`/?lang=${locale}`}>
+        <a className="btn btn-secondary" href={`/?lang=${locale}`}>
           {t("stream.endHome")}
         </a>
       </div>

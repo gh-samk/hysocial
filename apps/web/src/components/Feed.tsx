@@ -1,31 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post } from "../lib/client.ts";
-import { formatDate } from "../lib/format.ts";
 import { typeKey } from "../lib/media.ts";
 import { feedApiUrl, type TypeFlags } from "../lib/home.ts";
-import {
-  autoplayAllowed,
-  formatRate,
-  isNear,
-  pickActive,
-  stepIndex,
-  stepRate,
-} from "../lib/player.ts";
-import { tagPath } from "../lib/public.ts";
+import { autoplayAllowed, isNear, pickActive, stepIndex } from "../lib/player.ts";
+import type { EmbedPolicy } from "../lib/share.ts";
+import { usePlayback } from "../lib/usePlayback.ts";
 import {
   FILTER_PATH,
-  toBlocks,
   toStream,
   type StreamFilter,
   type StreamItem,
   type StreamPage,
   type VideoItem,
 } from "../lib/stream.ts";
-import { FeedEnd, ImageCard, NoteCard, PodcastCard } from "./FeedCards.tsx";
-import FeedVideo from "./FeedVideo.tsx";
+import { FeedEnd } from "./FeedCards.tsx";
 import FilterBar from "./FilterBar.tsx";
-import { Sheet, SpeedSheet } from "./Sheet.tsx";
+import PostCard from "./PostCard.tsx";
+import type { PostCtx } from "./PostParts.tsx";
+import PostSheets from "./PostSheets.tsx";
 import { Icon, Notice } from "./ui.tsx";
 
 type Props = {
@@ -42,6 +35,9 @@ type Props = {
   avatarUrl: string | null;
   /** Inhaltsarten der Instanz für die Filterleiste. */
   types: TypeFlags;
+  /** Angemeldete Inhaberin: Bearbeiten-Knopf an jedem Beitrag. */
+  owner: boolean;
+  embedPolicy: EmbedPolicy;
   /** Profilkopf (statisch aus der Seite); scrollt mit dem Feed weg, die Filterleiste klebt oben. */
   children?: ReactNode;
 };
@@ -61,15 +57,11 @@ export default function Feed(props: Props) {
   const [failed, setFailed] = useState<"more" | "filter" | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [anchorId, setAnchorId] = useState<string | null>(props.startId);
-  const [muted, setMuted] = useState(true);
-  const [rate, setRate] = useState(1);
-  const [audioRate, setAudioRate] = useState(1);
   const [canAuto, setCanAuto] = useState(false);
   const [saveData, setSaveData] = useState(false);
-  const [sheet, setSheet] = useState<"speed" | VideoItem | null>(null);
-  const [flash, setFlash] = useState<{ id: string; sound: "on" | "off" } | null>(null);
   const [hint, setHint] = useState<{ id: string; text: string } | null>(null);
-  const [say, setSay] = useState("");
+  const pb = usePlayback(locale);
+  const { rate, say, sheet } = pb;
   const [at, setAt] = useState({ i: 0, n: 1 });
   const feed = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -82,9 +74,7 @@ export default function Feed(props: Props) {
     0,
     videos.findIndex((v) => v.id === (anchorId ?? videos[0]?.id)),
   );
-  const blocks = toBlocks(list);
-  const shareUrl = (id: string, kind: StreamItem["type"]) =>
-    `${origin}/${kind === "note" ? "n" : "p"}/${id}`;
+  const ctx: PostCtx = { locale, owner: props.owner, origin, embedPolicy: props.embedPolicy };
 
   // Autoplay: Instanz-Schalter, reduzierte Bewegung und Datensparmodus (Spezifikation 7.14).
   useEffect(() => {
@@ -114,15 +104,13 @@ export default function Feed(props: Props) {
   }, []);
 
   const steps = (f: HTMLElement) => [...f.querySelectorAll<HTMLElement>("[data-step]")];
-  // Oberkante je Schritt im Scrollbereich; Karten haben einen Rand oben (scroll-margin), damit sie nicht unter den Chips landen.
-  const tops = (f: HTMLElement) =>
-    steps(f).map(
-      (el) =>
-        el.getBoundingClientRect().top -
-        f.getBoundingClientRect().top +
-        f.scrollTop -
-        (parseFloat(getComputedStyle(el).scrollMarginTop) || 0),
+  // Oberkante je Schritt im Scrollbereich, abzüglich der klebenden Filterleiste, damit ein Beitrag direkt darunter beginnt.
+  const tops = (f: HTMLElement) => {
+    const bar = f.querySelector<HTMLElement>(".filterbar")?.offsetHeight ?? 0;
+    return steps(f).map(
+      (el) => el.getBoundingClientRect().top - f.getBoundingClientRect().top + f.scrollTop - bar,
     );
+  };
   const go = (dir: -1 | 1, smooth: boolean) => {
     const f = feed.current;
     if (!f) return;
@@ -144,6 +132,12 @@ export default function Feed(props: Props) {
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(sync);
   };
+
+  // Position für die Pfeile nach jeder Änderung der Liste (auch ohne Videos, die keine Beobachter-Meldung auslösen).
+  useEffect(() => {
+    const f = feed.current;
+    if (f) setAt({ i: stepIndex(tops(f), f.scrollTop), n: steps(f).length });
+  }, [list]);
 
   // Aktiv wird das Element mit dem größten Sichtanteil ab 50 % (nur Reels und Videokarten).
   useEffect(() => {
@@ -172,7 +166,7 @@ export default function Feed(props: Props) {
     history.replaceState(null, "", `/p/${activeId}?lang=${locale}`); // Deep-Link ohne neuen Verlaufseintrag
     const item = videos.find((v) => v.id === activeId);
     if (!item) return;
-    setSay(
+    pb.announce(
       t("stream.announce", {
         title: item.title || t("media.untitled"),
         type: t(typeKey(item.type)),
@@ -195,11 +189,6 @@ export default function Feed(props: Props) {
     const id = window.setTimeout(() => setHint(null), 3500);
     return () => clearTimeout(id);
   }, [hint]);
-  useEffect(() => {
-    if (!flash) return;
-    const id = window.setTimeout(() => setFlash(null), 650);
-    return () => clearTimeout(id);
-  }, [flash]);
   // Tab im Hintergrund pausiert, Rückkehr setzt nur bei erlaubtem Autoplay fort.
   useEffect(() => {
     const onVis = () => {
@@ -247,17 +236,11 @@ export default function Feed(props: Props) {
   }, [cursor, busy, failed, filter]);
 
   const toggleSound = (id: string | null) => {
-    const next = !muted;
-    setMuted(next);
     setHint(null);
     hinted.current = true;
-    if (id) setFlash({ id, sound: next ? "off" : "on" });
-    setSay(t(next ? "stream.soundOff" : "stream.soundOn"));
+    pb.toggleSound(id);
   };
-  const chooseRate = (r: number) => {
-    setRate(r);
-  };
-  const info = (item: VideoItem | undefined) => item && setSheet(item);
+  const info = (item: StreamItem | undefined) => item && pb.setSheet(item);
 
   // Kürzel wirken nur, solange der Fokus im Feed liegt (WCAG 2.1.4); Eingabefelder und Regler behalten ihre Tasten.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -279,66 +262,14 @@ export default function Feed(props: Props) {
       } else video.pause();
     } else if ((k === "m" || k === "M") && active) toggleSound(active.id);
     else if ((k === "i" || k === "I") && active) info(active);
-    else if (k === ">" || k === "<") {
-      const next = stepRate(rate, k === ">" ? 1 : -1);
-      chooseRate(next);
-      setSay(
-        t("player.speedChanged", {
-          rate: t("player.speedValue", { rate: formatRate(next, locale) }),
-        }),
-      );
-    } else return;
+    else if (k === ">" || k === "<") pb.stepSpeed(k === ">" ? 1 : -1);
+    else return;
     e.preventDefault();
   }
 
   const empty = list.length === 0 && !busy && !failed;
-  const video = (item: VideoItem) => (
-    <FeedVideo
-      key={item.id}
-      locale={locale}
-      item={item}
-      position={{ current: list.indexOf(item) + 1, total: list.length }}
-      active={activeId === item.id}
-      near={activeId === item.id || isNear(videos.indexOf(item), anchor, saveData)}
-      muted={muted}
-      rate={rate}
-      canAuto={canAuto}
-      soundFlash={flash?.id === item.id ? flash.sound : null}
-      hint={hint?.id === item.id ? hint.text : null}
-      shareUrl={shareUrl(item.id, item.type)}
-      onSound={() => toggleSound(item.id)}
-      onSpeed={() => setSheet("speed")}
-      onInfo={() => info(item)}
-    />
-  );
-  const card = (item: StreamItem) => {
-    const key = item.id;
-    if (item.type === "video") return video(item);
-    if (item.type === "image") {
-      return <ImageCard key={key} locale={locale} item={item} shareUrl={shareUrl(key, "image")} />;
-    }
-    if (item.type === "podcast") {
-      return (
-        <PodcastCard key={key} locale={locale} item={item} rate={audioRate} onRate={setAudioRate} />
-      );
-    }
-    if (item.type === "note") {
-      return (
-        <NoteCard
-          key={key}
-          locale={locale}
-          item={item}
-          name={props.siteName}
-          avatarUrl={props.avatarUrl}
-          shareUrl={shareUrl(key, "note")}
-        />
-      );
-    }
-    return null;
-  };
-
   return (
-    <div className="feed-view on-media" onKeyDown={onKeyDown}>
+    <div className="feed-view" onKeyDown={onKeyDown}>
       <h1 className="visually-hidden">{t("stream.label")}</h1>
       <div
         className="feed"
@@ -349,21 +280,35 @@ export default function Feed(props: Props) {
         aria-busy={busy || undefined}
       >
         {props.children}
-        <FilterBar locale={locale} types={props.types} value={filter} onMedia />
+        <FilterBar locale={locale} types={props.types} value={filter} />
         {empty && (
-          <div className="feed-end">
+          <div className="feedend">
             <h2>{t("stream.emptyTitle")}</h2>
             <p>{t("stream.emptyBody")}</p>
           </div>
         )}
-        {blocks.map((b, bi) => {
-          if (b.kind === "slide") return video(b.item);
-          return (
-            <section className="stack" key={`s${bi}`}>
-              {b.items.map(card)}
-            </section>
-          );
-        })}
+        {list.map((item, i) => (
+          <PostCard
+            key={item.id}
+            ctx={ctx}
+            item={item}
+            position={{ current: i + 1, total: list.length }}
+            pb={pb}
+            extras={
+              isVideo(item)
+                ? {
+                    active: activeId === item.id,
+                    near: activeId === item.id || isNear(videos.indexOf(item), anchor, saveData),
+                    canAuto,
+                    hint: hint?.id === item.id ? hint.text : null,
+                    onSound: () => toggleSound(item.id),
+                  }
+                : undefined
+            }
+            name={props.siteName}
+            avatarUrl={props.avatarUrl}
+          />
+        ))}
         {failed && (
           <div className="feed-note">
             <Notice kind="danger">
@@ -388,7 +333,7 @@ export default function Feed(props: Props) {
           <noscript>
             <p className="feed-note">
               <a
-                className="btn"
+                className="btn btn-secondary"
                 href={`${FILTER_PATH[filter]}?cursor=${encodeURIComponent(cursor)}&lang=${locale}`}
               >
                 {t("mosaic.loadMore")}
@@ -410,10 +355,10 @@ export default function Feed(props: Props) {
           />
         )}
       </div>
-      <div className="feed-arrows">
+      <div className="feednav">
         <button
           type="button"
-          className="fbtn"
+          className="iconbtn"
           aria-label={t("stream.prev")}
           disabled={at.i <= 0}
           onClick={() => go(-1, true)}
@@ -422,7 +367,7 @@ export default function Feed(props: Props) {
         </button>
         <button
           type="button"
-          className="fbtn"
+          className="iconbtn"
           aria-label={t("stream.next")}
           disabled={at.i >= at.n - 1}
           onClick={() => go(1, true)}
@@ -433,33 +378,13 @@ export default function Feed(props: Props) {
       <p className="visually-hidden" role="status">
         {say}
       </p>
-      {sheet === "speed" && (
-        <SpeedSheet
-          locale={locale}
-          value={rate}
-          onChange={chooseRate}
-          onClose={() => setSheet(null)}
-        />
-      )}
-      {sheet && sheet !== "speed" && (
-        <Sheet locale={locale} title={t("stream.infoTitle")} onClose={() => setSheet(null)}>
-          <h3 className="info-title">{sheet.title || t("media.untitled")}</h3>
-          <p className="muted">
-            <time dateTime={sheet.date}>{formatDate(sheet.date, locale)}</time>
-          </p>
-          {sheet.description && <p>{sheet.description}</p>}
-          {sheet.tags.length > 0 && (
-            <p className="info-tags">
-              {sheet.tags.map((tag) => (
-                <a key={tag} href={`${tagPath(tag)}?lang=${locale}`}>
-                  #{tag}
-                </a>
-              ))}
-            </p>
-          )}
-          <p className="muted">{t("stream.noCaptions")}</p>
-        </Sheet>
-      )}
+      <PostSheets
+        locale={locale}
+        sheet={sheet}
+        rate={rate}
+        onRate={pb.setRate}
+        onClose={() => pb.setSheet(null)}
+      />
     </div>
   );
 }

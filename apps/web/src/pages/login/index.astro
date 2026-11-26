@@ -13,13 +13,13 @@ const status = s === "loggedOut" || s === "expired" ? s : undefined;
 ---
 
 <Base locale={locale} title={t("login.title")} nav={false}>
-  <div class="card">
+  <div class="authbox">
     {
       notSetup ? (
-        <>
+        <div class="auth-head">
           <h1>{t("login.notSetupTitle")}</h1>
           <p>{t("login.notSetupBody")}</p>
-        </>
+        </div>
       ) : (
         <LoginForm client:load locale={locale} resetAvailable={reset} status={status} />
       )

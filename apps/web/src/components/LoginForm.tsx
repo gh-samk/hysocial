@@ -4,7 +4,7 @@ import { createT, type Locale } from "@hysocial/i18n";
 import { post, type ApiResult } from "../lib/client.ts";
 import { classify, messageFor, waitMinutes } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
-import { Button, ErrorSummary, Field, Notice } from "./ui.tsx";
+import { Button, ErrorSummary, Field, Icon, Notice } from "./ui.tsx";
 
 type Props = { locale: Locale; resetAvailable: boolean; status?: "loggedOut" | "expired" };
 type Result = ApiResult;
@@ -22,9 +22,10 @@ export default function LoginForm({ locale, resetAvailable, status }: Props) {
   function fail(r: Result) {
     setBusy(null);
     if (r.status === 401) {
-      setError(t("errors.credentials"));
+      setError(t("login.errorWrong"));
+      f.setErrors({ password: "login.errorWrongField" });
       f.setValues((s) => ({ ...s, password: "" }));
-      document.getElementById("email")?.focus();
+      document.getElementById("password")?.focus();
       return;
     }
     setError(messageFor(t, r));
@@ -62,34 +63,23 @@ export default function LoginForm({ locale, resetAvailable, status }: Props) {
 
   return (
     <>
-      <h1>{t("login.title")}</h1>
-      {status === "loggedOut" && <Notice kind="success">{t("login.loggedOut")}</Notice>}
-      {status === "expired" && <Notice kind="warning">{t("login.sessionExpired")}</Notice>}
-      <p>{t("login.intro")}</p>
-      {error && <Notice kind="danger">{error}</Notice>}
-      {passkey && (
-        <>
-          <Button
-            block
-            busy={busy === "passkey"}
-            busyLabel={t("login.passkeyBusy")}
-            aria-disabled={blocked || undefined}
-            type="button"
-            onClick={withPasskey}
-          >
-            {t("login.passkey")}
-          </Button>
-          <p className="divider">
-            <span>{t("login.or")}</span>
-          </p>
-        </>
-      )}
-      <form ref={f.root} onSubmit={submit} noValidate>
+      <div className="auth-head">
+        <h1>{t("login.title")}</h1>
+        <p>{t("login.intro")}</p>
+      </div>
+      <div className="auth-msg">
+        {status === "loggedOut" && !error && <Notice kind="success">{t("login.loggedOut")}</Notice>}
+        {status === "expired" && !error && (
+          <Notice kind="warning">{t("login.sessionExpired")}</Notice>
+        )}
+        {error && <Notice kind="danger">{error}</Notice>}
         <ErrorSummary
           t={t}
           errors={f.summary}
           labels={{ email: t("login.email"), password: t("login.password") }}
         />
+      </div>
+      <form ref={f.root} className="authform" onSubmit={submit} noValidate>
         <Field
           t={t}
           {...f.bind("email")}
@@ -98,6 +88,7 @@ export default function LoginForm({ locale, resetAvailable, status }: Props) {
           inputMode="email"
           autoComplete="username webauthn"
           required
+          reserve
         />
         <Field
           t={t}
@@ -106,28 +97,46 @@ export default function LoginForm({ locale, resetAvailable, status }: Props) {
           type="password"
           autoComplete="current-password"
           required
+          reserve
         />
-        <Button
-          block
-          kind={passkey ? "secondary" : "primary"}
-          type="submit"
-          aria-disabled={blocked || undefined}
-          busy={busy === "password"}
-          busyLabel={t("login.submitting")}
-        >
-          {t("login.submit")}
-        </Button>
+        <div className="auth-act">
+          <Button
+            block
+            type="submit"
+            aria-disabled={blocked || undefined}
+            busy={busy === "password"}
+            busyLabel={t("login.submitting")}
+          >
+            {t("login.submit")}
+          </Button>
+          {passkey && (
+            <Button
+              block
+              kind="secondary"
+              busy={busy === "passkey"}
+              busyLabel={t("login.passkeyBusy")}
+              aria-disabled={blocked || undefined}
+              type="button"
+              onClick={withPasskey}
+            >
+              <Icon name="fingerprint" size={24} />
+              {t("login.passkey")}
+            </Button>
+          )}
+        </div>
       </form>
-      <ul className="links">
+      <div className="auth-links">
         {resetAvailable && (
-          <li>
-            <a href={`/reset${q}`}>{t("login.forgot")}</a>
-          </li>
+          <a className="linkrow" href={`/reset${q}`}>
+            <Icon name="key" size={24} />
+            {t("login.forgot")}
+          </a>
         )}
-        <li>
-          <a href={`/login/recovery${q}`}>{t("login.recovery")}</a>
-        </li>
-      </ul>
+        <a className="linkrow" href={`/login/recovery${q}`}>
+          <Icon name="lifebuoy" size={24} />
+          {t("login.recovery")}
+        </a>
+      </div>
     </>
   );
 }
