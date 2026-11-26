@@ -49,6 +49,11 @@
   font-weight: var(--weight-strong);
   text-decoration: none;
 }
+.linkrow-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
 .input-wrap {
   position: relative;
 }

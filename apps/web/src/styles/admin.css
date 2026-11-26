@@ -1470,22 +1470,25 @@
     position: relative;
     flex: none;
     width: 3.25rem;
-    height: 2rem;
+    height: 2.75rem;
+    margin-block: -6px;
     padding: 0;
     border: 0;
-    border-radius: 9999px;
-    background: var(--border-strong);
+    background: none;
     cursor: pointer;
   }
+  /* Der Button ist 44 px hoch (Trefferfläche); die sichtbare Schiene (52x32) zeichnet ::before. */
   .swt::before {
     content: "";
     position: absolute;
-    inset: -6px -2px;
+    inset: 6px 0;
+    border-radius: 9999px;
+    background: var(--border-strong);
   }
   .swt::after {
     content: "";
     position: absolute;
-    top: 2px;
+    top: 8px;
     left: 2px;
     width: 28px;
     height: 28px;
@@ -1494,7 +1497,7 @@
     box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
     transition: transform var(--dur-fast) var(--ease-out);
   }
-  .swt[aria-checked="true"] {
+  .swt[aria-checked="true"]::before {
     background: var(--accent);
   }
   .swt[aria-checked="true"]::after {
@@ -1514,10 +1517,10 @@
     }
   }
   @media (forced-colors: active) {
-    .swt {
+    .swt::before {
       border: 2px solid ButtonText;
     }
-    .swt[aria-checked="true"] {
+    .swt[aria-checked="true"]::before {
       background: Highlight;
     }
   }
