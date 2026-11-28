@@ -7,6 +7,7 @@ Stand: Vorabversion `0.x`. Es gibt keinen Tag und kein Release. Vor 1.0 erhöht 
 Eine Version für das ganze Repo: `package.json` (Wurzel), `apps/api`, `apps/web`, `apps/worker` und `.release-please-manifest.json` tragen sie; release-please hält sie gleich. `appVersion` im Kennzahlen-Endpunkt liest `apps/api/package.json`; ein Test vergleicht sie mit dem Manifest.
 
 ### Wechsel auf 1.0.0
+
 Nicht dauerhaft in die Konfiguration schreiben. Gezielt: leerer Commit auf `main` mit dem Footer `Release-As: 1.0.0`:
 
     git commit --allow-empty -m "chore: release 1.0.0" -m "Release-As: 1.0.0"
@@ -14,9 +15,11 @@ Nicht dauerhaft in die Konfiguration schreiben. Gezielt: leerer Commit auf `main
 release-please öffnet daraufhin den Release-PR für 1.0.0.
 
 ### Voraussetzung auf GitHub
+
 release-please legt den Release-PR mit dem `GITHUB_TOKEN` an. Dafür muss im Repo unter Settings, Actions, General, Workflow permissions die Option „Allow GitHub Actions to create and approve pull requests“ eingeschaltet sein. Sonst scheitert der Lauf mit „GitHub Actions is not permitted to create or approve pull requests“.
 
 ### Checkliste: vom Endprüfungsstand zu v1.0.0
+
 1. Freigabe durch Samuel nach Endprüfung und Sicherheitsprüfung.
 2. Secret-Scan der gesamten Git-Historie, z. B. `gitleaks detect --source . --log-opts="--all"`; Fundstellen rotieren, nicht nur löschen.
 3. Lizenzen und Hinweise der Abhängigkeiten prüfen (z. B. `pnpm licenses list`); nötige NOTICE-Angaben ergänzen; Lizenz des Projekts festlegen.
