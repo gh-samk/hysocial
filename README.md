@@ -10,7 +10,7 @@
 
 HySocial ist eine Feed-App für Bilder, Reels (9:16), Videos (16:9), Podcasts und kurze Tweets, die du selbst hostest, am besten in Europa. Eine Instanz gehört einer Person: ein Konto, keine Follower, keine Likes, keine Kommentare, keine Empfehlungsalgorithmen. Besucher schauen und hören zu, abonnieren per RSS oder betten Beiträge auf ihren Seiten ein. Datenschutz ist Grundlage, nicht Zusatz: Die Statistik zählt nur anonym, wie oft ein Beitrag geöffnet oder abgespielt wird, nie von wem. Deine Daten bleiben in deiner Hand und lassen sich jederzeit exportieren.
 
-**Status:** Vorabversion 0.1.0, noch nicht getaggt. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt, `1.0.0` ist noch nicht veröffentlicht, und einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
+**Status:** Version 1.0.0. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt. Einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
 
 ## Funktionen
 
