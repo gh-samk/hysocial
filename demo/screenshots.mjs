@@ -218,7 +218,7 @@ try {
       .fill("Heute früh Nebel über dem See. Kein Plan, kein Termin, nur Kaffee.");
     await shot(a, "28-mobil-admin-tweet");
   }
-  await visit(a, "/admin/settings?tab=profile", "29-mobil-admin-einstellungen-profil", {
+  await visit(a, "/admin/profile", "29-mobil-admin-profil", {
     full: true,
   });
   await admMobile.close();
@@ -238,10 +238,11 @@ try {
     await d.getByLabel(/^Endpunkt/).fill("https://s3.example.com");
     await shot(d, "35-desktop-admin-daten", { full: true });
   }
-  await visit(d, "/admin/settings?tab=profile", "36-desktop-admin-einstellungen-profil");
+  await visit(d, "/admin/profile", "36-desktop-admin-profil");
   await visit(d, "/admin/settings?tab=look", "37-desktop-admin-einstellungen-darstellung");
   await visit(d, "/admin/settings?tab=content", "38-desktop-admin-einstellungen-inhalt");
   await visit(d, "/admin/share", "40-desktop-admin-teilen", { full: true });
+  await visit(d, "/admin/podcast", "41-desktop-admin-podcast", { full: true });
 
   // KI-Zugang: nur auf einer Wegwerf-Instanz oder auf ausdrücklichen Namen (ändert vorübergehend die Instanz, s. o.).
   if (wanted("39-desktop-admin-einstellungen-ki") && (process.env.DEMO_DIR || ONLY.length)) {

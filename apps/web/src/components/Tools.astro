@@ -1,0 +1,26 @@
+---
+import type { Locale } from "@hysocial/i18n";
+import { createT } from "@hysocial/i18n";
+import AccountMenu from "./AccountMenu.tsx";
+import Switchers from "./Switchers.astro";
+import { Icon } from "./ui.tsx";
+
+/** Umschalter plus Konto: Inhaberin das Konto-Menü, Besucher das Anmelde-Symbol. Kopfzeile (unter 1200) und rechte Spalte (ab 1200). */
+const { locale, owner, avatarUrl } = Astro.props as {
+  locale: Locale;
+  owner: { name: string; csrf: string } | null;
+  avatarUrl?: string | null;
+};
+const t = createT(locale);
+---
+
+<Switchers locale={locale} />
+{
+  owner ? (
+    <AccountMenu client:load locale={locale} name={owner.name} avatarUrl={avatarUrl ?? null} csrf={owner.csrf} />
+  ) : (
+    <a class="iconbtn" href={`/login?lang=${locale}`} aria-label={t("login.title")} data-tip={t("login.title")}>
+      <Icon name="user" size={24} />
+    </a>
+  )
+}

@@ -11,6 +11,8 @@ export type Vars = { Variables: { ownerId: string; sessionId: string } };
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const PAGE = 24;
+/** Verwaltungsliste: 20 Einträge je Seite (Blättern mit Zurück und Weiter). */
+export const ADMIN_PAGE = 20;
 
 export const encodeCursor = (m: { createdAt: Date; id: string }) =>
   Buffer.from(`${m.createdAt.getTime()}_${m.id}`).toString("base64url");

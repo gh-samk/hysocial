@@ -47,6 +47,10 @@ M2 Teilen/Abonnieren (Suche, Tags, Sammlungen, Feeds, oEmbed, Embed), M3 Betrieb
 Backups, anonyme Statistik, Kennzahlen, Einstellungsseite mit Themes, 404/500, Installer, Doku DE/EN,
 Release-Vorbereitung).
 
+## Upgrade-Hinweis
+
+Das Podcast-Cover wird jetzt direkt hochgeladen (höchstens 2000 px, JPEG). Ein bisher aus einem Bild gewähltes Cover muss einmal neu hochgeladen werden (Verwaltung > Teilen).
+
 ## Offene Lücken
 
 - Nur mit Gerät prüfbar: echter Passkey-Durchlauf. Im Browser (headless Chrome, virtueller Authenticator) geprüft: alle Ansichten.

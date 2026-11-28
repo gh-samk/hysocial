@@ -21,7 +21,7 @@ import { publicFeedRoutes } from "./public-feed.ts";
 import { activePersons } from "./ops/domain.ts";
 import { feedRoutes } from "./share/feed.ts";
 import { oembedRoutes } from "./share/oembed.ts";
-import { AVATAR_PATH, profileRoutes } from "./share/profile.ts";
+import { AVATAR_PATH, COVER_PATH, profileRoutes } from "./share/profile.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { initRateLimit } from "./rate-limit.ts";
@@ -80,6 +80,7 @@ export function createApp(
     c.req.path === UPLOAD_PATH ||
     c.req.path === IMPORT_PATH ||
     c.req.path === AVATAR_PATH ||
+    c.req.path === COVER_PATH ||
     POSTER_PATH.test(c.req.path) ||
     c.req.path.startsWith(`${UPLOAD_PATH}/`)
       ? next()

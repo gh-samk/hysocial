@@ -104,6 +104,18 @@ describe("runOne", () => {
     expect(readdirSync(f.d.workDir)).toEqual([]);
   });
 
+  it("Typ aus dem Inhalt ersetzt den Client-Typ (Hochformat = Reel); ohne Angabe bleibt er", async () => {
+    const reel = fixture(async (m, i, w, s) => ({ ...(await dummy(m, i, w, s)), type: "reel" }));
+    await reel.upload();
+    await runOne(reel.d, ac());
+    expect(reel.state().media.type).toBe("reel"); // seedMedia legt "video" an
+
+    const keep = fixture(dummy);
+    await keep.upload();
+    await runOne(keep.d, ac());
+    expect(keep.state().media.type).toBe("video");
+  });
+
   it("permanenter Fehler: failed mit Code, Original gelöscht, nichts im Storage", async () => {
     const f = fixture(fails(new JobError("type_mismatch", true)));
     await f.upload();

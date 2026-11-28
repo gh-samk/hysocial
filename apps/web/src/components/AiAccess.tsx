@@ -291,7 +291,11 @@ export default function AiAccess({ locale, csrf, hasPassword, origin, initialEna
   const t: T = createT(locale);
   const [enabled, setEnabled] = useState(initialEnabled);
   const [toggling, setToggling] = useState(false);
-  const [note, setNote] = useState<{ kind: "success" | "danger"; text: string } | null>(null);
+  const [note, setNote] = useState<{
+    kind: "success" | "danger";
+    text: string;
+    off?: boolean;
+  } | null>(null);
   const [tokens, setTokens] = useState<TokenDto[] | null>(null);
   const [activity, setActivity] = useState<ActivityDto[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -327,7 +331,11 @@ export default function AiAccess({ locale, csrf, hasPassword, origin, initialEna
     if (r.status === 401) return toLogin(locale);
     if (r.status !== 200) return setNote({ kind: "danger", text: messageFor(t, r) });
     setEnabled(r.data.enabled);
-    setNote({ kind: "success", text: t(r.data.enabled ? "ai.enabled" : "ai.disabled") });
+    setNote(
+      r.data.enabled
+        ? { kind: "success", text: t("ai.enabled") }
+        : { kind: "danger", text: t("ai.disabled"), off: true },
+    );
   }
 
   async function doRevoke() {
@@ -378,7 +386,13 @@ export default function AiAccess({ locale, csrf, hasPassword, origin, initialEna
             onChange={(on) => void toggle(on)}
           />
         </div>
-        <div aria-live="polite">{note && <Notice kind={note.kind}>{note.text}</Notice>}</div>
+        <div aria-live="polite">
+          {note && (
+            <Notice kind={note.kind} icon={note.off ? "power" : undefined}>
+              {note.text}
+            </Notice>
+          )}
+        </div>
         {!enabled && <Notice kind="info">{t("ai.offNote")}</Notice>}
         <h3 className="grp-t">{t("ai.whatTitle")}</h3>
         <Bullets icon="check" items={[t("ai.what1"), t("ai.what2"), t("ai.what3")]} />

@@ -443,6 +443,12 @@ async function seedProfile() {
       headers: { "content-type": "image/jpeg" },
     })
   ).arrayBuffer();
+  await (
+    await call("POST", "/api/settings/podcast-cover", {
+      body: await readFile(join(MEDIA, "cover-show.jpg")),
+      headers: { "content-type": "image/jpeg" },
+    })
+  ).arrayBuffer();
   const put = await call("PUT", "/api/settings/site", {
     json: {
       title: "Stille Stunde",
@@ -452,7 +458,6 @@ async function seedProfile() {
       author: "Mara Lindner",
       category: "Leisure",
       explicit: false,
-      coverMediaId: ids.cover,
       embedPolicy: "any",
       embedOrigins: [],
     },

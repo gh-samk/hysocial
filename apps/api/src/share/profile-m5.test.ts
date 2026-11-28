@@ -81,7 +81,7 @@ describe("Profil: Bio und Links", () => {
     expect((await site(f)).links).toEqual([]);
   });
 
-  it("Links: javascript:, data:, ftp:, Zugangsdaten, Leerzeichen, drei Links, langes Label: 400, nichts gespeichert", async () => {
+  it("Links: javascript:, data:, ftp:, Zugangsdaten, Leerzeichen, sechs Links, langes Label: 400, nichts gespeichert", async () => {
     const f = await fixture();
     const ok = { url: "https://example.com/" };
     for (const links of [
@@ -93,12 +93,18 @@ describe("Profil: Bio und Links", () => {
       [{ url: "https://exa mple.com/" }],
       [{ url: "mailto:" }],
       [{ url: "kein link" }],
-      [ok, ok, ok],
+      [ok, ok, ok, ok, ok, ok],
       [{ ...ok, label: "x".repeat(41) }],
       [{ ...ok, extra: 1 }],
     ])
       expect((await patch(f, { links })).status, JSON.stringify(links)).toBe(400);
     expect((await site(f)).links).toEqual([]);
+  });
+
+  it("normalizeBio: Zeilenumbrüche und Emojis bleiben erhalten, Emojis zählen als ein Zeichen", () => {
+    expect(normalizeBio("Hallo 🌿\n\nZeile 👩‍👩‍👧 drei")).toBe("Hallo 🌿\n\nZeile 👩‍👩‍👧 drei");
+    expect(normalizeBio("🌿".repeat(300))).not.toBeNull();
+    expect(normalizeBio("🌿".repeat(301))).toBeNull();
   });
 
   it("normalizeBio/normalizeLinks: Grenzen", () => {
@@ -270,5 +276,91 @@ describe("Profilbild", () => {
     expect((await upload(f, Buffer.alloc(8 * 1024 * 1024 + 1))).status).toBe(413);
     expect((await site(f)).avatarUrl).toBeNull();
     expect((await f.req("DELETE", "/api/settings/avatar")).status).toBe(401);
+  });
+});
+
+describe("Podcast-Cover", () => {
+  const coverUpload = (f: F, body: Buffer | string, admin = true) =>
+    f.app.request(
+      "/api/settings/podcast-cover",
+      {
+        method: "POST",
+        headers: {
+          origin: ORIGIN,
+          ...(admin ? { cookie: f.cookie, "x-csrf-token": f.csrf } : {}),
+        },
+        body: body as BodyInit,
+      },
+      { incoming: { socket: { remoteAddress: "10.0.0.2" } } },
+    );
+  const key = (f: F) =>
+    (
+      f.db.$client.prepare("select cover_key k from instance_profile").get() as
+        { k: string } | undefined
+    )?.k ?? null;
+
+  it("Upload: quadratisches JPEG, ohne media-Zeile, öffentlich abrufbar, Wechsel und Entfernen räumen auf", async () => {
+    const f = await fixture();
+    expect((await site(f)).coverUrl).toBeNull();
+    const res = await coverUpload(f, await png(1600, 1000));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { coverUrl: string; coverPx: number };
+    expect(body.coverUrl).toMatch(
+      new RegExp(`^${ORIGIN}/api/public/podcast-cover\\.jpg\\?v=[0-9a-f-]{36}$`),
+    );
+    expect(body.coverPx).toBe(1000);
+    expect((await site(f)).coverUrl).toBe(body.coverUrl);
+    const img = await f.req("GET", "/api/public/podcast-cover.jpg");
+    expect(img.headers.get("content-type")).toBe("image/jpeg");
+    const meta = await sharp(Buffer.from(await img.arrayBuffer())).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1000, 1000]);
+    // kein Beitrag: keine media-Zeile, nicht in Verwaltung und öffentlichem Feed
+    expect(f.db.$client.prepare("select count(*) n from media").get()).toEqual({ n: 0 });
+    expect(
+      ((await (await f.req("GET", "/api/media", undefined, true)).json()) as Body).items,
+    ).toEqual([]);
+    expect(((await (await f.req("GET", "/api/public/feed")).json()) as Body).items).toEqual([]);
+
+    const first = key(f)!;
+    await coverUpload(f, await png(300, 900));
+    const second = key(f)!;
+    expect(second).not.toBe(first);
+    expect(await f.storage.stat(first)).toBeNull();
+    expect(await f.storage.stat(second)).not.toBeNull();
+
+    const del = await f.req("DELETE", "/api/settings/podcast-cover", undefined, true);
+    expect(((await del.json()) as { coverUrl: unknown }).coverUrl).toBeNull();
+    expect(await f.storage.stat(second)).toBeNull();
+    expect((await f.req("GET", "/api/public/podcast-cover.jpg")).status).toBe(404);
+    expect((await f.req("DELETE", "/api/settings/podcast-cover", undefined, true)).status).toBe(
+      200,
+    ); // ohne Cover: ebenfalls ok
+  });
+
+  it("PUT /settings/site lässt das Cover unberührt", async () => {
+    const f = await fixture();
+    await coverUpload(f, await png(500, 500));
+    const before = key(f);
+    expect((await f.req("PUT", "/api/settings/site", { title: "Neu" }, true)).status).toBe(200);
+    expect(key(f)).toBe(before);
+  });
+
+  it("Fehler: ohne Session 401, ohne CSRF 403, kein Bild/SVG 400, über 20 MB 413; Cover bleibt unverändert", async () => {
+    const f = await fixture();
+    expect((await coverUpload(f, await png(), false)).status).toBe(401);
+    const noCsrf = await f.app.request(
+      "/api/settings/podcast-cover",
+      { method: "POST", headers: { origin: ORIGIN, cookie: f.cookie }, body: await png() },
+      { incoming: { socket: { remoteAddress: "10.0.0.2" } } },
+    );
+    expect(noCsrf.status).toBe(403);
+    expect((await coverUpload(f, "kein bild")).status).toBe(400);
+    expect(
+      (await coverUpload(f, '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>'))
+        .status,
+    ).toBe(400);
+    expect((await coverUpload(f, Buffer.alloc(20 * 1024 * 1024 + 1))).status).toBe(413);
+    expect(key(f)).toBeNull();
+    expect((await f.req("DELETE", "/api/settings/podcast-cover")).status).toBe(401);
   });
 });

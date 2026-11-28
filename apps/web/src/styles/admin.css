@@ -1,7 +1,17 @@
 /* Verwaltung (M5, F2a): Shell, Seitenaufbau, Kennzahlen, Listen, Tabellen, Formularbausteine. Nur Tokens, Radien 0 / 8 / 9999 (m5-spec Abschnitt 0). */
 /* Alles unter .is-admin (natives CSS-Nesting): die Regeln gewinnen gegen app.css, site.css und feed.css, egal in welcher Reihenfolge die Dateien geladen werden. */
 .is-admin {
+  /* Medienarten (Speicher-Balken, Statistik): aus den Tokens der Farbwelt abgeleitet, je >= 3:1 auf --surface */
+  --c-video: var(--accent);
+  --c-image: var(--warning);
+  --c-audio: var(--success);
+  --c-reel: color-mix(in oklab, var(--danger) 55%, var(--accent));
+  --c-note: color-mix(in oklab, var(--success) 55%, var(--accent));
   /* ---------- Shell: Textleiste ab 768, untere Leiste mit fünf Plätzen mobil, Chrome weiß, Inhaltsfläche --bg ---------- */
+  /* Kopfzeile so breit wie der Inhalt darunter: das Konto-Menü schließt bündig ab */
+  .stop {
+    max-width: var(--admin-max);
+  }
   &.site {
     background: var(--surface);
   }
@@ -25,6 +35,13 @@
     .snav .sn-brand {
       justify-content: flex-start;
       padding-left: var(--space-3);
+    }
+    /* "Neu erstellen" beginnt mit der Oberkante der Inhaltsfläche, darunter mehr Luft zum Menü */
+    .snav .sn-brand {
+      margin-bottom: 0;
+    }
+    .snav .sn-new {
+      margin: calc(-1 * var(--space-1)) 0 var(--space-4); /* gleicht den Spaltenabstand der Leiste aus */
     }
     .sn-mono {
       display: none;
@@ -263,11 +280,16 @@
   /* ---------- Auswahlkarten (Sichtbarkeit) und Kopierfeld ---------- */
   .choices {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
     margin: 0;
     padding: 0;
     border: 0;
+  }
+  @media (min-width: 64em) {
+    .choices {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .choice {
     position: relative;
@@ -326,6 +348,7 @@
     margin-bottom: var(--space-5);
   }
   .phead h1 {
+    margin: 0; /* sonst sitzt die Schrift über der Mitte und der Zurück-Pfeil wirkt tiefer */
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -359,6 +382,11 @@
   }
   .grid12 > .m6 {
     grid-column: span 6;
+  }
+  /* Nebeneinander stehende Karten gleich hoch, Inhalt oben */
+  .grid12 > .panel {
+    align-self: stretch;
+    align-content: start;
   }
   @media (min-width: 48em) {
     .grid12 > .s3 {
@@ -543,11 +571,17 @@
     transform: none;
     width: calc(var(--v) * 100%);
   }
+  .gauge.stack i {
+    background: var(--c-video);
+  }
   .gauge.stack i:nth-child(2) {
-    background: var(--text-muted);
+    background: var(--c-image);
   }
   .gauge.stack i:nth-child(3) {
-    background: var(--border-strong);
+    background: var(--c-audio);
+  }
+  .gauge.stack i + i {
+    border-left: 2px solid var(--surface);
   }
   .legend {
     display: flex;
@@ -563,13 +597,13 @@
     width: var(--space-2);
     height: var(--space-2);
     margin-right: var(--space-1);
-    background: var(--accent);
+    background: var(--c-video);
   }
   .legend span:nth-child(2)::before {
-    background: var(--text-muted);
+    background: var(--c-image);
   }
   .legend span:nth-child(3)::before {
-    background: var(--border-strong);
+    background: var(--c-audio);
   }
   .kv > div {
     display: flex;
@@ -593,6 +627,25 @@
     font-weight: var(--weight-medium);
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  /* Konto: Bezeichnung, Wert und Button in festen Spalten, alles linksbündig außer dem Button */
+  .kv-acct > div {
+    display: grid;
+    grid-template-columns: minmax(6rem, 12rem) minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+  }
+  .kv-acct dd {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 40em) {
+    .kv-acct > div {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .kv-acct dt {
+      grid-column: 1 / -1;
+    }
   }
   .tbl-wrap {
     overflow-x: auto;
@@ -644,6 +697,9 @@
   }
   .tbl td.a {
     white-space: nowrap;
+  }
+  .tbl td.a .rowacts {
+    justify-content: flex-end;
   }
   .tbl tbody tr {
     transition: background-color var(--dur-fast) var(--ease-out);
@@ -731,6 +787,36 @@
     background: transparent;
     outline: none;
     padding: 0 var(--space-2);
+  }
+  /* Podcast: Cover links (quadratisch, bis 20rem), Felder rechts; mobil untereinander, Cover zuerst */
+  .show-cols {
+    display: grid;
+    gap: var(--space-5);
+    align-items: start;
+  }
+  @media (min-width: 48em) {
+    .show-cols {
+      grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    }
+  }
+  .cover-big {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 20rem;
+    aspect-ratio: var(--ratio-podcast);
+    overflow: hidden;
+    background: var(--sunken);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  .cover-big img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .cols2 {
     display: grid;
@@ -827,6 +913,12 @@
   /* ---------- Ergänzungen: Listen, Karten, Titelbild ---------- */
   .rows.cards > li {
     grid-template-columns: auto 1fr;
+    padding-inline: var(--space-3); /* Vorschaubild und Symbole kleben sonst am Rand der Karte */
+    align-items: start; /* Oberkante Bild = Oberkante Titel */
+  }
+  /* gleicht den Zeilenabstand über den Großbuchstaben des Titels aus */
+  .rows.cards .thw {
+    margin-top: var(--space-1);
   }
   .rows.cards .rowacts {
     grid-column: 1 / -1;
@@ -924,6 +1016,32 @@
     color: var(--on-accent);
     border-radius: var(--radius-sm);
   }
+  /* Bilder: Vorschau im Originalseitenverhältnis, höchstens doppelt so groß wie das Quadrat, linksbündig */
+  :is(.rows, .tbl) .th[data-type="image"] {
+    width: auto;
+    height: auto;
+    justify-items: start;
+    background: none;
+  }
+  :is(.rows, .tbl) .th[data-type="image"] img {
+    width: auto;
+    height: auto;
+    max-width: var(--space-9);
+    max-height: var(--space-9);
+  }
+  /* Podcast-Folgen: Cover 1:1, doppelt so groß; Videos: Querformat 16:9; Reels: Hochformat 9:16 */
+  :is(.rows, .tbl) .th[data-type="video"] {
+    width: var(--space-9);
+    height: calc(var(--space-9) * 9 / 16);
+  }
+  :is(.rows, .tbl) .th[data-type="podcast"] {
+    width: var(--space-9);
+    height: var(--space-9);
+  }
+  :is(.rows, .tbl) .th[data-type="reel"] {
+    width: var(--space-7);
+    height: calc(var(--space-7) * 16 / 9);
+  }
   .rows .th img,
   .tbl .th img,
   .upl .th img,
@@ -933,7 +1051,25 @@
     object-fit: cover;
   }
   .th {
+    position: relative;
     overflow: hidden;
+  }
+  /* Reels und Videos: rein optisches Play-Zeichen mittig auf der Vorschau (keine Funktion) */
+  .th-play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    width: var(--space-6);
+    height: var(--space-6);
+    border-radius: 9999px;
+    background: var(--media-chip-bg);
+    color: var(--on-media);
+    pointer-events: none;
+  }
+  .th-play .icon {
+    fill: currentColor;
   }
   input.range {
     width: 100%;
@@ -1029,9 +1165,15 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0 var(--space-2);
+    gap: 0 calc(var(--space-1) + 2px);
+    margin-top: var(--space-1);
     color: var(--text-muted);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
+  }
+  .tbl td.t .m .icon,
+  .rows .m .icon {
+    width: 20px;
+    height: 20px;
   }
   .m.bad {
     color: var(--danger);
@@ -1314,6 +1456,9 @@
   :is(#export, #import) p {
     margin: 0;
   }
+  :is(#export, #import) .data-actions + .help {
+    margin-top: var(--space-3);
+  }
   :is(#export, #import) .help {
     font-size: var(--text-xs);
   }
@@ -1356,9 +1501,15 @@
   .copy-status:empty {
     display: none;
   }
-  .bio-count {
-    margin: calc(-1 * var(--space-3)) 0 0;
-    text-align: right;
+  .help-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .help-count {
+    flex: none;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
   }
   .panel h2,
   .panel h3,
@@ -1892,6 +2043,7 @@
   .stat-toolbar .segment.filter {
     flex-wrap: wrap;
     overflow: visible;
+    margin-left: auto; /* Zeitraum links, Medienart rechtsbündig mit dem Inhalt */
   }
   .bars {
     grid-template-columns: repeat(var(--n, 30), minmax(0, 1fr));
@@ -1959,6 +2111,21 @@
     height: var(--space-1);
     margin: 0;
   }
+  .tyrow[data-type="image"] .meter span {
+    background: var(--c-image);
+  }
+  .tyrow[data-type="video"] .meter span {
+    background: var(--c-video);
+  }
+  .tyrow[data-type="podcast"] .meter span {
+    background: var(--c-audio);
+  }
+  .tyrow[data-type="reel"] .meter span {
+    background: var(--c-reel);
+  }
+  .tyrow[data-type="note"] .meter span {
+    background: var(--c-note);
+  }
   .tyrow[aria-pressed="true"] {
     background: var(--accent-soft);
   }
@@ -1993,5 +2160,21 @@
     gap: var(--space-2);
     padding: var(--space-4) 0;
     color: var(--text-muted);
+  }
+
+  /* ---------- Einheitlicher Kartenabstand: --grid-gap (16 mobil, 24 ab 768) ---------- */
+  .stack4:has(> .panel) {
+    gap: var(--grid-gap);
+  }
+  :is(.grid12, .panel, .stats, form):not(.grid12 > *, .stack4 > *)
+    + :is(.grid12, .panel, .stats, form):not(.rows, .only-tbl) {
+    margin-top: var(--grid-gap);
+  }
+  /* Beschreibung: Start etwa 12 Zeilen, wächst mit dem Inhalt bis etwa 30 Zeilen, danach Scrollen im Feld */
+  textarea#description {
+    field-sizing: content;
+    min-height: calc(12lh + var(--space-4));
+    max-height: calc(30lh + var(--space-4));
+    overflow-y: auto;
   }
 }

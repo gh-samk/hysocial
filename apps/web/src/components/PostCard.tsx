@@ -34,7 +34,6 @@ export default function PostCard({
   avatarUrl: string | null;
   linkImages?: boolean;
 }) {
-  const info = () => pb.setSheet(item);
   const video = (v: VideoItem) => (
     <FeedVideo
       ctx={ctx}
@@ -49,12 +48,11 @@ export default function PostCard({
       hint={extras?.hint ?? null}
       onSound={extras?.onSound ?? (() => pb.toggleSound(v.id))}
       onSpeed={() => pb.setSheet("speed")}
-      onInfo={info}
     />
   );
-  const image = (i: ImageItem) => <ImageCard ctx={ctx} item={i} link={linkImages} onInfo={info} />;
+  const image = (i: ImageItem) => <ImageCard ctx={ctx} item={i} link={linkImages} />;
   const podcast = (i: PodcastItem) => (
-    <PodcastCard ctx={ctx} item={i} rate={pb.audioRate} onRate={pb.setAudioRate} onInfo={info} />
+    <PodcastCard ctx={ctx} item={i} rate={pb.audioRate} onRate={pb.setAudioRate} />
   );
   const note = (i: NoteItem) => <NoteCard ctx={ctx} item={i} name={name} avatarUrl={avatarUrl} />;
   return item.type === "note"

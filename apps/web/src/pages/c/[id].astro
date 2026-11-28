@@ -1,6 +1,7 @@
 ---
 import { createT } from "@hysocial/i18n";
-import FeedHint from "../../components/FeedHint.astro";
+import FeedButton from "../../components/FeedButton.tsx";
+import ProfileHead from "../../components/ProfileHead.astro";
 import PostFlow from "../../components/PostFlow.tsx";
 import ShareButton from "../../components/ShareButton.tsx";
 import { Icon, Notice } from "../../components/ui.tsx";
@@ -49,6 +50,7 @@ const feed = c ? feedPath({ kind: "collection", publicId: c.publicId, visibility
     {seo?.tags.map(([attr, key, content]) => <meta {...{ [attr]: key }} content={content} />)}
     {seo?.canonical && <link rel="canonical" href={seo.canonical} />}
   </Fragment>
+  {c && <ProfileHead locale={locale} site={site} name={siteName} highlights={[]} />}
   <div class="colpage">
     {
       c && (
@@ -67,11 +69,9 @@ const feed = c ? feedPath({ kind: "collection", publicId: c.publicId, visibility
                 {t("collection.asFeed")}
               </a>
             )}
-            <ShareButton client:load locale={locale} url={`${base}${collectionPath(c.publicId)}`} title={c.title} />
+            <ShareButton client:load className="btn btn-secondary" locale={locale} url={`${base}${collectionPath(c.publicId)}`} title={c.title} />
+            {feed && <FeedButton client:load className="btn btn-secondary" locale={locale} url={`${base}${feed}`} label="feed.subscribeCollection" hint="feed.hint" />}
           </div>
-          {feed && (
-            <FeedHint locale={locale} href={feed} label="feed.subscribeCollection" hint="feed.hint" />
-          )}
           </div>
           {items.length === 0 ? (
             <div class="empty cw">

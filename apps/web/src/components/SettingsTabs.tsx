@@ -8,14 +8,13 @@ import InstanceSettings from "./InstanceSettings.tsx";
 import { Icon } from "./ui.tsx";
 
 export const TABS = [
-  ["profile", "user", "settings.tabProfile"],
   ["look", "sun", "settings.tabLook"],
   ["content", "stack", "settings.tabContent"],
   ["security", "shieldCheck", "settings.tabSecurity"],
   ["ai", "robot", "settings.tabAi"],
 ] as const satisfies readonly (readonly [string, string, Key])[];
 export type Tab = (typeof TABS)[number][0];
-export const parseTab = (v: unknown): Tab => TABS.find(([id]) => id === v)?.[0] ?? "profile";
+export const parseTab = (v: unknown): Tab => TABS.find(([id]) => id === v)?.[0] ?? "look";
 
 type Props = {
   locale: Locale;
@@ -92,8 +91,8 @@ export default function SettingsTabs(p: Props) {
         profile={p.profile}
         avatarUrl={p.avatarUrl}
         name={p.name}
-        tab={tab === "profile" || tab === "look" || tab === "content" ? tab : "profile"}
-        visible={tab === "profile" || tab === "look" || tab === "content"}
+        tab={tab === "content" ? "content" : "look"}
+        visible={tab === "look" || tab === "content"}
       />
       <div
         role="tabpanel"

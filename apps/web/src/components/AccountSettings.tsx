@@ -10,6 +10,7 @@ import { passwordPair } from "../lib/password.ts";
 import PasskeyList from "./PasskeyList.tsx";
 import ReauthDialog from "./ReauthDialog.tsx";
 import PasswordPair from "./PasswordPair.tsx";
+import ProfileSheet from "./ProfileSheet.tsx";
 import RecoveryCodes from "./RecoveryCodes.tsx";
 import { Button, ErrorSummary, Field, Notice, type T } from "./ui.tsx";
 
@@ -48,13 +49,16 @@ function Say({ kind, children }: { kind: "success" | "danger"; children: ReactNo
 
 const toLogin = (locale: string) => location.assign(`/login?lang=${locale}&status=expired`);
 
-export default function AccountSettings({ locale, csrf, credentials, name, email }: Props) {
+export default function AccountSettings({ locale, csrf, credentials, ...initial }: Props) {
   const t: T = createT(locale);
   const [items, setItems] = useState(credentials);
   const [listState, setListState] = useState<"ready" | "loading" | "error">("ready");
   const [supported, setSupported] = useState(true);
   const [pending, setPending] = useState<Pending | null>(null);
   const password = hasPasswordIn(items);
+  const [profile, setProfile] = useState({ name: initial.name, email: initial.email });
+  const [editing, setEditing] = useState<"name" | "email" | null>(null);
+  const [profileMessage, setProfileMessage] = useState<ReactNode>(null);
 
   useEffect(() => setSupported(browserSupportsWebAuthn()), []);
 
@@ -95,6 +99,47 @@ export default function AccountSettings({ locale, csrf, credentials, name, email
   /** Gemeinsame Fehler (Limit, Netz, Origin) mit ihrem Text, sonst die Meldung der Aktion. */
   const failText = (r: ApiResult, fallback: Parameters<T>[0]) =>
     ["limited", "busy", "network", "csrf"].includes(classify(r)) ? messageFor(t, r) : t(fallback);
+
+  // ---- Name und E-Mail ----
+  function closeProfile(kind: "name" | "email") {
+    setEditing(null);
+    setTimeout(() => document.getElementById(`change-${kind}`)?.focus());
+  }
+
+  /** Fehlertext, null bei Erfolg (Sheet schließt, Fokus zurück auf "Ändern"), undefined bei Abbruch des Passwortdialogs. */
+  async function saveProfile(kind: "name" | "email", value: string) {
+    const failure = (r: ApiResult) =>
+      r.status === 409 ? t("account.whoEmailTaken") : failText(r, "account.whoError");
+    const finish = (r: ApiResult): string | null => {
+      if (r.status === 401) {
+        toLogin(locale);
+        return null;
+      }
+      if (r.status !== 200) return failure(r);
+      setProfile((p) => ({ ...p, [kind]: value }));
+      setProfileMessage(
+        <Say kind="success">
+          {t(kind === "name" ? "account.whoNameSaved" : "account.whoEmailSaved")}
+        </Say>,
+      );
+      closeProfile(kind);
+      return null;
+    };
+    if (kind === "name")
+      return finish(await post(`/api/auth/profile/name`, { name: value }, csrf, "PUT"));
+    return new Promise<string | null | undefined>(
+      (resolve) =>
+        void guarded({
+          title: t("account.whoEmailTitle"),
+          body: t("account.whoEmailReauth"),
+          confirmFirst: true,
+          cancel: () => resolve(undefined),
+          action: (pw) =>
+            post(`/api/auth/profile/email`, { email: value, currentPassword: pw }, csrf, "PUT"),
+          done: (r) => resolve(finish(r)),
+        }),
+    );
+  }
 
   // ---- Passkeys ----
   const [adding, setAdding] = useState(false);
@@ -265,17 +310,39 @@ export default function AccountSettings({ locale, csrf, credentials, name, email
         <h2 className="panel-h" id="who-title">
           {t("account.whoTitle")}
         </h2>
-        <dl className="kv">
-          <div>
-            <dt>{t("setup.name")}</dt>
-            <dd>{name}</dd>
-          </div>
-          <div>
-            <dt>{t("setup.email")}</dt>
-            <dd>{email}</dd>
-          </div>
+        <dl className="kv kv-acct">
+          {(["name", "email"] as const).map((kind) => (
+            <div key={kind}>
+              <dt>{t(kind === "name" ? "setup.name" : "setup.email")}</dt>
+              <dd>{profile[kind]}</dd>
+              <button
+                type="button"
+                id={`change-${kind}`}
+                className="btn btn-secondary"
+                aria-label={t("account.whoChangeAria", {
+                  field: t(kind === "name" ? "setup.name" : "setup.email"),
+                })}
+                onClick={() => {
+                  setProfileMessage(null);
+                  setEditing(kind);
+                }}
+              >
+                {t("account.whoChange")}
+              </button>
+            </div>
+          ))}
         </dl>
-        <p className="help">{t("account.whoHelp")}</p>
+        {profileMessage}
+        {editing && (
+          <ProfileSheet
+            t={t}
+            locale={locale}
+            kind={editing}
+            current={profile[editing]}
+            onSave={(v) => saveProfile(editing, v)}
+            onClose={() => setEditing(null)}
+          />
+        )}
       </section>
 
       <section aria-labelledby="methods-title" className="panel s7 stack4">

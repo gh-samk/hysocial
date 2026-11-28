@@ -15,6 +15,25 @@ export type UploadCallbacks = {
   onError: (error: UploadError) => void;
 };
 
+/** Anzeigemaße eines Videos aus den Metadaten (Browser wendet die Drehung an); null bei Fehler oder nach 5 s. */
+export function probeVideoSize(file: File): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    const done = (r: { width: number; height: number } | null) => {
+      clearTimeout(timer);
+      v.removeAttribute("src");
+      URL.revokeObjectURL(url);
+      resolve(r);
+    };
+    const timer = setTimeout(() => done(null), 5000);
+    v.preload = "metadata";
+    v.onloadedmetadata = () => done({ width: v.videoWidth, height: v.videoHeight });
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}
+
 const ENDPOINT = "/api/uploads";
 const CHUNK_BYTES = 8 * 1024 * 1024; // kleine Stücke: Pause und Fortsetzen verlieren wenig
 const RETRY_DELAYS = [0, 1000, 3000, 5000, 10000];

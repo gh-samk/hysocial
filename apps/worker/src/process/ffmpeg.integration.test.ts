@@ -50,6 +50,7 @@ describe.skipIf(!ffmpegVorhanden)("ffmpeg-Integration", () => {
       "yuv420p",
     ]);
     const r = await processMedia({ id: "x", type: "reel" }, input, dir, sig);
+    expect(r.type).toBe("video"); // Querformat: der Server korrigiert den Client-Typ
     expect(await probeFile(r.files[0]!.path, sig)).toMatchObject({ width: 1920, height: 1080 });
   }, 60_000);
 

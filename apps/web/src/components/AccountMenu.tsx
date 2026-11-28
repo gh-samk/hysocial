@@ -10,6 +10,7 @@ export default function AccountMenu({
   avatarUrl,
   csrf,
   admin,
+  bar,
 }: {
   locale: Locale;
   name: string;
@@ -17,6 +18,8 @@ export default function AccountMenu({
   csrf: string;
   /** In der Verwaltung: "Verwaltung" ist aktiv und "Zur Seite" kommt dazu. */
   admin?: boolean;
+  /** In der unteren Leiste (mobil): Knopf wie die Leistenpunkte, das Menü öffnet nach oben. */
+  bar?: boolean;
 }) {
   const t = createT(locale);
   const [open, setOpen] = useState(false);
@@ -62,7 +65,7 @@ export default function AccountMenu({
       <button
         ref={trigger}
         type="button"
-        className="acct"
+        className={bar ? "acct acct-bar" : "acct"}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="acct-menu"
@@ -74,9 +77,15 @@ export default function AccountMenu({
         <span className="only-lg">
           <Icon name="chevronDown" size={24} />
         </span>
+        {bar && <span>{t("shell.tabAccount")}</span>}
       </button>
       {open && (
-        <div className="pop" id="acct-menu" role="group" aria-label={t("topbar.account")}>
+        <div
+          className={bar ? "pop pop-up" : "pop"}
+          id="acct-menu"
+          role="group"
+          aria-label={t("topbar.account")}
+        >
           <div className="who">
             <AvatarImg url={avatarUrl} name={name} />
             <span>

@@ -1,14 +1,20 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createT, type Key, type Locale } from "@hysocial/i18n";
 import { formatBytes } from "../lib/format.ts";
-import { MEDIA_TYPES, typeKey, type MediaType } from "../lib/media.ts";
+import { typeKey, type MediaType } from "../lib/media.ts";
 import { hasPoster } from "../lib/poster.ts";
-import { findStoredUploads, startUpload, type UploadHandle } from "../lib/upload.ts";
+import {
+  findStoredUploads,
+  probeVideoSize,
+  startUpload,
+  type UploadHandle,
+} from "../lib/upload.ts";
 import {
   ACCEPT,
   canRetryUpload,
   isActive,
   isUnfinished,
+  mediaTypeFor,
   nextToStart,
   percent,
   transition,
@@ -23,7 +29,7 @@ type Props = {
   locale: Locale;
   csrf: string;
   maxBytes: number;
-  /** Vorgewählter Typ (Standard: Bild), z. B. Podcast aus dem "+"-Sheet (?type=podcast). */
+  /** "podcast" (aus dem "+"-Sheet, ?type=podcast): nur Audio. Sonst ergibt sich der Typ je Datei aus dem Format. */
   initialType?: MediaType;
 };
 
@@ -94,7 +100,7 @@ const STATUS_KEYS: Partial<Record<UploadStatus, Key>> = {
 export default function UploadPanel({ locale, csrf, maxBytes, initialType = "image" }: Props) {
   const t = createT(locale);
   const [items, dispatch] = useReducer(reduce, []);
-  const [type, setType] = useState<MediaType>(initialType);
+  const podcast = initialType === "podcast";
   const [drag, setDrag] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [stored, setStored] = useState<string | null>(null);
@@ -104,8 +110,18 @@ export default function UploadPanel({ locale, csrf, maxBytes, initialType = "ima
 
   useEffect(() => setStored(findStoredUploads()[0] ?? null), []);
 
-  function add(files: FileList | File[]) {
-    const added: Item[] = [...files].map((file) => {
+  async function add(files: FileList | File[]) {
+    const list = [...files];
+    // Typ je Datei: Foto = Bild, Video nach Seitenverhältnis; ohne lesbare Metadaten gilt Video (der Server korrigiert).
+    const types = await Promise.all(
+      list.map(async (file): Promise<MediaType> => {
+        if (podcast) return "podcast";
+        const video = mediaTypeFor(file, null) !== "image";
+        return mediaTypeFor(file, video ? await probeVideoSize(file) : null);
+      }),
+    );
+    const added: Item[] = list.map((file, n) => {
+      const type = types[n]!;
       const error = validateFile(file, type, maxBytes);
       return {
         id: `u${++idCounter.current}`,
@@ -224,21 +240,6 @@ export default function UploadPanel({ locale, csrf, maxBytes, initialType = "ima
           </Notice>
         )}
 
-        <div className="field">
-          <span className="lbl-t" id="upload-type">
-            {t("upload.typeLegend")}
-          </span>
-          <div className="segment scroll" role="group" aria-labelledby="upload-type">
-            {MEDIA_TYPES.map((v) => (
-              <button key={v} type="button" aria-pressed={type === v} onClick={() => setType(v)}>
-                <Icon name={v} size={24} />
-                {t(typeKey(v))}
-              </button>
-            ))}
-          </div>
-          <p className="help">{t("upload.typeHelp")}</p>
-        </div>
-
         <div
           className={`drop${drag ? " active" : ""}`}
           onDragOver={(e) => {
@@ -256,16 +257,14 @@ export default function UploadPanel({ locale, csrf, maxBytes, initialType = "ima
         >
           <Icon name="cloud" size={24} />
           <b>{drag ? t("upload.dropActive") : t("upload.drop")}</b>
-          <span className="muted xs">
-            {t(type === "podcast" ? "upload.formatsAudio" : "upload.formats")}
-          </span>
+          <span className="muted xs">{t(podcast ? "upload.formatsAudio" : "upload.formats")}</span>
           <input
             ref={input}
             id="upload-input"
             className="visually-hidden"
             type="file"
             multiple
-            accept={ACCEPT[type]}
+            accept={podcast ? ACCEPT.podcast : `${ACCEPT.image},${ACCEPT.video}`}
             tabIndex={-1}
             aria-hidden="true"
             onChange={(e) => {

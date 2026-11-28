@@ -61,6 +61,18 @@ export const ACCEPT: Record<MediaType, string> = {
   video: "video/*",
   podcast: "audio/*",
 };
+export const VIDEO_EXT = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
+/** Typ einer Datei nach Format: Foto = Bild, Video hochkant = Reel, sonst Video (der Server prüft beim Verarbeiten erneut). */
+export const mediaTypeFor = (
+  file: { name: string; type: string },
+  size: { width: number; height: number } | null,
+): MediaType =>
+  file.type.startsWith("video/") || (!file.type && VIDEO_EXT.test(file.name))
+    ? size && size.height > size.width
+      ? "reel"
+      : "video"
+    : "image";
+
 export function validateFile(
   file: { size: number; type: string },
   type: MediaType,

@@ -18,7 +18,7 @@ The screenshots come from the [demo instance](#run-the-demo-yourself) "Stille St
 
 ### A feed app instead of a grid
 
-HySocial is built mobile-first and feels like an app: a bar at the bottom with Start, Tweets and More, a side bar on the desktop (the owner also sees "Admin" and "Create new" there). At the top of Start and Tweets sits the **profile header** with a round profile picture, name, short text, two links and the collections. Below it comes a filter bar; "All" shows one row per content type with the newest posts, every other filter is a feed showing one post after another. No likes, no comments, no followers, no recommendation algorithm: the order is always newest first. The account menu at the top right exists only for the owner, visitors see a sign-in icon. Each visitor sets language and light/dark under "More".
+HySocial is built mobile-first and feels like an app: a bar at the bottom with Start, Tweets and More, a side bar on the desktop (the owner also sees "Admin" and "Create new" there). At the top of Start and Tweets sits the **profile header** with a round profile picture, name, short text, up to five links and the collections. Below it comes a filter bar; "All" shows one row per content type with the newest posts, every other filter is a feed showing one post after another. No likes, no comments, no followers, no recommendation algorithm: the order is always newest first. The account menu at the top right exists only for the owner, visitors see a sign-in icon. Each visitor sets language and light/dark under "More".
 
 |                                                       |                                                          |                                                           |                                                         |
 | ----------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
@@ -52,9 +52,9 @@ Images, reels, videos, podcasts and tweets can be switched off one by one (Setti
 
 ### Profile
 
-Profile picture, short text (up to 300 characters) and up to two links (web address or email) are set under Settings, tab "Profile"; they appear in the header of the site.
+Profile picture, short text (up to 300 characters) and up to five links (web address or email) are set under Admin > Profile; they appear in the header of the site.
 
-![Settings: Profile](docs/screenshots/36-desktop-admin-einstellungen-profil.png)
+![Settings: Profile](docs/screenshots/36-desktop-admin-profil.png)
 
 ### Admin area, mobile-first
 
@@ -97,6 +97,10 @@ Post pages carry Open Graph metadata and point to oEmbed. "Share" opens a sheet 
 | ![Mobile: Share](docs/screenshots/11-mobil-teilen.png) | ![Mobile: Embed](docs/screenshots/12-mobil-einbetten.png) |
 
 ![Share settings](docs/screenshots/40-desktop-admin-teilen.png)
+
+You upload the podcast cover directly in the “Podcast” area (its own image, independent of the image feed); it is cropped square and used for the feed and directories.
+
+![Podcast settings](docs/screenshots/41-desktop-admin-podcast.png)
 
 ### Anonymous statistics
 

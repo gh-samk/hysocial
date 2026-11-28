@@ -1,28 +1,38 @@
 ---
 import { createT } from "@hysocial/i18n";
+import ProfileHead from "../components/ProfileHead.astro";
+import SearchOverlay from "../components/SearchOverlay.tsx";
 import Switchers from "../components/Switchers.astro";
 import { Icon } from "../components/ui.tsx";
 import Base from "../layouts/Base.astro";
 import { FILTER_HREF, HOME_ROWS, KIND_NAME } from "../lib/home.ts";
 import { collectionPath } from "../lib/public.ts";
-import { SOURCE_URL, highlights, localeOf, meOf, siteInfo } from "../lib/server.ts";
+import { SOURCE_URL, highlights, localeOf, recentTags, siteInfo } from "../lib/server.ts";
 
-/** Mehr: Bereiche, Sammlungen, Über, Darstellung (nur Besucher; die Inhaberin stellt in den Einstellungen ein), Konto. */
+/** Mehr: Bereiche, Sammlungen, Über, Links und Fußtext. Suche und Umschalter stehen hier nur mobil (dort fehlen sie in der Kopfzeile). */
 const locale = localeOf(Astro);
 const t = createT(locale);
-const [site, me, hl] = await Promise.all([siteInfo(Astro.request), meOf(Astro.request), highlights()]);
-const owner = typeof me === "object";
+const [site, hl, tags] = await Promise.all([siteInfo(Astro.request), highlights(), recentTags()]);
 const lang = `?lang=${locale}`;
 ---
 
 <Base locale={locale} title={t("shell.moreTitle")} current="more" feed={null}>
-  <div class="page">
-    <h1>{t("shell.moreTitle")}</h1>
+  <ProfileHead locale={locale} site={site} name={site.title ?? t("app.name")} highlights={[]} />
+  <div class="page more-page">
+
+    <div class="more-tools">
+      <SearchOverlay client:idle locale={locale} tags={tags} row />
+      <div class="navcard tools-row">
+        <Icon name="world" size={24} />
+        {t("accountMenu.appearance")}
+        <Switchers locale={locale} />
+      </div>
+    </div>
 
     <h2 class="h-sec first"><Icon name="grid" size={24} />{t("more.areas")}</h2>
     <div class="tiles">
       {
-        HOME_ROWS.filter((k) => site.types[k]).map((k) => (
+        HOME_ROWS.filter((k) => k !== "note" && site.types[k]).map((k) => (
           <a class="navcard" href={`${FILTER_HREF[k]}${lang}`}>
             <Icon name={k} size={24} />
             {t(KIND_NAME[k])}
@@ -62,46 +72,13 @@ const lang = `?lang=${locale}`;
     <h2 class="h-sec"><Icon name="info" size={24} />{t("shell.aboutHeading")}</h2>
     <p class="muted">{site.bio ?? site.description ?? t("shell.aboutEmpty")}</p>
 
-    {
-      !owner && (
-        <>
-          <h2 class="h-sec"><Icon name="settings" size={24} />{t("app.theme")}</h2>
-          <Switchers locale={locale} segment />
-          <p class="help">{t("more.appearanceHelp")}</p>
-        </>
-      )
-    }
-
-    <h2 class="h-sec"><Icon name="user" size={24} />{t("more.account")}</h2>
-    <div class="tiles">
-      {
-        owner ? (
-          <>
-            <a class="navcard" href={`/admin${lang}`}>
-              <Icon name="dashboard" size={24} />
-              {t("shell.moreAdmin")}
-              <Icon name="chevronRight" size={24} />
-            </a>
-            <a class="navcard" href={`/admin/settings${lang}`}>
-              <Icon name="settings" size={24} />
-              {t("accountMenu.settings")}
-              <Icon name="chevronRight" size={24} />
-            </a>
-          </>
-        ) : (
-          <a class="navcard" href={`/login${lang}`}>
-            <Icon name="login" size={24} />
-            {t("shell.moreLogin")}
-            <Icon name="chevronRight" size={24} />
-          </a>
-        )
-      }
-    </div>
-
     <div class="more-links">
       <a class="linkrow" href="/feed.xml"><Icon name="rss" size={24} />{t("more.rss")}</a>
       <a class="linkrow" href={SOURCE_URL} rel="noopener"><Icon name="github" size={24} />{t("more.source")}</a>
     </div>
-    <p class="foot-more">{t("home.footerNote")}</p>
+    <div class="foot-more">
+      <p>{t("home.footerLine1")}</p>
+      <p>{t("home.footerLine2")}</p>
+    </div>
   </div>
 </Base>

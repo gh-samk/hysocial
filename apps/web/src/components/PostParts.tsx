@@ -35,7 +35,7 @@ export function Tags({ locale, tags }: { locale: Locale; tags: string[] }) {
 }
 
 /**
- * Aktionszeile (P3): 48 px, Datum mit Uhrzeit links, rechtsbündig Bearbeiten (nur Inhaberin), Info, Teilen.
+ * Aktionszeile (P3): 48 px, Datum mit Uhrzeit links, rechtsbündig Bearbeiten (nur Inhaberin), Teilen.
  * Immer direkt unter dem Text, Teilen immer ganz rechts auf derselben Achse.
  */
 export function ActionRow({
@@ -45,7 +45,6 @@ export function ActionRow({
   title,
   type,
   ratio,
-  onInfo,
 }: {
   ctx: PostCtx;
   id: string;
@@ -54,7 +53,6 @@ export function ActionRow({
   title: string;
   type: MediaType | "note";
   ratio?: number | null;
-  onInfo?: () => void;
 }) {
   const { locale } = ctx;
   const t = createT(locale);
@@ -72,17 +70,6 @@ export function ActionRow({
           >
             <Icon name="pencil" size={24} />
           </a>
-        )}
-        {onInfo && (
-          <button
-            type="button"
-            className="iconbtn"
-            data-tip={t("stream.info")}
-            aria-label={t("stream.info")}
-            onClick={onInfo}
-          >
-            <Icon name="info" size={24} />
-          </button>
         )}
         <ShareButton
           locale={locale}

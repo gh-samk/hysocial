@@ -18,7 +18,7 @@ interface Props {
   noindex?: boolean;
   /** Aktiver Eintrag der App-Navigation (Start, Tweets, Mehr). */
   current?: NavCurrent;
-  /** false: Anmeldung, Wiederherstellung, Passwort-Reset und Einrichtung: Karte mittig im Fenster, oben nur die Wortmarke. */
+  /** false: Anmeldung, Wiederherstellung, Passwort-Reset und Einrichtung: Karte mittig im Fenster, ohne Kopfzeile. */
   nav?: boolean;
   /** Profilkopf-Seite (Start, Tweets, Direktlinks): in der Kopfzeile erscheint nach dem Scrollen die Mini-Zeile. */
   profile?: boolean;
@@ -68,8 +68,9 @@ const origin = siteOrigin();
     <script is:inline>
       (function () {
         try {
+          // Standard: hell. Nur wer "System" wählt, folgt der Einstellung des Geräts.
           var th = localStorage.getItem("theme");
-          if (th === "light" || th === "dark") document.documentElement.dataset.theme = th;
+          if (th !== "system") document.documentElement.dataset.theme = th === "dark" ? "dark" : "light";
           var l = localStorage.getItem("lang"),
             u = new URL(location.href);
           if ((l === "de" || l === "en") && l !== document.documentElement.lang && !u.searchParams.has("lang")) {
@@ -91,21 +92,16 @@ const origin = siteOrigin();
               locale={locale}
               current={current}
               notesEnabled={site.types.note}
-              siteName={siteName}
-              owner={owner && { csrf: owner.csrf }}
+              owner={owner && { name: owner.name, csrf: owner.csrf }}
+              avatarUrl={site.avatarUrl}
             />
             <main id="main" class:list={["site-main", { "main-feed": media }]} tabindex="-1">
               <slot />
             </main>
-            <AppAside locale={locale} tags={tags} />
+            <AppAside locale={locale} tags={tags} owner={owner} avatarUrl={site.avatarUrl} />
           </div>
         ) : (
           <div class="authpage">
-            <header class="bare-head">
-              <a class="wordmark" href={`/?lang=${locale}`}>
-                {siteName}
-              </a>
-            </header>
             <main id="main" class="authmain" tabindex="-1">
               <slot />
             </main>
@@ -127,9 +123,16 @@ const origin = siteOrigin();
         }
       };
       const mark = () => {
-        const cur = read("theme") ?? "system";
+        const cur = read("theme") ?? "light";
         document.querySelectorAll<HTMLElement>("[data-theme-set]").forEach((b) => {
           b.setAttribute("aria-pressed", String(b.dataset.themeSet === cur));
+        });
+        // Umschalt-Knopf (Kopfzeile, rechte Spalte): Symbol und Name zeigen die aktuelle Wahl
+        document.querySelectorAll<HTMLElement>("[data-theme-cycle]").forEach((b) => {
+          const label = b.getAttribute(`data-l-${cur}`) ?? "";
+          b.dataset.cur = cur;
+          b.setAttribute("aria-label", label);
+          b.dataset.tip = label;
         });
       };
       mark();
@@ -189,18 +192,15 @@ const origin = siteOrigin();
       });
       document.addEventListener("click", (e) => {
         const el = e.target instanceof Element ? e.target : null;
-        const theme = el?.closest<HTMLElement>("[data-theme-set]");
+        const theme = el?.closest<HTMLElement>("[data-theme-set], [data-theme-cycle]");
         const lang = el?.closest<HTMLElement>("[data-lang]");
         try {
           if (theme) {
-            const v = theme.dataset.themeSet!;
-            if (v === "system") {
-              localStorage.removeItem("theme");
-              delete root.dataset.theme;
-            } else {
-              localStorage.setItem("theme", v);
-              root.dataset.theme = v;
-            }
+            const order = ["light", "dark", "system"];
+            const v = theme.dataset.themeSet ?? order[(order.indexOf(read("theme") ?? "light") + 1) % order.length]!;
+            localStorage.setItem("theme", v);
+            if (v === "system") delete root.dataset.theme;
+            else root.dataset.theme = v;
             mark();
           }
           if (lang) localStorage.setItem("lang", lang.dataset.lang!);

@@ -63,7 +63,7 @@ Check: `docker compose ps` shows `app` and `worker` as `healthy`, and `curl http
 2. **Save the recovery codes.** There are ten, each works once, and they are shown only now. Keep them apart from this device.
 3. The token works exactly once. After that setup is closed and the link reports "already set up".
 4. In the admin area (`/admin`) upload via "Create new" or under "Posts", choose a visibility (public, link only, password, private) and publish. The worker creates previews and web formats; until then the post shows "Processing".
-5. Under "Settings", tab "Profile", set the profile picture, name, short text and links; in tab "Appearance" the color scheme; in tab "Content" the content types and statistics; under "Sharing and feeds" the embed policy; and under "Data" check the first backup (and the backup target if needed).
+5. Under "Profile", set the profile picture, name, short text and links; in tab "Appearance" the color scheme; in tab "Content" the content types and statistics; under "Sharing and feeds" the embed policy; and under "Data" check the first backup (and the backup target if needed).
 
 Signing in later: `/login`, with a recovery code `/login/recovery`.
 

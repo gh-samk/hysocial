@@ -199,6 +199,11 @@ export function MediaThumb({
         ) : (
           <Icon name={type} />
         )}
+        {(type === "reel" || type === "video") && previewUrl && !broken && (
+          <i className="th-play" aria-hidden="true">
+            <Icon name="play" size={16} />
+          </i>
+        )}
       </span>
       {fromAi && (
         <i className="aib" title={aiLabel}>

@@ -1,7 +1,9 @@
+import sharp from "sharp";
 import { mediaFile, mediaTag, note } from "@hysocial/db";
 import { describe, expect, it } from "vitest";
 import { fixture } from "./media/test-fixture.ts";
 import { publicId } from "./media/domain.ts";
+import { ORIGIN } from "./test-helpers.ts";
 
 type Item = { kind: string; publicId: string; urls?: Record<string, string>; [k: string]: unknown };
 type Feed = { items: Item[]; nextCursor: string | null };
@@ -184,29 +186,26 @@ describe("Feed: Tags und Podcast-Cover", () => {
     const f = await setupFeed();
     const own = f.addMedia(3000, ["cover", "web"], { type: "podcast" });
     const bare = f.addMedia(2000, ["web"], { type: "podcast" });
-    const img = f.add({ type: "image", visibility: "public" });
-    const imgPid = (
-      f.db.$client.prepare("select public_id p from media where id = ?").get(img) as { p: string }
-    ).p;
-    f.db
-      .insert(mediaFile)
-      .values({
-        id: crypto.randomUUID(),
-        ownerId: f.ownerId,
-        mediaId: img,
-        variant: "thumb",
-        storageKey: `geheim/${img}/thumb`,
-        mime: "image/webp",
-        sizeBytes: 1,
-      })
-      .run();
     // ohne gesetztes Instanz-Cover: kein Cover, kein Fallback
     expect((await f.get("?types=podcast")).items[1]).toMatchObject({
       coverUrl: null,
       coverIsFallback: false,
       previewUrl: null,
     });
-    await f.req("PUT", "/api/settings/site", { title: "Hy", coverMediaId: img }, true);
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#c33" } })
+      .png()
+      .toBuffer();
+    const up = await f.app.request(
+      "/api/settings/podcast-cover",
+      {
+        method: "POST",
+        headers: { origin: ORIGIN, cookie: f.cookie, "x-csrf-token": f.csrf },
+        body: png,
+      },
+      { incoming: { socket: { remoteAddress: "10.0.0.2" } } },
+    );
+    expect(up.status).toBe(200);
+    const siteCover = ((await up.json()) as { coverUrl: string }).coverUrl;
     const items = (await f.get("?types=podcast")).items;
     expect(items.map((i) => i.publicId)).toEqual([own, bare]);
     expect(items[0]).toMatchObject({
@@ -214,9 +213,13 @@ describe("Feed: Tags und Podcast-Cover", () => {
       coverIsFallback: false,
     });
     expect(items[1]).toMatchObject({
-      coverUrl: `https://hy.example.com/api/files/${imgPid}/thumb`,
+      coverUrl: siteCover,
       coverIsFallback: true,
-      previewUrl: `https://hy.example.com/api/files/${imgPid}/thumb`,
+      previewUrl: siteCover,
     });
+    expect(siteCover).toMatch(/^https:\/\/hy\.example\.com\/api\/public\/podcast-cover\.jpg\?v=/);
+    // Das Cover ist kein Beitrag: keine media-Zeile, nirgends in Feed oder Verwaltungsliste
+    expect(f.db.$client.prepare("select count(*) n from media").get()).toEqual({ n: 2 });
+    expect((await f.get()).items).toHaveLength(2);
   });
 });

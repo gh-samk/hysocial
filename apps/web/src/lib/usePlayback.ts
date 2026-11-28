@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 import { createT, type Locale } from "@hysocial/i18n";
 import { formatRate, stepRate } from "./player.ts";
-import type { StreamItem } from "./stream.ts";
 
 /**
  * Gemeinsamer Wiedergabezustand aller Beitragskarten einer Seite: Ton (Autoplay bleibt stumm, Tippen schaltet), ein Tempo für
- * Video und Reel, ein eigenes für Podcast, Sheets (Tempo, Info) und die Ansage für Screenreader. Seiten ohne Autoplay starten mit Ton.
+ * Video und Reel, ein eigenes für Podcast, das Tempo-Sheet und die Ansage für Screenreader. Seiten ohne Autoplay starten mit Ton.
  */
 export function usePlayback(locale: Locale, startMuted = true) {
   const t = createT(locale);
   const [muted, setMuted] = useState(startMuted);
   const [rate, setRate] = useState(1);
   const [audioRate, setAudioRate] = useState(1);
-  const [sheet, setSheet] = useState<"speed" | StreamItem | null>(null);
+  const [sheet, setSheet] = useState<"speed" | null>(null);
   const [flash, setFlash] = useState<{ id: string; sound: "on" | "off" } | null>(null);
   const [say, setSay] = useState("");
   useEffect(() => {

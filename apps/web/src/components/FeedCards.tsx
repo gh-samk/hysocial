@@ -16,12 +16,10 @@ import { Icon } from "./ui.tsx";
 export function ImageCard({
   ctx,
   item,
-  onInfo,
   link = true,
 }: {
   ctx: PostCtx;
   item: ImageItem;
-  onInfo: () => void;
   link?: boolean;
 }) {
   const { locale } = ctx;
@@ -57,15 +55,7 @@ export function ImageCard({
         {item.description && <p className="post-desc">{item.description}</p>}
         <Tags locale={locale} tags={item.tags} />
       </div>
-      <ActionRow
-        ctx={ctx}
-        id={item.id}
-        date={item.date}
-        title={title}
-        type="image"
-        ratio={ar}
-        onInfo={onInfo}
-      />
+      <ActionRow ctx={ctx} id={item.id} date={item.date} title={title} type="image" ratio={ar} />
     </article>
   );
 }
@@ -111,13 +101,11 @@ export function PodcastCard({
   item,
   rate,
   onRate,
-  onInfo,
 }: {
   ctx: PostCtx;
   item: PodcastItem;
   rate: number;
   onRate: (rate: number) => void;
-  onInfo: () => void;
 }) {
   const { locale } = ctx;
   const t = createT(locale);
@@ -154,14 +142,7 @@ export function PodcastCard({
         rate={rate}
         onRate={onRate}
       />
-      <ActionRow
-        ctx={ctx}
-        id={item.id}
-        date={item.date}
-        title={title}
-        type="podcast"
-        onInfo={onInfo}
-      />
+      <ActionRow ctx={ctx} id={item.id} date={item.date} title={title} type="podcast" />
     </article>
   );
 }

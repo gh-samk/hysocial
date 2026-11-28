@@ -9,7 +9,9 @@ import { siteInfo, type Me } from "../lib/server.ts";
 
 export type AdminCurrent =
   | "overview"
+  | "profile"
   | "media"
+  | "podcast"
   | "notes"
   | "collections"
   | "share"
@@ -29,13 +31,21 @@ const site = await siteInfo(Astro.request);
 const siteName = site.title ?? t("app.name");
 const q = `?lang=${locale}`;
 type Item = { id: AdminCurrent; href: string; label: Key; icon: Parameters<typeof Icon>[0]["name"]; core?: boolean };
-// Drei Gruppen, acht Ziele (m5-spec 5). Mobil bleiben Übersicht, Beiträge, Tweets; der Rest steht unter "Mehr".
+// Drei Gruppen, neun Ziele (m5-spec 5). Mobil bleiben Übersicht, Beiträge, Tweets; der Rest steht unter "Mehr".
 const groups: { label?: Key; items: Item[] }[] = [
-  { items: [{ id: "overview", href: "/admin", label: "adminNav.overview", icon: "dashboard", core: true }] },
+  {
+    items: [
+      { id: "overview", href: "/admin", label: "adminNav.overview", icon: "dashboard", core: true },
+      { id: "profile", href: "/admin/profile", label: "adminNav.profile", icon: "user" },
+    ],
+  },
   {
     label: "adminNav.groupContent",
     items: [
       { id: "media", href: "/admin/media", label: "adminNav.posts", icon: "stack", core: true },
+      ...(site.types.podcast
+        ? [{ id: "podcast" as const, href: "/admin/podcast", label: "adminNav.podcast" as const, icon: "podcast" as const }]
+        : []),
       ...(site.types.note
         ? [{ id: "notes" as const, href: "/admin/notes", label: "adminNav.notes" as const, icon: "note" as const, core: true }]
         : []),
@@ -64,7 +74,7 @@ const moreActive = !groups.some((g) => g.items.some((i) => i.core && i.id === cu
   <div class="site is-admin" id="shell" data-csrf={me?.csrf}>
     <header class="stop" data-top>
       <a class="brand" href={`/admin${q}`}>{t("adminNav.title")}</a>
-      <span class="crumb"><Icon name="dashboard" size={24} />{t("adminNav.title")}</span>
+      <span class="crumb">{siteName}</span>
       <div class="cluster">
         {
           me && (
@@ -74,9 +84,9 @@ const moreActive = !groups.some((g) => g.items.some((i) => i.core && i.id === cu
       </div>
     </header>
     <nav class="snav" aria-label={t("adminBar.label")}>
-      <a class="sn-brand" href={`/admin${q}`} aria-label={siteName}>
-        <span class="sn-mono" aria-hidden="true">{[...siteName].slice(0, 2).join("").toUpperCase()}</span>
-        <span class="sn-name">{siteName}</span>
+      <a class="sn-brand" href={`/admin${q}`} aria-label={t("adminNav.title")}>
+        <span class="sn-mono" aria-hidden="true">{[...t("adminNav.title")].slice(0, 2).join("").toUpperCase()}</span>
+        <span class="sn-name">{t("adminNav.title")}</span>
       </a>
       <button class="sn-new" type="button" data-new aria-label={t("adminBar.new")} aria-haspopup="dialog" disabled={!me}>
         <Icon name="add" size={24} />

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { credential, owner, rateLimit, recoveryCode, session } from "@hysocial/db";
+import { credential, owner, passwordReset, rateLimit, recoveryCode, session } from "@hysocial/db";
 import { rateKey } from "./rate-limit.ts";
 import { cookieOf, createOwner, OWNER, setup } from "./test-helpers.ts";
 
@@ -214,5 +214,129 @@ describe("Zugänge auflisten und entfernen", () => {
     );
     expect(res.map((r) => r.status).sort()).toEqual([204, 409]);
     expect(t.db.select().from(credential).all()).toHaveLength(1);
+  });
+});
+
+describe("Profil ändern (Name, E-Mail)", () => {
+  const put = (t: ReturnType<typeof setup>, path: string, body: object, o: object) =>
+    t.call("PUT", `/api/auth/profile/${path}`, body, o);
+  const me = (t: ReturnType<typeof setup>) => t.db.select().from(owner).get()!;
+
+  it("Name: Erfolg ohne Passwort, getrimmt", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    const res = await put(t, "name", { name: "  Samuel  " }, { cookie, csrf });
+    expect(res.status).toBe(200);
+    expect(me(t).name).toBe("Samuel");
+  });
+
+  it("Name: leer oder zu lang = 400, Name bleibt", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    for (const name of ["   ", "x".repeat(81)])
+      expect((await put(t, "name", { name }, { cookie, csrf })).status).toBe(400);
+    expect(me(t).name).toBe(OWNER.name);
+  });
+
+  it("E-Mail: Erfolg mit Passwort, normalisiert", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    const res = await put(
+      t,
+      "email",
+      { email: " Neu@Example.com ", currentPassword: OWNER.password },
+      { cookie, csrf },
+    );
+    expect(res.status).toBe(200);
+    expect(me(t).email).toBe("neu@example.com");
+  });
+
+  it("E-Mail: offener Reset-Link ist nach dem Adresswechsel ungültig", async () => {
+    const sent: string[] = [];
+    const t = setup({ sendMail: async (_to, _s, text) => void sent.push(text) });
+    const { cookie, csrf } = await createOwner(t);
+    await t.call("POST", "/api/auth/reset-request", { email: OWNER.email });
+    const token = new URL(sent[0]!.split("\n")[0]!).searchParams.get("token")!;
+    expect(t.db.select().from(passwordReset).all()).toHaveLength(1);
+    const res = await put(
+      t,
+      "email",
+      { email: "neu@example.com", currentPassword: OWNER.password },
+      { cookie, csrf },
+    );
+    expect(res.status).toBe(200);
+    expect(t.db.select().from(passwordReset).all()).toHaveLength(0);
+    const used = await t.call("POST", "/api/auth/reset", {
+      token,
+      password: "ein ganz neues passwort",
+    });
+    expect(used.status).toBe(400);
+  });
+
+  it("E-Mail: ohne Passwort und mit falschem Passwort = 403 reauth, Adresse bleibt", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    for (const body of [
+      { email: "neu@example.com" },
+      { email: "neu@example.com", currentPassword: WRONG },
+    ]) {
+      const res = await put(t, "email", body, { cookie, csrf });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "reauth" });
+    }
+    expect(me(t).email).toBe(OWNER.email);
+  });
+
+  it("E-Mail: ungültiges Format = 400", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    const res = await put(
+      t,
+      "email",
+      { email: "keine-adresse", currentPassword: OWNER.password },
+      { cookie, csrf },
+    );
+    expect(res.status).toBe(400);
+    expect(me(t).email).toBe(OWNER.email);
+  });
+
+  it("E-Mail: Adresse eines anderen Kontos = 409", async () => {
+    const t = setup();
+    const { cookie, csrf } = await createOwner(t);
+    t.db
+      .insert(owner)
+      .values({
+        id: randomUUID(),
+        name: "Zweit",
+        email: "zweit@example.com",
+        createdAt: new Date(),
+      })
+      .run();
+    const res = await put(
+      t,
+      "email",
+      { email: "zweit@example.com", currentPassword: OWNER.password },
+      { cookie, csrf },
+    );
+    expect(res.status).toBe(409);
+    expect(me(t).email).toBe(OWNER.email);
+  });
+
+  it("nicht angemeldet = 401, ohne CSRF = 403", async () => {
+    const t = setup();
+    const { cookie } = await createOwner(t);
+    expect((await put(t, "name", { name: "X" }, {})).status).toBe(401);
+    expect((await put(t, "name", { name: "X" }, { cookie })).status).toBe(403);
+    expect(
+      (
+        await put(
+          t,
+          "email",
+          { email: "x@example.com", currentPassword: OWNER.password },
+          { cookie },
+        )
+      ).status,
+    ).toBe(403);
+    expect(me(t).name).toBe(OWNER.name);
   });
 });

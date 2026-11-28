@@ -11,13 +11,14 @@ const ICONS = {
   warning:
     "M12 9v4m0 3.5h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
   success: "M5 12.5 10 17.5 19 7",
+  power: "M7 6a7.75 7.75 0 1 0 10 0M12 4l0 8",
   info: "M12 11v5m0-8.5h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
   up: "M12 19V5m0 0-6 6m6-6 6 6",
   down: "M12 5v14m0 0-6-6m6 6 6-6",
   close: "M6 6l12 12M18 6 6 18",
   add: "M12 5v14M5 12h14",
   search: "m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z",
-  rss: "M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8M5.5 19h.01",
+  rss: "M5 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9",
   minus: "M5 12h14",
   // Tabler Icons (MIT, outline), unverändert; Pfade mehrerer Striche sind aneinandergehängt.
   home: "M5 12l-2 0l9 -9l9 9l-2 0M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6",
@@ -51,12 +52,24 @@ const ICONS = {
   back: "M5 12l14 0M5 12l6 6M5 12l6 -6",
   share: "M13 4v4c-6.575 1.028 -9.02 6.788 -10 12c-.037 .206 5.384 -5.962 10 -6v4l8 -7l-8 -7z",
   mail: "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10zM3 7l9 6l9 -6",
+  phone:
+    "M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2",
+  messages:
+    "M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2",
+  brandWhatsapp:
+    "M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1",
+  brandTelegram: "M15 10l-4 4l6 6l4 -16l-18 7l4 2l2 6l3 -4",
+  brandDiscord:
+    "M8 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0M14 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0M8.5 17c0 1 -1.356 3 -1.832 3c-1.429 0 -2.698 -1.667 -3.333 -3c-.635 -1.667 -.476 -5.833 1.428 -11.5c1.388 -1.015 2.782 -1.34 4.237 -1.5l.976 2.5c1.947 -.333 3.894 -.333 5.841 0l.976 -2.5c1.455 .16 2.849 .485 4.237 1.5c1.904 5.667 2.063 9.833 1.428 11.5c-.635 1.333 -1.904 3 -3.333 3c-.476 0 -1.832 -2 -1.832 -3M7.5 16c3.5 1 5.5 1 9 0",
   world:
     "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18",
   user: "M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2",
   settings:
     "M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065zM9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0",
   chevronRight: "M9 6l6 6l-6 6",
+  chevronLeft: "M15 6l-6 6l6 6",
+  table:
+    "M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2zM3 10h18M10 3v18",
   arrowRight: "M5 12l14 0M15 16l4 -4M15 8l4 4",
   dashboard:
     "M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1",
@@ -128,12 +141,14 @@ const ICONS = {
   tag: "M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z",
 };
 
+export type IconName = keyof typeof ICONS;
+
 export function Icon({
   name,
   size = 20,
   filled,
 }: {
-  name: keyof typeof ICONS;
+  name: IconName;
   size?: number;
   /** Gefüllte Fläche (Abspielen, Pause), sonst nur Strich. */
   filled?: boolean;
@@ -161,18 +176,21 @@ export function Notice({
   kind,
   children,
   id,
+  icon,
 }: {
   kind: "danger" | "success" | "warning" | "info";
   children: ReactNode;
   id?: string;
+  /** Eigenes Symbol statt dem der Art, z. B. "power" für "ausgeschaltet" (rot, aber kein Fehler). */
+  icon?: IconName;
 }) {
   return (
     <div
       id={id}
       className={kind === "info" ? "notice" : `notice notice-${kind}`}
-      role={kind === "danger" ? "alert" : kind === "warning" ? undefined : "status"}
+      role={kind === "danger" && !icon ? "alert" : kind === "warning" ? undefined : "status"}
     >
-      <Icon name={kind} />
+      <Icon name={icon ?? kind} />
       <div>{children}</div>
     </div>
   );
@@ -529,6 +547,8 @@ type TextFieldProps = {
   error?: EditError;
   /** Hilfetext (enthält die Grenze); der Zähler "Noch n Zeichen" kommt ab 80 % dazu. */
   help: string;
+  /** Sichtbarer Zähler rechts in der Hilfezeile (statt der Grenze im Hilfetext). */
+  count?: string;
   max: number;
   /** Mehrzeilig, wenn gesetzt. */
   rows?: number;
@@ -546,12 +566,13 @@ export function TextField({
   onBlur,
   error,
   help,
+  count,
   max,
   rows,
   required,
   readOnly,
 }: TextFieldProps) {
-  const len = value.length;
+  const len = [...value].length;
   const left = len >= max * 0.8 ? max - len : null;
   const shared = {
     id,
@@ -573,10 +594,13 @@ export function TextField({
       ) : (
         <input {...shared} type="text" onChange={(e) => onChange(e.target.value)} />
       )}
-      <p id={`${id}-help`} className="help">
-        {help}
-        {left !== null && ` ${t("media.charsLeft", { count: left })}`}
-      </p>
+      <div className={count ? "help-row" : undefined}>
+        <p id={`${id}-help`} className="help">
+          {help}
+          {left !== null && !count && ` ${t("media.charsLeft", { count: left })}`}
+        </p>
+        {count && <p className="help help-count">{count}</p>}
+      </div>
       <FieldError id={id} text={error ? t(error.key, error.params) : null} />
       <span className="visually-hidden" aria-live="polite">
         {left !== null && t("media.charsLeft", { count: charsLeftAnnounce(left) })}

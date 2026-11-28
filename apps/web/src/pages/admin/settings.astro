@@ -7,6 +7,7 @@ import { hasPassword, type Credential } from "../../lib/account.ts";
 import { fromSite, type SiteDto } from "../../lib/settings.ts";
 import { adminGet, adminGuard, appOrigin } from "../../lib/server.ts";
 
+if (Astro.url.searchParams.get("tab") === "profile") return Astro.redirect("/admin/profile" + Astro.url.search.replace(/[?&]tab=profile/, "").replace(/^&/, "?"));
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);

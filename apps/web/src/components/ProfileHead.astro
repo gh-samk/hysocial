@@ -3,9 +3,10 @@ import { createT, type Locale } from "@hysocial/i18n";
 import { collectionPath } from "../lib/public.ts";
 import type { Highlight, SiteInfo } from "../lib/server.ts";
 import Avatar from "./Avatar.astro";
-import { Icon } from "./ui.tsx";
+import { messengerOf } from "../lib/settings.ts";
+import { Icon, type IconName } from "./ui.tsx";
 
-/** Profilkopf: Avatar, Name, Bio, bis zu zwei Links, darunter die Sammlungen als Highlights. Scrollt mit dem Inhalt weg. */
+/** Profilkopf: Avatar, Name, Bio, bis zu fünf Links, darunter die Sammlungen als Highlights. Scrollt mit dem Inhalt weg. */
 const { locale, site, name, highlights } = Astro.props as {
   locale: Locale;
   site: SiteInfo;
@@ -13,7 +14,15 @@ const { locale, site, name, highlights } = Astro.props as {
   highlights: Highlight[];
 };
 const t = createT(locale);
-const label = (l: SiteInfo["links"][number]) => l.label ?? l.url.replace(/^(https?:\/\/|mailto:)/i, "").replace(/\/$/, "");
+type L = SiteInfo["links"][number];
+const label = (l: L) => {
+  const m = messengerOf(l.url);
+  return l.label ?? (m ? t(`profile.messenger.${m}`) : l.url.replace(/^(https?:\/\/|mailto:|tel:)/i, "").replace(/\/$/, ""));
+};
+const icon = (l: L): IconName => {
+  const m = messengerOf(l.url);
+  return l.kind === "mail" ? "mail" : l.kind === "phone" ? "phone" : m === "whatsapp" ? "brandWhatsapp" : m === "telegram" ? "brandTelegram" : m === "discord" ? "brandDiscord" : m ? "messages" : "world";
+};
 ---
 
 <header class="profilehead cw" data-ph>
@@ -28,7 +37,7 @@ const label = (l: SiteInfo["links"][number]) => l.label ?? l.url.replace(/^(http
             {site.links.map((l) => (
               <li>
                 <a class="linkrow" href={l.url} rel="noopener nofollow me">
-                  <Icon name={l.kind === "mail" ? "mail" : "world"} size={24} />
+                  <Icon name={icon(l)} size={24} />
                   {label(l)}
                 </a>
               </li>

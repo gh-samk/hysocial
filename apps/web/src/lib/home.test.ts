@@ -32,7 +32,7 @@ describe("Filter und Feed-Adresse", () => {
     expect(isFilter("podcast")).toBe(true);
     expect(isFilter("gif")).toBe(false);
   });
-  it("filterChips: Alles plus eingeschaltete Arten in fester Reihenfolge", () => {
+  it("filterChips: Alles plus eingeschaltete Medienarten (ohne Tweets) in fester Reihenfolge", () => {
     const keys = filterChips({
       image: true,
       reel: false,
@@ -40,7 +40,7 @@ describe("Filter und Feed-Adresse", () => {
       podcast: false,
       note: true,
     }).map((c) => c.key);
-    expect(keys).toEqual(["all", "image", "video", "note"]);
+    expect(keys).toEqual(["all", "image", "video"]);
   });
 });
 

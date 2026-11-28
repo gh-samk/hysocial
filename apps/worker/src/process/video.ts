@@ -80,6 +80,7 @@ export async function processVideo(
     height: p.height,
     durationMs: p.durationMs,
     original: p.original,
+    type: p.height > p.width ? "reel" : "video",
     files: [
       { variant: "web", path: web, ext: "mp4", mime: "video/mp4", ...box(p, 1920, 1080) },
       { variant: "poster", path: poster, ext: "jpg", mime: "image/jpeg", ...box(p, 1280, 720) },

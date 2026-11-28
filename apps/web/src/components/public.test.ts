@@ -18,7 +18,6 @@ import SearchForm from "./SearchForm.tsx";
 import ShareButton from "./ShareButton.tsx";
 import { Sheet, SpeedSheet, swipeCloses } from "./Sheet.tsx";
 import PasswordPair from "./PasswordPair.tsx";
-import PostSheets from "./PostSheets.tsx";
 import type { GridItem } from "../lib/public.ts";
 import type { PodcastItem, StreamItem } from "../lib/stream.ts";
 
@@ -258,31 +257,6 @@ describe("Teilen", () => {
     expect(swipeCloses(0, 10)).toBe(false);
   });
 
-  it("Info-Sheet: Untertitel-Hinweis nur bei Video und Reel, nicht bei Foto", () => {
-    const base = {
-      id: "a",
-      date: "2026-01-01T00:00:00.000Z",
-      title: "T",
-      description: null,
-      tags: [],
-    };
-    const sheet = (item: StreamItem) =>
-      renderToStaticMarkup(
-        createElement(PostSheets, {
-          locale: "de",
-          sheet: item,
-          rate: 1,
-          onRate: () => {},
-          onClose: () => {},
-        }),
-      );
-    const video = sheet({ ...base, type: "video", src: "/v", poster: null, durationMs: 1 });
-    const image = sheet({ ...base, type: "image", src: "/i", width: 1, height: 1 });
-    expect(video).toContain("keine Untertitel");
-    expect(image).not.toContain("keine Untertitel");
-    expect(image).toContain("Veröffentlicht am");
-  });
-
   it("MediaThumb: Bild mit previewUrl, sonst Typ-Symbol statt leerem Rahmen", () => {
     const withUrl = renderToStaticMarkup(
       createElement(MediaThumb, { type: "image", previewUrl: "http://x/api/files/abc/thumb" }),
@@ -464,9 +438,10 @@ describe("Filterleiste", () => {
   it("jeder Filter mit aria-label, der aktive als gedrückt, abgeschaltete Arten fehlen, Tooltip-Element einmal", () => {
     expect(html.match(/role="tooltip"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Alles" aria-pressed="true"');
-    expect(html).toContain('aria-label="Tweets" aria-pressed="false"');
+    expect(html).toContain('aria-label="Videos" aria-pressed="false"');
+    expect(html).not.toContain('aria-label="Tweets"');
     expect(html).not.toContain('aria-label="Podcasts"');
-    expect(html.match(/<button/g)).toHaveLength(5);
+    expect(html.match(/<button/g)).toHaveLength(4);
     expect(html).toContain('class="segment filter scroll"');
     expect(bad(html)).toBe(false);
   });
@@ -543,24 +518,24 @@ describe("Feed und Podcast-Player", () => {
     expect(bad(html)).toBe(false);
   });
 
-  it("Player-Leiste: Vollbild als vierter Knopf mit Namen, Tempo zeigt 1× und nennt den Wert; Teilen und Info haben einen Namen", () => {
+  it("Player-Leiste: Vollbild als vierter Knopf mit Namen, Tempo zeigt 1× und nennt den Wert; Teilen hat einen Namen", () => {
     const html = feed();
     expect(html).toContain('aria-label="Vollbild"');
     expect(html).toContain('aria-label="Geschwindigkeit ändern, aktuell 1×"');
     expect(html).toContain('aria-label="Teilen"');
-    expect(html).toContain('aria-label="Info"');
+    expect(html).not.toContain('aria-label="Info"');
     const bar = html.match(/class="pbar"[\s\S]*?<\/div>/)![0];
     expect(bar.match(/<button/g)).toHaveLength(4);
   });
 
-  it("Bearbeiten nur für die Inhaberin, vor Info und Teilen", () => {
+  it("Bearbeiten nur für die Inhaberin, vor Teilen", () => {
     expect(feed()).not.toContain("/admin/media/reel1");
     const own = feed({ owner: true });
     expect(own).toContain('href="/admin/media/reel1?lang=de"');
     expect(own).toContain('href="/admin/notes?lang=de"');
     const row = own.match(/class="acts">[\s\S]*?<\/div>/)![0];
     expect(row.indexOf("Bearbeiten") < 0 ? row.indexOf("admin/media") : 0).toBeLessThan(
-      row.indexOf("Info"),
+      row.indexOf("Teilen"),
     );
   });
 
@@ -758,7 +733,7 @@ describe("PodcastPage", () => {
         },
       };
       const html = renderToStaticMarkup(createElement(InstanceSettings, props));
-      for (const name of ["Bilder", "Reels", "Videos", "Podcasts", "Tweets"])
+      for (const name of ["Bilder", "Reels", "Videos", "Podcast", "Tweets"])
         expect(html).toContain(`>${name}<`);
       expect(html).toContain("Videos im Feed stumm automatisch abspielen");
       // genau ein gesperrter Schalter (Bilder) mit sichtbarem Grund

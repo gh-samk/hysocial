@@ -6,9 +6,9 @@ import {
   STATS_DAYS,
   STATS_RANGES,
   fillSeries,
+  pageOf,
   peakOf,
   shares,
-  sumSeries,
   type Day,
   type Metric,
   type StatsRange,
@@ -120,6 +120,7 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
   const [data, setData] = useState<Data | null>(null);
   const [range, setRange] = useState<StatsRange>(STATS_DAYS);
   const [filter, setFilter] = useState<"all" | StatType>("all");
+  const [page, setPage] = useState(1);
   const slow = useSlow(state === "loading");
   const seq = useRef(0);
   const instance = scope === "instance";
@@ -145,6 +146,7 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => setPage(1), [range, filter]);
 
   const fmt = useMemo<Fmt & { short: (d: string) => string }>(() => {
     const n = new Intl.NumberFormat(locale);
@@ -162,7 +164,7 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
   }, [locale]);
 
   const rows = useMemo(() => fillSeries(data?.series ?? [], days), [data, days]);
-  const sum = useMemo(() => sumSeries(rows), [rows]);
+  const table = pageOf([...rows].reverse(), page); // neueste zuerst
   const topShare = useMemo(() => shares((data?.top ?? []).map((x) => x.views)), [data]);
   const empty = !data || (data.total.views === 0 && data.total.plays === 0);
   const typeName = (ty: string) => t(TYPES.find(([k]) => k === ty)?.[2] ?? "media.colType");
@@ -316,6 +318,7 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
                             <button
                               type="button"
                               className="tyrow"
+                              data-type={b.type}
                               aria-pressed={filter === b.type}
                               aria-label={t("stats.rowLabel", {
                                 type: typeName(b.type),
@@ -350,29 +353,57 @@ export default function StatsPanel({ locale, scope, mediaId, type, enabledTypes 
 
           {!empty && (
             <details className="stat-details">
-              <summary>{t("stats.tableToggle")}</summary>
-              <table>
-                <caption>{t("stats.tableCaption")}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t("stats.colDay")}</th>
-                    <th scope="col">{t("stats.colViews")}</th>
-                    {!noPlays && <th scope="col">{t("stats.colPlays")}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...rows].reverse().map((r) => (
-                    <tr key={r.day}>
-                      <th scope="row">{fmt.long(r.day)}</th>
-                      <td className="num">{fmt.n(r.views)}</td>
-                      {!noPlays && <td className="num">{fmt.n(r.plays)}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="help">
-                {t("stats.total")}: {fmt.n(sum.views)}
-              </p>
+              <summary>
+                <Icon name="table" size={18} />
+                <span>{t("stats.tableToggle")}</span>
+                <Icon name="chevronDown" size={18} />
+              </summary>
+              <div className="stat-body">
+                <div className="stat-scroll">
+                  <table>
+                    <caption>{t("stats.tableCaption")}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("stats.colDay")}</th>
+                        <th scope="col">{t("stats.colViews")}</th>
+                        {!noPlays && <th scope="col">{t("stats.colPlays")}</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((r) => (
+                        <tr key={r.day}>
+                          <th scope="row">{fmt.long(r.day)}</th>
+                          <td className="num">{fmt.n(r.views)}</td>
+                          {!noPlays && <td className="num">{fmt.n(r.plays)}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="stat-pager" role="navigation" aria-label={t("stats.pagination")}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={table.page === 1}
+                    onClick={() => setPage(table.page - 1)}
+                  >
+                    <Icon name="chevronLeft" size={16} />
+                    {t("stats.pagePrev")}
+                  </button>
+                  <span className="muted xs num" role="status" aria-live="polite">
+                    {t("stats.pageOf", { page: table.page, pages: table.pages })}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={table.page === table.pages}
+                    onClick={() => setPage(table.page + 1)}
+                  >
+                    {t("stats.pageNext")}
+                    <Icon name="chevronRight" size={16} />
+                  </button>
+                </div>
+              </div>
             </details>
           )}
 

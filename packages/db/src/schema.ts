@@ -235,7 +235,9 @@ export const instanceProfile = sqliteTable("instance_profile", {
   author: text("author"),
   category: text("category"),
   explicit: integer("explicit", { mode: "boolean" }).notNull().default(false),
-  coverMediaId: text("cover_media_id").references(() => media.id, { onDelete: "set null" }),
+  // Podcast-Cover: eigene JPEG-Datei im Storage (keine media-Zeile, nie ein Beitrag); coverPx = Kantenlänge des quadratischen Bildes.
+  coverKey: text("cover_key"),
+  coverPx: integer("cover_px"),
   embedPolicy: text("embed_policy", { enum: embedPolicies }).notNull().default("any"),
   embedOrigins: text("embed_origins").notNull().default("[]"),
   theme: text("theme", { enum: themes }).notNull().default("standard"),

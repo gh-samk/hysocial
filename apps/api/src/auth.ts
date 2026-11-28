@@ -14,7 +14,16 @@ import {
 import type { Env } from "@hysocial/config";
 import { credential, owner, passwordReset, session, type Db } from "@hysocial/db";
 import { clientIp } from "./client-ip.ts";
-import { bad, challengeResponse, claim, email, guard, newPassword, parse } from "./http.ts";
+import {
+  bad,
+  challengeResponse,
+  claim,
+  displayName,
+  email,
+  guard,
+  newPassword,
+  parse,
+} from "./http.ts";
 import type { SendMail } from "./mail.ts";
 import { hashSecret, verifySecret } from "./password.ts";
 import { rpConfig, type ChallengeStore } from "./passkey.ts";
@@ -299,6 +308,41 @@ export function authRoutes(
       return tx.delete(credential).where(mine).run().changes === 1;
     });
     return removed ? c.body(null, 204) : c.json({ error: "last_credential" }, 409);
+  });
+
+  // Anzeigename ändern (angemeldet + CSRF, ohne Passwort).
+  r.put("/profile/name", authed, async (c) => {
+    const body = await parse(c, z.object({ name: displayName }));
+    if (!body) return bad(c);
+    db.update(owner)
+      .set({ name: body.name })
+      .where(eq(owner.id, c.get("ownerId")))
+      .run();
+    return c.json({ name: body.name });
+  });
+
+  // E-Mail-Adresse ändern (angemeldet + CSRF + Re-Auth); ohne SMTP gilt sie sofort, es gibt keine Bestätigungsmail.
+  r.put("/profile/email", authed, async (c) => {
+    const body = await parse(
+      c,
+      z.object({ email, currentPassword: z.string().max(256).optional() }),
+    );
+    if (!body) return bad(c);
+    const refused = await reauth(c, body.currentPassword);
+    if (refused) return refused;
+    const ownerId = c.get("ownerId");
+    const taken = db.select({ id: owner.id }).from(owner).where(eq(owner.email, body.email)).get();
+    if (taken && taken.id !== ownerId) return c.json({ error: "email_taken" }, 409);
+    try {
+      db.update(owner).set({ email: body.email }).where(eq(owner.id, ownerId)).run();
+    } catch (e) {
+      // Wettlauf zwischen Prüfung und Update: UNIQUE greift trotzdem
+      if (String((e as { code?: unknown }).code).startsWith("SQLITE_CONSTRAINT"))
+        return c.json({ error: "email_taken" }, 409);
+      throw e;
+    }
+    dropOpenResets(db, ownerId); // ein Reset-Link gilt nur für die Adresse, an die er ging
+    return c.json({ email: body.email });
   });
 
   // Passwort ersetzen (angemeldet + CSRF + Re-Auth); beendet alle Sitzungen und startet eine neue.

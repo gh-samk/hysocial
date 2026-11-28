@@ -7,10 +7,10 @@ import {
   NO_FILTER,
   canRetryProcessing,
   errorKey,
+  ADMIN_PAGE,
   isFiltered,
   listStatusKey,
   listUrl,
-  mergeFirstPage,
   shouldPoll,
   typeKey,
   type ListFilter,
@@ -22,7 +22,7 @@ import { messageFor } from "../lib/outcome.ts";
 import { usePoll } from "../lib/usePoll.ts";
 import FilterChips, { type Chip as FilterChip } from "./FilterChips.tsx";
 import { Chip, DeleteDialog, DraftPill, MediaThumb } from "./MediaParts.tsx";
-import { Icon, IconBtn, IconLink, Notice, Spinner, useToast } from "./ui.tsx";
+import { Icon, IconBtn, IconLink, Notice, useToast } from "./ui.tsx";
 
 type Props = {
   locale: Locale;
@@ -55,7 +55,8 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(ai === true && initial !== null);
   const [slow, setSlow] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [cursors, setCursors] = useState<(string | null)[]>([null]); // Cursor je Seite; Seite 1 hat keinen
+  const [idx, setIdx] = useState(0);
   const [failed, setFailed] = useState(initial === null);
   const [moreFailed, setMoreFailed] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -64,6 +65,7 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
   const [busy, setBusy] = useState(false);
   const [askFailed, setAskFailed] = useState(false);
   const [toast, say] = useToast();
+  const top = useRef<HTMLDivElement>(null);
   const request = useRef(0); // nur die jüngste Antwort zählt (Filterwechsel während einer Abfrage)
 
   const get = (path: string) => post<MediaPage>(path, undefined, undefined, "GET");
@@ -83,19 +85,23 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
     // einmalig nach der Weiterleitung
   }, []);
 
-  async function reload(f = filter) {
+  /** Seite `to` laden (Cursor aus `cs`); `nav`: Blättern, bei Fehler bleibt die aktuelle Seite stehen. */
+  async function load(to: number, cs: (string | null)[], f = filter, nav = false) {
     const mine = ++request.current;
     setLoading(true);
     setFailed(false);
-    const r = await get(listUrl(f));
+    const r = await get(listUrl(f, cs[to]));
     if (mine !== request.current) return;
     setLoading(false);
     if (r.status === 401) return expired();
-    if (r.status === 200) {
-      setPage(r.data);
-      setMoreFailed(false);
-    } else setFailed(true);
+    if (r.status !== 200) return nav ? setMoreFailed(true) : setFailed(true);
+    setPage(r.data);
+    setCursors(cs);
+    setIdx(to);
+    setMoreFailed(false);
+    if (nav) top.current?.scrollIntoView({ block: "start" });
   }
+  const reload = (f = filter) => load(0, [null], f);
 
   // Der Startfilter aus dem Dashboard-Link lädt die gefilterte Liste (die Seite lieferte die ungefilterte).
   useEffect(() => {
@@ -117,25 +123,16 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
     void reload(next);
   }
 
-  async function more() {
-    if (loadingMore || !page.nextCursor) return;
-    setLoadingMore(true);
-    setMoreFailed(false);
-    const mine = request.current;
-    const r = await get(listUrl(filter, page.nextCursor));
-    setLoadingMore(false);
-    if (mine !== request.current) return;
-    if (r.status === 401) return expired();
-    if (r.status !== 200) return setMoreFailed(true);
-    setPage((p) => ({ ...p, items: [...p.items, ...r.data.items], nextCursor: r.data.nextCursor }));
-  }
+  const next = () =>
+    page.nextCursor && load(idx + 1, [...cursors.slice(0, idx + 1), page.nextCursor], filter, true);
+  const prev = () => load(idx - 1, cursors, filter, true);
 
   // Aktualisierung nur solange etwas verarbeitet wird; Fehler im Hintergrund bleiben still.
   const polling = !failed && shouldPoll(page.items);
   const refresh = async () => {
     const mine = request.current;
-    const r = await get(listUrl(filter));
-    if (r.status === 200 && mine === request.current) setPage((p) => mergeFirstPage(p, r.data));
+    const r = await get(listUrl(filter, cursors[idx]));
+    if (r.status === 200 && mine === request.current) setPage(r.data);
   };
   usePoll(polling, refresh);
 
@@ -196,7 +193,9 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
           : await post(`/api/media/${item.id}`, undefined, csrf, "DELETE");
       if (r.status === 401) return expired();
       done = kind === "publish" ? r.status === 200 : r.status === 204 || r.status === 404; // 404: schon weg, auch gut
-      if (done) {
+      if (done && kind !== "publish")
+        await load(items.length > 1 ? idx : Math.max(0, idx - 1), cursors); // die Seite neu laden (Zähler, Lücke füllen)
+      else if (done) {
         const was = item.draft;
         setPage((p) => ({
           ...p,
@@ -226,6 +225,8 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
 
   const drafts = page.draftCount ?? 0;
   const items = page.items;
+  const total = page.total ?? items.length;
+  const pages = Math.max(1, Math.ceil(total / ADMIN_PAGE));
   const filtered = isFiltered(filter);
 
   const actions = (i: MediaItem) => {
@@ -522,11 +523,40 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
               </li>
             ))}
           </ul>
-          {!page.nextCursor && (
-            <p className="endnote">
-              {t("list.count", { shown: items.length, total: items.length })}
-            </p>
-          )}
+          {pages > 1 ? (
+            <div className="stat-pager" role="navigation" aria-label={t("list.pagination")}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={idx === 0 || loading}
+                onClick={prev}
+              >
+                <Icon name="chevronLeft" size={16} />
+                {t("list.pagePrev")}
+              </button>
+              <span className="muted xs num" role="status" aria-live="polite">
+                {t("list.pageOf", { page: idx + 1, pages })}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={!page.nextCursor || loading}
+                onClick={next}
+              >
+                {t("list.pageNext")}
+                <Icon name="chevronRight" size={16} />
+              </button>
+            </div>
+          ) : null}
+          <p className="endnote">
+            {pages > 1
+              ? t("list.range", {
+                  from: idx * ADMIN_PAGE + 1,
+                  to: idx * ADMIN_PAGE + items.length,
+                  total,
+                })
+              : t("list.count", { shown: items.length, total: items.length })}
+          </p>
         </>
       )}
 
@@ -534,17 +564,6 @@ export default function MediaList({ locale, csrf, initial, deleted, ai }: Props)
         <Notice kind="danger">
           <p>{t("media.loadError")}</p>
         </Notice>
-      )}
-      {page.nextCursor && (
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-busy={loadingMore || undefined}
-          onClick={more}
-        >
-          {loadingMore && <Spinner />}
-          {loadingMore ? t("media.loadingMore") : t("media.loadMore")}
-        </button>
       )}
       {polling && <p className="help">{t("media.refreshHint")}</p>}
 

@@ -77,7 +77,7 @@ Das ist so gewollt: Start ist der Einstieg in alle Beiträge. "Alles" zeigt Reih
 
 ## Eine Inhaltsart oder ein Reiter fehlt
 
-Ausgeschaltete Inhaltsarten (Einstellungen, Reiter "Inhalt") fehlen in Navigation, Filterleiste, Startseite, Suche und "Mehr"; ihre Adresse zeigt "... sind abgeschaltet" mit Status 404. Die Inhaberin sieht auf der Startseite einen Hinweis mit Link zu den Einstellungen. Nach dem Einschalten ist alles wieder da. Ein Einstellungs-Reiter lässt sich per Adresse wählen: `/admin/settings?tab=profile`, `look`, `content`, `security` oder `ai`.
+Ausgeschaltete Inhaltsarten (Einstellungen, Reiter "Inhalt") fehlen in Navigation, Filterleiste, Startseite, Suche und "Mehr"; ihre Adresse zeigt "... sind abgeschaltet" mit Status 404. Die Inhaberin sieht auf der Startseite einen Hinweis mit Link zu den Einstellungen. Nach dem Einschalten ist alles wieder da. Ein Einstellungs-Reiter lässt sich per Adresse wählen: `/admin/settings?tab=look`, `content`, `security` oder `ai`.
 
 ## KI-Zugang: 401 oder 404
 

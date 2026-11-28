@@ -3,14 +3,17 @@ import { createT, type Key } from "@hysocial/i18n";
 import PageHead from "../../components/PageHead.astro";
 import { Icon } from "../../components/ui.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { adminGuard } from "../../lib/server.ts";
+import { adminGuard, siteInfo } from "../../lib/server.ts";
 
 /** Mehr (mobil): die Ziele, die nicht in der unteren Leiste stehen, "Zur Seite" und Abmelden (abgesetzt, Gefahr). Sprache und Darstellung stehen in den Einstellungen. */
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);
 const q = `?lang=${g.locale}`;
+const site = await siteInfo(Astro.request);
 const links: [string, Key, Parameters<typeof Icon>[0]["name"]][] = [
+  ...(site.types.podcast ? [["/admin/podcast", "adminNav.podcast", "podcast"] as [string, Key, Parameters<typeof Icon>[0]["name"]]] : []),
+  ["/admin/profile", "adminNav.profile", "user"],
   ["/admin/collections", "adminNav.collections", "folders"],
   ["/admin/share", "adminNav.share", "rss"],
   ["/admin/stats", "adminNav.stats", "stats"],

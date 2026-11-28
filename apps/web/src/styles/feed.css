@@ -18,7 +18,10 @@
   overscroll-behavior: contain;
   scroll-snap-type: y proximity;
   scroll-padding-top: var(--filterbar-h);
-  scrollbar-width: thin;
+  scrollbar-width: none; /* Scrollen bleibt, die Leiste ist unsichtbar */
+}
+.feed::-webkit-scrollbar {
+  display: none;
 }
 .feed[data-mode="reels"] {
   scroll-snap-type: y mandatory;
@@ -124,8 +127,13 @@
 .acts {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  margin: 0 calc(-1 * var(--space-2)) 0 auto;
+  gap: var(--space-2);
+  margin: 0 0 0 auto;
+}
+/* Aktionen als weiße Buttons mit Rand (wie die anderen sekundären Buttons) */
+.acts .iconbtn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
 }
 
 /* Bühne: Video 16:9, Reel 9:16; Poster vor dem Abspielen, Leiste am unteren Rand */
@@ -149,11 +157,12 @@
 }
 .stage[data-ratio="reel"] {
   height: var(--reel-h);
+  width: calc(var(--reel-h) * 9 / 16);
+  max-width: 100%;
+  margin-inline: auto;
 }
 .stage[data-ratio="reel"] video {
-  inset: 0 auto 0 50%;
-  width: calc(var(--reel-h) * 9 / 16);
-  transform: translateX(-50%);
+  object-fit: cover;
 }
 .stage:fullscreen {
   width: 100%;
@@ -164,6 +173,7 @@
   inset: 0 !important;
   width: 100% !important;
   transform: none !important;
+  object-fit: contain !important;
 }
 .tap {
   position: absolute;
@@ -228,6 +238,37 @@
   color: var(--on-media-muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
+}
+/* Video (16:9): Leiste als eigene Zeile unter dem Bild, nur im Vollbild als Overlay */
+.stage[data-ratio="video"]:not(:fullscreen) {
+  overflow: visible;
+  margin-bottom: calc(var(--tap) + var(--space-3)); /* Leiste plus Luft zum Titel */
+}
+.stage[data-ratio="video"]:not(:fullscreen) .tap {
+  inset: 0;
+}
+.stage[data-ratio="video"]:not(:fullscreen) .pbar {
+  inset: 100% 0 auto 0;
+  height: var(--tap);
+  padding: 0 var(--space-2);
+  background: var(--media-bg); /* schwarze Leiste, weiße Symbole wie auf dem Bild */
+}
+/* Reel und Video im Vollbild mit Maus: Leiste nur beim Darüberfahren oder mit Tastaturfokus; Touch behält sie sichtbar */
+@media (hover: hover) and (pointer: fine) {
+  .stage[data-ratio="reel"] .pbar {
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .stage[data-ratio="video"]:fullscreen .pbar {
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out);
+  }
+  .stage[data-ratio="reel"]:hover .pbar,
+  .stage[data-ratio="reel"]:focus-within .pbar,
+  .stage[data-ratio="video"]:fullscreen:hover .pbar,
+  .stage[data-ratio="video"]:fullscreen:focus-within .pbar {
+    opacity: 1;
+  }
 }
 .stage :focus-visible {
   outline: var(--focus-width) solid var(--on-media);
@@ -313,6 +354,8 @@
   .post[data-type="reel"] .stage {
     position: absolute;
     inset: 0;
+    width: 100%;
+    max-width: none;
     height: 100%;
   }
   .post[data-type="reel"] .stage video {
@@ -379,6 +422,8 @@
   }
   .post[data-type="reel"] .actionrow .iconbtn {
     color: var(--on-media);
+    border-color: transparent; /* im Bild liegen die Symbole ohne Kasten */
+    background: none;
   }
   .post[data-type="reel"] :focus-visible {
     outline-color: var(--on-media);
@@ -461,6 +506,12 @@
   }
   .feednav .iconbtn:disabled {
     opacity: 0.38;
+  }
+}
+@media (min-width: 75em) {
+  /* schmale Mitte: Platz rechts für die Pfeil-Buttons, damit sie nicht an Bildern und Videos kleben */
+  .feed {
+    padding-right: var(--space-6);
   }
 }
 .feedend {
@@ -581,6 +632,11 @@
   .colposts .post[data-type="reel"] .post-desc {
     color: var(--text-muted);
   }
+  .postpage .post[data-type="reel"] .actionrow .iconbtn,
+  .colposts .post[data-type="reel"] .actionrow .iconbtn {
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
   .postpage .post[data-type="reel"] .actionrow,
   .colposts .post[data-type="reel"] .actionrow {
     position: static;
@@ -600,12 +656,22 @@
 }
 
 /* ---------- Tweets-Liste (Seite): gleiche Beitragszeile wie im Feed, ohne eigenen Seitenrand ---------- */
-.notes-page .post {
+.notes-page .post,
+.osec .post {
   max-width: none;
   padding-inline: 0;
 }
-.notes-page .post::after {
+.notes-page .post::after,
+.osec .post::after {
   inset-inline: 0;
+}
+/* Startseite: Tweets bis etwa sechs Zeilen ganz, länger abgeschnitten (die Zeit führt zum Tweet) */
+.osec .post-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
 }
 .notes-page .post-hint {
   margin: 0 0 var(--space-2);
@@ -1081,6 +1147,15 @@ dialog.sheet p {
   padding: 0 var(--gutter);
   background: var(--bg);
 }
+.authwrap {
+  width: min(100%, 25rem);
+}
+.authwrap .authbox {
+  width: 100%;
+}
+.authwrap .foot-more {
+  padding-inline: var(--space-5); /* bündig mit Feldern und Buttons im Panel */
+}
 .authbox {
   position: relative;
   display: grid;
@@ -1096,6 +1171,9 @@ dialog.sheet p {
   padding: 0;
   background: none;
   box-shadow: none;
+}
+.auth-head {
+  margin-bottom: var(--space-3);
 }
 .auth-head h1 {
   margin: 0;
@@ -1274,6 +1352,14 @@ dialog.sheet p {
 .colhead-actions .iconbtn {
   margin-left: calc(-1 * var(--space-1));
 }
+.colhead-actions .iconbtn + .iconbtn {
+  margin-left: 0;
+}
+.colhead-actions .btn-secondary {
+  min-width: 0;
+  padding-inline: var(--space-3); /* nur Symbol: quadratisch statt breit */
+  background: var(--surface);
+}
 .colmore {
   padding: var(--space-4) var(--gutter) 0;
 }
@@ -1290,7 +1376,7 @@ textarea.input {
 }
 .authform {
   display: grid;
-  gap: var(--space-2);
+  gap: 0; /* der reservierte Fehlerplatz unter jedem Feld genügt als Abstand */
 }
 .authform .auth-act {
   margin-top: var(--space-1);

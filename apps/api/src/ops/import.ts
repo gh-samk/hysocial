@@ -23,7 +23,7 @@ import { publicId as newPublicId } from "../media/domain.ts";
 import { normalizeNote } from "../notes-domain.ts";
 import { posterRows, putPosterFiles, renderPoster } from "../media/poster.ts";
 import { parseTheme } from "./domain.ts";
-import { squareAvatar } from "../share/avatar.ts";
+import { podcastCover, squareAvatar } from "../share/avatar.ts";
 import { CATEGORIES, loadSite, normalizeBio, normalizeLinks } from "../share/profile.ts";
 import { normalizeTags, parseEmbedOrigins } from "../share/domain.ts";
 import { uploadDir } from "../uploads.ts";
@@ -103,6 +103,7 @@ export async function importArchive(
   await mkdir(uploads, { recursive: true });
   const moved: string[] = [];
   let avatarKey: string | undefined;
+  let cover: { key: string; px: number } | undefined;
   const posterKeys: string[] = [];
   try {
     let manifest: Manifest | undefined;
@@ -141,6 +142,13 @@ export async function importArchive(
       avatarKey = storageKey(randomUUID(), "thumb", "webp");
       await o.storage.put(avatarKey, NodeReadable.from(avatar), avatar.length);
     }
+    // Podcast-Cover wie das Profilbild; unlesbar oder nicht im Archiv: das vorhandene Cover bleibt.
+    const coverB64 = o.applySettings && o.storage ? m.settings?.cover : undefined;
+    const newCover = coverB64 ? await podcastCover(Buffer.from(coverB64, "base64")) : null;
+    if (newCover && o.storage) {
+      cover = { key: storageKey(randomUUID(), "feed", "jpg"), px: newCover.px };
+      await o.storage.put(cover.key, NodeReadable.from(newCover.data), newCover.data.length);
+    }
     // Eigene Titelbilder von Video und Reel: Dateien jetzt ablegen, Zeilen in der Transaktion. Unlesbares Bild: automatisch.
     const posters = new Map<string, ReturnType<typeof posterRows>>();
     if (o.storage)
@@ -154,7 +162,9 @@ export async function importArchive(
         await putPosterFiles(o.storage, rows, r);
         posters.set(x.publicId, rows);
       }
-    const oldAvatar = avatarKey ? loadSite(o.db).avatarKey : null;
+    const before = loadSite(o.db);
+    const oldAvatar = avatarKey ? before.avatarKey : null;
+    const oldCover = cover ? before.coverKey : null;
     const report = o.db.transaction((tx) => {
       const now = new Date();
       let renamed = 0;
@@ -269,8 +279,6 @@ export async function importArchive(
       });
       const s = o.applySettings ? m.settings : null;
       if (s) {
-        const cover =
-          s.coverPublicId && m.media.find((x) => x.publicId === s.coverPublicId)?.type === "image";
         const values = {
           title: s.title,
           description: s.description,
@@ -278,7 +286,7 @@ export async function importArchive(
           author: s.author,
           category: CATEGORIES.find((c) => c === s.category) ?? null,
           explicit: s.explicit,
-          coverMediaId: cover ? newMedia.get(s.coverPublicId!)! : null,
+          ...(cover && { coverKey: cover.key, coverPx: cover.px }),
           embedPolicy: s.embedPolicy,
           theme: parseTheme(s.theme) ?? "standard",
           statsEnabled: s.statsEnabled ?? true,
@@ -309,10 +317,12 @@ export async function importArchive(
       };
     });
     if (oldAvatar) await o.storage?.delete(oldAvatar).catch(() => undefined);
+    if (oldCover) await o.storage?.delete(oldCover).catch(() => undefined);
     return report;
   } catch (e) {
     await Promise.all(moved.map((id) => rm(join(uploads, id), { force: true })));
     if (avatarKey) await o.storage?.delete(avatarKey).catch(() => undefined);
+    if (cover) await o.storage?.delete(cover.key).catch(() => undefined);
     await Promise.all(posterKeys.map((k) => o.storage?.delete(k).catch(() => undefined)));
     throw e;
   } finally {

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomFillSync, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readArchive, writeArchive, type Manifest } from "@hysocial/archive";
+import { MAX_COVER_B64, readArchive, writeArchive, type Manifest } from "@hysocial/archive";
 import {
   aiToken,
   collection,
@@ -808,6 +808,7 @@ describe("Import", () => {
     const s = await instance();
     const json = (body: unknown) => ({ body: JSON.stringify(body) });
     expect((await s.send("POST", "/api/settings/avatar", { body: png })).status).toBe(200);
+    expect((await s.send("POST", "/api/settings/podcast-cover", { body: png })).status).toBe(200);
     expect(
       (
         await s.send(
@@ -815,7 +816,11 @@ describe("Import", () => {
           "/api/settings/site",
           json({
             bio: "Hallo",
-            links: [{ url: "https://example.com/", label: "Web" }, { url: "mailto:a@b.de" }],
+            links: [
+              { url: "https://example.com/", label: "Web" },
+              { url: "mailto:a@b.de" },
+              ...[3, 4, 5].map((n) => ({ url: `https://example.com/${n}` })),
+            ],
             reelsEnabled: false,
             podcastsEnabled: false,
             notesEnabled: true,
@@ -827,6 +832,7 @@ describe("Import", () => {
     const manifest = await readManifest(tar);
     expect(manifest.settings).toMatchObject({ bio: "Hallo", reelsEnabled: false });
     expect(manifest.settings?.avatar?.length).toBeGreaterThan(100);
+    expect(manifest.settings?.cover?.length).toBeGreaterThan(100);
 
     const plain = await instance();
     expect((await post(plain, tar)).status).toBe(201);
@@ -834,7 +840,9 @@ describe("Import", () => {
 
     const t = await instance();
     await t.send("POST", "/api/settings/avatar", { body: png });
+    await t.send("POST", "/api/settings/podcast-cover", { body: png });
     const oldKey = t.db.select().from(instanceProfile).get()!.avatarKey!;
+    const oldCover = t.db.select().from(instanceProfile).get()!.coverKey!;
     expect((await post(t, tar, {}, "?settings=1")).status).toBe(201);
     const row = t.db.select().from(instanceProfile).get()!;
     expect(row).toMatchObject({
@@ -847,11 +855,98 @@ describe("Import", () => {
     expect(JSON.parse(row.profileLinks)).toEqual([
       { url: "https://example.com/", label: "Web" },
       { url: "mailto:a@b.de", label: null },
+      ...[3, 4, 5].map((n) => ({ url: `https://example.com/${n}`, label: null })),
     ]);
     expect(row.avatarKey).not.toBe(oldKey);
     expect(await t.storage.stat(oldKey)).toBeNull();
     const img = await sharp(await concat((await t.storage.get(row.avatarKey!))!.stream)).metadata();
     expect([img.width, img.height]).toEqual([512, 512]);
+    expect(row.coverKey).not.toBe(oldCover);
+    expect(await t.storage.stat(oldCover)).toBeNull();
+    const cov = await sharp(await concat((await t.storage.get(row.coverKey!))!.stream)).metadata();
+    expect([cov.format, cov.width, cov.height]).toEqual(["jpeg", 300, 300]);
+    expect(row.coverPx).toBe(300);
+  });
+
+  it("Import mit Einstellungen lässt ein vorhandenes Cover stehen, wenn das Archiv keins hat", async () => {
+    const png = await sharp({
+      create: { width: 300, height: 300, channels: 3, background: "#36c" },
+    })
+      .png()
+      .toBuffer();
+    const s = await instance(); // Quelle ohne Cover
+    await s.send("PATCH", "/api/settings/site", { body: JSON.stringify({ bio: "Neu" }) });
+    const tar = await s.archive();
+    expect((await readManifest(tar)).settings?.cover).toBeUndefined();
+    const t = await instance();
+    await t.send("POST", "/api/settings/podcast-cover", { body: png });
+    const old = t.db.select().from(instanceProfile).get()!.coverKey!;
+    expect((await post(t, tar, {}, "?settings=1")).status).toBe(201);
+    const row = t.db.select().from(instanceProfile).get()!;
+    expect(row.bio).toBe("Neu");
+    expect(row.coverKey).toBe(old);
+    expect(await t.storage.stat(old)).not.toBeNull();
+  });
+
+  it("Import mit Einstellungen: unlesbares Cover im Archiv lässt das vorhandene Cover und seine Datei stehen", async () => {
+    const png = await sharp({
+      create: { width: 300, height: 300, channels: 3, background: "#36c" },
+    })
+      .png()
+      .toBuffer();
+    const settings = {
+      title: "Alt",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverPublicId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+      cover: Buffer.from("kein bild").toString("base64"),
+    };
+    const t = await instance();
+    await t.send("POST", "/api/settings/podcast-cover", { body: png });
+    const old = t.db.select().from(instanceProfile).get()!.coverKey!;
+    const res = await post(
+      t,
+      await rawArchive(baseManifest({ settings } as never)),
+      {},
+      "?settings=1",
+    );
+    expect(res.status).toBe(201);
+    expect(t.db.select().from(instanceProfile).get()!.coverKey).toBe(old);
+    expect(await t.storage.stat(old)).not.toBeNull();
+  });
+
+  it("Export: Cover über dem Manifest-Limit wird ausgelassen, der Export gelingt", async () => {
+    const png = await sharp({
+      create: { width: 300, height: 300, channels: 3, background: "#36c" },
+    })
+      .png()
+      .toBuffer();
+    const s = await instance();
+    await s.send("POST", "/api/settings/podcast-cover", { body: png });
+    const key = s.db.select().from(instanceProfile).get()!.coverKey!;
+    const huge = Buffer.alloc(Math.ceil(((MAX_COVER_B64 + 4) / 4) * 3));
+    await s.storage.delete(key);
+    await s.storage.put(key, Readable.from(huge), huge.length);
+    expect((await readManifest(await s.archive())).settings?.cover).toBeUndefined();
+  });
+
+  it("Cover maximaler Größe (Rauschen): Export bleibt unter dem Cover-Limit des Manifests", async () => {
+    const big = await sharp(randomFillSync(Buffer.alloc(2400 * 2400 * 3)), {
+      raw: { width: 2400, height: 2400, channels: 3 },
+    })
+      .png({ compressionLevel: 0 })
+      .toBuffer();
+    const s = await instance();
+    expect((await s.send("POST", "/api/settings/podcast-cover", { body: big })).status).toBe(200);
+    const cover = s.db.select().from(instanceProfile).get()!;
+    expect(cover.coverPx).toBe(2000);
+    const m = await readManifest(await s.archive());
+    expect(m.settings!.cover!.length).toBeLessThanOrEqual(4 * 1024 * 1024);
   });
 
   it("created_via reist mit (alte Archive ohne Feld laufen), Schlüssel stehen nie im Archiv", async () => {
@@ -1014,11 +1109,7 @@ describe("Import", () => {
     for (const extra of [
       { links: [{ url: "javascript:alert(1)", label: null }] },
       {
-        links: [
-          { url: "https://a.de", label: null },
-          { url: "https://b.de", label: null },
-          { url: "https://c.de", label: null },
-        ],
+        links: [1, 2, 3, 4, 5, 6].map((n) => ({ url: `https://a${n}.de`, label: null })),
       },
       { bio: "x".repeat(301) },
       {

@@ -63,7 +63,7 @@ Prüfen: `docker compose ps` zeigt `app` und `worker` als `healthy`, und `curl h
 2. **Wiederherstellungscodes speichern.** Es sind zehn Codes, jeder gilt einmal, sie werden nur jetzt angezeigt. Bewahre sie getrennt von diesem Gerät auf.
 3. Das Token gilt genau einmal. Danach ist die Einrichtung geschlossen, der Link liefert "bereits eingerichtet".
 4. In der Verwaltung (`/admin`) über "Neu erstellen" oder unter "Beiträge" hochladen, Sichtbarkeit wählen (öffentlich, nur mit Link, Passwort, privat) und veröffentlichen. Der Worker erstellt Vorschauen und Web-Formate; bis dahin steht der Beitrag auf "Wird verarbeitet".
-5. Unter "Einstellungen" im Reiter "Profil" Profilbild, Namen, Kurztext und Links festlegen, im Reiter "Darstellung" die Farbwelt, im Reiter "Inhalt" die Inhaltsarten und die Statistik; unter "Teilen und Feeds" die Einbettungsrichtlinie, unter "Daten" das erste Backup prüfen (und bei Bedarf das Sicherungsziel).
+5. Unter "Profil" Profilbild, Namen, Kurztext und Links festlegen, im Reiter "Darstellung" die Farbwelt, im Reiter "Inhalt" die Inhaltsarten und die Statistik; unter "Teilen und Feeds" die Einbettungsrichtlinie, unter "Daten" das erste Backup prüfen (und bei Bedarf das Sicherungsziel).
 
 Anmeldung später: `/login`, mit Wiederherstellungscode `/login/recovery`.
 

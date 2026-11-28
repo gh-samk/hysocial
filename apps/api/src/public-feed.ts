@@ -5,7 +5,7 @@ import { media, mediaFile, mediaTag, mediaTypes, note, type Db } from "@hysocial
 import { bad } from "./http.ts";
 import type { MediaRoutesEnv } from "./media/routes.ts";
 import { decodeCursor, encodeCursor, mediaViews, PAGE } from "./media/shared.ts";
-import { enabledTypes, loadSite, siteCover } from "./share/profile.ts";
+import { coverUrlOf, enabledTypes, loadSite } from "./share/profile.ts";
 
 const KINDS = [...mediaTypes, "note"] as const;
 const query = z.object({
@@ -132,7 +132,7 @@ export function publicFeedRoutes(env: MediaRoutesEnv, db: Db) {
       : [];
     // Folge ohne eigenes Cover zeigt das Podcast-Cover der Instanz (serverseitig aufgelöst, kein Client baut die Regel nach).
     const fallbackCover = picked.some((m) => m.type === "podcast")
-      ? siteCover(db, fileUrl, "thumb")
+      ? coverUrlOf(new URL(env.APP_URL).origin, loadSite(db).coverKey)
       : null;
     const files = picked.length
       ? db

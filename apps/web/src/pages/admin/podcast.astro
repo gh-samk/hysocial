@@ -1,0 +1,40 @@
+---
+import { createT } from "@hysocial/i18n";
+import PageHead from "../../components/PageHead.astro";
+import PodcastSettings from "../../components/PodcastSettings.tsx";
+import { Notice } from "../../components/ui.tsx";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import type { SiteSettings } from "../../lib/share.ts";
+import { adminGet, adminGuard, siteInfo } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const info = await siteInfo(Astro.request);
+const res = g.me ? await adminGet<SiteSettings>(Astro.request, "/api/settings/site") : null;
+if (res?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const site = res?.data ?? null;
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="podcast" title="admin.podcastTitle">
+  <PageHead locale={g.locale} title={t("admin.podcastTitle")} icon="podcast" sub={t("share.podcastPageIntro")} />
+  {
+    !info.types.podcast && (
+      <Notice kind="warning">
+        <p>{t("share.podcastOff")}</p>
+      </Notice>
+    )
+  }
+  {
+    site ? (
+      <PodcastSettings client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={site} />
+    ) : (
+      <div class="notice notice-danger" role="alert">
+        <div>
+          <p>{t("admin.loadError")}</p>
+          <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
+        </div>
+      </div>
+    )
+  }
+</AdminLayout>

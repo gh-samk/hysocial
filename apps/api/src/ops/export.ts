@@ -5,6 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import {
   ArchiveError,
   manifestEntry,
+  MAX_COVER_B64,
   MAX_POSTER_B64,
   PUBLIC_ID,
   README_NAME,
@@ -129,6 +130,9 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
 
   const avatar = site.avatarKey ? await storage.get(site.avatarKey) : null;
   const avatarB64 = avatar && (await buffer(avatar.stream)).toString("base64");
+  const cover = site.coverKey ? await storage.get(site.coverKey) : null;
+  const coverRaw = cover && (await buffer(cover.stream)).toString("base64");
+  const coverB64 = coverRaw && coverRaw.length <= MAX_COVER_B64 ? coverRaw : null; // älteres, größeres Cover: nicht ins Archiv, sonst scheitert der Import
 
   yield manifestEntry({
     format: "hysocial-archive",
@@ -175,7 +179,7 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
           author: site.author,
           category: site.category,
           explicit: site.explicit,
-          coverPublicId: (site.coverMediaId && publicOf.get(site.coverMediaId)) || null,
+          coverPublicId: null,
           embedPolicy: site.embedPolicy,
           embedOrigins: site.embedOrigins,
           theme: site.theme,
@@ -189,6 +193,7 @@ async function* entries(db: Db, storage: Storage, appVersion: string): AsyncGene
           bio: site.bio,
           links: site.links,
           ...(avatarB64 && { avatar: avatarB64 }),
+          ...(coverB64 && { cover: coverB64 }),
         }
       : null,
   });

@@ -50,6 +50,15 @@ export const sumSeries = (rows: readonly Day[]) =>
     plays: 0,
   });
 
+export const TABLE_PAGE = 7;
+
+/** Seite `page` (ab 1, wird auf den gültigen Bereich begrenzt) einer Liste; `pages` mindestens 1. */
+export function pageOf<T>(rows: readonly T[], page: number, size = TABLE_PAGE) {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const at = Math.min(Math.max(1, page), pages);
+  return { rows: rows.slice((at - 1) * size, at * size), page: at, pages, from: (at - 1) * size };
+}
+
 /** Anteil am Maximum (0 bis 1) je Wert; alles 0: alles 0. Rundung auf 4 Stellen reicht für Pixel. */
 export function shares(values: readonly number[]): number[] {
   const max = Math.max(0, ...values);

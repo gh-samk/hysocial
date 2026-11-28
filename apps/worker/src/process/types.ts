@@ -16,6 +16,8 @@ export type Processed = {
   durationMs: number | null;
   original: { ext: string; mime: string };
   files: OutFile[];
+  /** Vom Inhalt abgeleiteter Typ (Video: Hochformat = Reel); ersetzt den vom Client angegebenen. */
+  type?: "reel" | "video";
 };
 /** work = leeres Arbeitsverzeichnis des Jobs, input = Originaldatei. */
 export type Processor = (

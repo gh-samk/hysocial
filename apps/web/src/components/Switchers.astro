@@ -2,67 +2,37 @@
 import { createT, locales, type Locale } from "@hysocial/i18n";
 import { Icon } from "./ui.tsx";
 
-/** segment: Zeilen der Seite "Mehr" (Sprache als Text, Hell/Dunkel/System als Symbole mit Namen im aria-label). */
-const { locale, segment = false } = Astro.props as { locale: Locale; segment?: boolean };
+/**
+ * Kompakte Umschalter für die Kopfzeile und die rechte Spalte: Sprache als ein Link auf die andere Sprache,
+ * Hell/Dunkel/System als ein Knopf, der reihum schaltet. Die Logik (localStorage, aria-label) steht in Base.astro.
+ */
+const { locale } = Astro.props as { locale: Locale };
 const t = createT(locale);
 const names: Record<Locale, string> = { de: "Deutsch", en: "English" };
-const hrefFor = (l: Locale) => {
-  const u = new URL(Astro.url);
-  u.searchParams.set("lang", l);
-  return u.pathname + u.search;
-};
+const other = locales.find((l) => l !== locale) ?? locale;
+const href = new URL(Astro.url);
+href.searchParams.set("lang", other);
 const themes = [
-  ["system", "app.themeSystem", "desktop"],
   ["light", "app.themeLight", "sun"],
   ["dark", "app.themeDark", "moon"],
+  ["system", "app.themeSystem", "desktop"],
 ] as const;
+const label = (name: string) => `${t("app.theme")}: ${name}`;
 ---
 
-{
-  segment ? (
-    <div class="setbox">
-      <div class="setrow">
-        <span>{t("app.language")}</span>
-        <div class="segment" role="group" aria-label={t("app.language")}>
-          {locales.map((l) => (
-            <a href={hrefFor(l)} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>
-              {l.toUpperCase()}
-            </a>
-          ))}
-        </div>
-      </div>
-      <div class="setrow">
-        <span>{t("app.theme")}</span>
-        <div class="segment" role="group" aria-label={t("app.theme")}>
-          {themes.map(([id, key, icon]) => (
-            <button type="button" data-theme-set={id} aria-pressed="false" aria-label={t(key)}>
-              <Icon name={icon} size={24} />
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  ) : (
-
 <div class="switchers">
-  <div class="switch" role="group" aria-label={t("app.language")}>
-    {
-      locales.map((l) => (
-        <a href={hrefFor(l)} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>
-          {names[l]}
-        </a>
-      ))
-    }
-  </div>
-  <div class="switch" role="group" aria-label={t("app.theme")}>
-    {
-      themes.map(([id, key]) => (
-        <button type="button" data-theme-set={id} aria-pressed="false">
-          {t(key)}
-        </button>
-      ))
-    }
-  </div>
+  <a class="iconbtn" href={href.pathname + href.search} hreflang={other} lang={other} data-lang={other} aria-label={names[other]} data-tip={names[other]}>
+    {other.toUpperCase()}
+  </a>
+  <button
+    class="iconbtn tcycle"
+    type="button"
+    data-theme-cycle
+    data-cur="light"
+    aria-label={label(t("app.themeLight"))}
+    data-tip={label(t("app.themeLight"))}
+    {...Object.fromEntries(themes.map(([id, key]) => [`data-l-${id}`, label(t(key))]))}
+  >
+    {themes.map(([id, , icon]) => <span data-for={id}><Icon name={icon} size={24} /></span>)}
+  </button>
 </div>
-)
-}

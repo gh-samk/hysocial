@@ -272,7 +272,6 @@ export default function CollectionForm({ locale, csrf, collection, origin, creat
             {t("collection.save")}
           </Button>
         </div>
-        {collection && <p className="sub">{values.title || base.title}</p>}
       </div>
       {created && !dirty && <Notice kind="success">{t("collection.created")}</Notice>}
       <form id="collection-form" className="stack4" onSubmit={submit} noValidate>

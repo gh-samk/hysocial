@@ -37,7 +37,15 @@ import {
   setCustomPoster,
 } from "./poster.ts";
 import { removeMedia } from "./remove.ts";
-import { decodeCursor, encodeCursor, mediaViews, PAGE, UUID, type Vars } from "./shared.ts";
+import {
+  ADMIN_PAGE,
+  decodeCursor,
+  encodeCursor,
+  mediaViews,
+  PAGE,
+  UUID,
+  type Vars,
+} from "./shared.ts";
 import { signUnlock, UNLOCK_TTL_SEC, unlockCookieName, verifyUnlock } from "./signing.ts";
 import { uploadDir } from "../uploads.ts";
 
@@ -127,6 +135,7 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
     cursor: string | undefined,
     where: SQL[],
     view: (m: Media, previewUrl: string | null) => T,
+    size = PAGE,
   ) {
     const cur = cursor === undefined ? undefined : decodeCursor(cursor);
     if (cur === null) return null;
@@ -145,13 +154,13 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
         ),
       )
       .orderBy(desc(media.createdAt), desc(media.id))
-      .limit(PAGE + 1)
+      .limit(size + 1)
       .all();
-    const items = rows.slice(0, PAGE);
+    const items = rows.slice(0, size);
     const prev = previews(items);
     return {
       items: items.map((m) => view(m, prev.get(m.id) ?? null)),
-      nextCursor: rows.length > PAGE ? encodeCursor(items[PAGE - 1]!) : null,
+      nextCursor: rows.length > size ? encodeCursor(items[size - 1]!) : null,
     };
   }
 
@@ -187,22 +196,25 @@ export function mediaRoutes(env: MediaRoutesEnv, db: Db, storage: Storage) {
   r.get("/media", authed, (c) => {
     const q = adminQuery.safeParse(c.req.query());
     if (!q.success) return bad(c);
-    const res = page(
-      q.data.cursor,
-      [
-        q.data.type ? eq(media.type, q.data.type) : undefined,
-        q.data.status ? eq(media.status, q.data.status) : undefined,
-        q.data.visibility ? eq(media.visibility, q.data.visibility) : undefined,
-        q.data.q
-          ? sql`${media.title} like ${`%${q.data.q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`
-          : undefined,
-        q.data.created_via ? eq(media.createdVia, q.data.created_via) : undefined,
-      ].filter((w): w is SQL => w !== undefined),
-      adminView,
-    );
+    const where = [
+      q.data.type ? eq(media.type, q.data.type) : undefined,
+      q.data.status ? eq(media.status, q.data.status) : undefined,
+      q.data.visibility ? eq(media.visibility, q.data.visibility) : undefined,
+      q.data.q
+        ? sql`${media.title} like ${`%${q.data.q.replace(/[\\%_]/g, "\\$&")}%`} escape '\\'`
+        : undefined,
+      q.data.created_via ? eq(media.createdVia, q.data.created_via) : undefined,
+    ].filter((w): w is SQL => w !== undefined);
+    const res = page(q.data.cursor, where, adminView, ADMIN_PAGE);
     return res
       ? c.json({
           ...res,
+          // Treffer insgesamt (alle Seiten) für "Seite x von y".
+          total: db
+            .select({ n: sql<number>`count(*)` })
+            .from(media)
+            .where(and(...where))
+            .get()!.n,
           // Zähler "Entwürfe von KI" für Filter und Dashboard.
           draftCount: db
             .select({ n: sql<number>`count(*)` })

@@ -11,7 +11,7 @@ export const NAME_MAX = 120;
 /** Grenzen wie PATCH /api/settings/site (apps/api/src/share/profile.ts). */
 export const BIO_MAX = 300;
 export const LINK_LABEL_MAX = 40;
-export const LINKS_MAX = 2;
+export const LINKS_MAX = 5;
 
 export type LinkValue = { url: string; label: string };
 
@@ -39,14 +39,51 @@ export type InstanceValues = {
 export const isLastType = (v: InstanceValues, key: TypeKey) =>
   v[key] && TYPE_SWITCHES.every(([k]) => k === key || !v[k]);
 
-/** Art der Adresse wie in der API (http/https mit Host ohne Zugangsdaten, mailto mit Adresse); null = ungültig. */
-export function linkKind(raw: string): "web" | "mail" | null {
+/** Bekannte Messenger-Hosts (Gruppen-/Einladungslinks); bleiben normale https-Links, nur die Anzeige erkennt sie. */
+const MESSENGER_HOSTS: Record<string, Messenger> = {
+  "chat.whatsapp.com": "whatsapp",
+  "t.me": "telegram",
+  "telegram.me": "telegram",
+  "signal.group": "signal",
+  "signal.me": "signal",
+  "discord.gg": "discord",
+  "matrix.to": "matrix",
+  "threema.id": "threema",
+};
+export type Messenger = "whatsapp" | "telegram" | "signal" | "discord" | "matrix" | "threema";
+
+export function messengerOf(raw: string): Messenger | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.replace(/^www\./, "");
+    if (host === "discord.com" && u.pathname.startsWith("/invite")) return "discord";
+    return MESSENGER_HOSTS[host] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Telefonnummer wie in der API (apps/api/src/share/profile.ts): 5 bis 20 Ziffern, Leerzeichen, Striche und Klammern erlaubt. */
+export const isTel = (raw: string): boolean => {
+  const m = /^(?:tel:)?\+?([\d\s\-()]*)$/i.exec(raw.trim());
+  const n = m?.[1]?.replace(/\D/g, "").length ?? 0;
+  return n >= 5 && n <= 20;
+};
+
+/** Art der Adresse wie in der API (http/https mit Host ohne Zugangsdaten, mailto mit Adresse, Telefonnummer); null = ungültig. */
+export function linkKind(raw: string): "web" | "mail" | "phone" | "messenger" | null {
   const s = raw.trim();
+  if (isTel(s)) return "phone";
   if (!s || s.length > 500 || /[\s\p{Cc}]/u.test(s)) return null;
   try {
     const u = new URL(s);
     if (u.protocol === "http:" || u.protocol === "https:")
-      return u.hostname && !u.username && !u.password ? "web" : null;
+      return u.hostname && !u.username && !u.password
+        ? messengerOf(s)
+          ? "messenger"
+          : "web"
+        : null;
     return u.protocol === "mailto:" && u.pathname ? "mail" : null;
   } catch {
     return null;

@@ -6,10 +6,15 @@ import { classify, messageFor, waitMinutes } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { Button, ErrorSummary, Field, Icon, Notice } from "./ui.tsx";
 
-type Props = { locale: Locale; resetAvailable: boolean; status?: "loggedOut" | "expired" };
+type Props = {
+  locale: Locale;
+  siteName: string;
+  resetAvailable: boolean;
+  status?: "loggedOut" | "expired";
+};
 type Result = ApiResult;
 
-export default function LoginForm({ locale, resetAvailable, status }: Props) {
+export default function LoginForm({ locale, siteName, resetAvailable, status }: Props) {
   const t = createT(locale);
   const q = locale === "de" ? "?lang=de" : "?lang=en";
   const [passkey, setPasskey] = useState(false);
@@ -64,8 +69,7 @@ export default function LoginForm({ locale, resetAvailable, status }: Props) {
   return (
     <>
       <div className="auth-head">
-        <h1>{t("login.title")}</h1>
-        <p>{t("login.intro")}</p>
+        <h1>{siteName}</h1>
       </div>
       <div className="auth-msg">
         {status === "loggedOut" && !error && <Notice kind="success">{t("login.loggedOut")}</Notice>}

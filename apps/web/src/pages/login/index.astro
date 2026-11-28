@@ -2,17 +2,18 @@
 import { createT } from "@hysocial/i18n";
 import LoginForm from "../../components/LoginForm.tsx";
 import Base from "../../layouts/Base.astro";
-import { getMe, localeOf, resetAvailable, setupNeeded } from "../../lib/server.ts";
+import { getMe, localeOf, resetAvailable, setupNeeded, siteInfo } from "../../lib/server.ts";
 
 const locale = localeOf(Astro);
 const t = createT(locale);
-const [me, notSetup, reset] = await Promise.all([getMe(Astro.request), setupNeeded(), resetAvailable()]);
+const [me, notSetup, reset, site] = await Promise.all([getMe(Astro.request), setupNeeded(), resetAvailable(), siteInfo(Astro.request)]);
 if (me !== "none" && me !== "error") return Astro.redirect("/admin");
 const s = Astro.url.searchParams.get("status");
 const status = s === "loggedOut" || s === "expired" ? s : undefined;
 ---
 
 <Base locale={locale} title={t("login.title")} nav={false}>
+  <div class="authwrap">
   <div class="authbox">
     {
       notSetup ? (
@@ -21,8 +22,13 @@ const status = s === "loggedOut" || s === "expired" ? s : undefined;
           <p>{t("login.notSetupBody")}</p>
         </div>
       ) : (
-        <LoginForm client:load locale={locale} resetAvailable={reset} status={status} />
+        <LoginForm client:load locale={locale} resetAvailable={reset} status={status} siteName={site.title ?? t("app.name")} />
       )
     }
+  </div>
+  <div class="foot-more">
+    <p>{t("home.footerLine1")}</p>
+    <p>{t("home.footerLine2")}</p>
+  </div>
   </div>
 </Base>

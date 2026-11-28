@@ -267,6 +267,32 @@ describe("Archiv", () => {
     expect(got[0]!.equals(A) && got[1]!.length === 0).toBe(true);
   });
 
+  it("settings.links: 2 und 5 Einträge gültig, 6 abgelehnt", () => {
+    const settings = {
+      title: "T",
+      description: "",
+      language: "de",
+      author: null,
+      category: null,
+      explicit: false,
+      coverPublicId: null,
+      embedPolicy: "any",
+      embedOrigins: [],
+    };
+    const ok = (n: number) =>
+      manifestSchema.safeParse({
+        ...manifestFor([]),
+        settings: {
+          ...settings,
+          links: Array.from({ length: n }, (_, i) => ({
+            url: `https://a.example/${i}`,
+            label: null,
+          })),
+        },
+      }).success;
+    expect([ok(2), ok(5), ok(6)]).toEqual([true, true, false]);
+  });
+
   it("ungelesene Dateien werden trotzdem geprüft", async () => {
     const t = await build([A], (m) => (m.media[0]!.file.sha256 = "0".repeat(64)));
     const e = await code(

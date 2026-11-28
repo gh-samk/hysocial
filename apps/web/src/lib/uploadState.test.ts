@@ -3,6 +3,7 @@ import {
   canRetryUpload,
   classifyError,
   isActive,
+  mediaTypeFor,
   nextToStart,
   percent,
   shouldEmit,
@@ -114,5 +115,21 @@ describe("Fehler", () => {
     expect(canRetryUpload("failed")).toBe(true);
     expect(canRetryUpload("tooLarge")).toBe(false);
     expect(canRetryUpload("type")).toBe(false);
+  });
+});
+
+describe("mediaTypeFor", () => {
+  const photo = { name: "a.jpg", type: "image/jpeg" };
+  const clip = { name: "a.mp4", type: "video/mp4" };
+  it("Foto = Bild, Video hochkant = Reel, quer oder quadratisch = Video", () => {
+    expect(mediaTypeFor(photo, null)).toBe("image");
+    expect(mediaTypeFor(clip, { width: 1080, height: 1920 })).toBe("reel");
+    expect(mediaTypeFor(clip, { width: 1920, height: 1080 })).toBe("video");
+    expect(mediaTypeFor(clip, { width: 1080, height: 1080 })).toBe("video");
+  });
+  it("ohne Metadaten: Video; ohne MIME entscheidet die Endung", () => {
+    expect(mediaTypeFor(clip, null)).toBe("video");
+    expect(mediaTypeFor({ name: "x.MOV", type: "" }, null)).toBe("video");
+    expect(mediaTypeFor({ name: "x.bin", type: "" }, null)).toBe("image");
   });
 });

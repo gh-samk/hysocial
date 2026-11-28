@@ -1,5 +1,6 @@
 ---
 import { createT } from "@hysocial/i18n";
+import ProfileHead from "../../components/ProfileHead.astro";
 import { Icon, Notice } from "../../components/ui.tsx";
 import Base from "../../layouts/Base.astro";
 import { collectionPath } from "../../lib/public.ts";
@@ -22,8 +23,9 @@ const description = t("collection.seoListDescription", { site: siteName });
     <meta name="description" content={description} />
     {origin && <link rel="canonical" href={`${origin}/c`} />}
   </Fragment>
-  <div class="public">
-    <h1>{t("collection.publicTitle")}</h1>
+  <ProfileHead locale={locale} site={site} name={siteName} highlights={[]} />
+  <div class="page more-page">
+    <h2 class="h-sec first"><Icon name="folders" size={24} />{t("collection.publicTitle")}</h2>
     <p class="public-intro">{t("collection.publicIntro")}</p>
     {
       !res.data && (
@@ -45,7 +47,7 @@ const description = t("collection.seoListDescription", { site: siteName });
     }
     {
       items.length > 0 && (
-        <ul class="cc-grid" aria-label={t("collection.publicListLabel")} lang={site.language ?? locale}>
+        <ul class="cc-grid cc-list" aria-label={t("collection.publicListLabel")} lang={site.language ?? locale}>
           {items.map((c) => (
             <li>
               <a class="cc" href={`${collectionPath(c.publicId)}?lang=${locale}`}>

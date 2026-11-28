@@ -11,6 +11,8 @@ export type TypeFlags = Record<MediaType | "note", boolean>;
 export const HOME_ROWS = ["image", "reel", "video", "podcast", "note"] as const;
 export type HomeRow = (typeof HOME_ROWS)[number];
 export const HOME_ROW_SIZE = 4;
+/** Videos sind breit: auf der Startseite nur die neuesten zwei. */
+export const HOME_ROW_MAX: Partial<Record<HomeRow, number>> = { video: 2 };
 
 /** Filter → ?types= der API; "all" ohne Parameter (Medien und, falls aktiv, Tweets). */
 export const feedApiUrl = (filter: HomeFilter, cursor?: string | null, around?: string | null) => {
@@ -48,9 +50,9 @@ const CHIPS: readonly {
   { key: "note", icon: "note", label: "mosaic.chipNotes" },
 ];
 
-/** Filterleiste: "Alles" plus jede eingeschaltete Inhaltsart. */
+/** Filterleiste: "Alles" plus jede eingeschaltete Medienart. */
 export const filterChips = (types: TypeFlags) =>
-  CHIPS.filter((c) => c.key === "all" || types[c.key]);
+  CHIPS.filter((c) => c.key === "all" || (c.key !== "note" && types[c.key])); // Tweets: eigener Menüpunkt, kein Filter
 
 /** Hinweis-Seite statt Inhalt, wenn die Art der Adresse abgeschaltet ist. */
 export const KIND_NAME = {

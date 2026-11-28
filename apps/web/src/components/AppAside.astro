@@ -1,14 +1,21 @@
 ---
 import { createT, type Locale } from "@hysocial/i18n";
 import { SEARCH_MAX_LENGTH, tagPath } from "../lib/public.ts";
+import Tools from "./Tools.astro";
 import { Icon } from "./ui.tsx";
 
-/** Rechte Spalte ab 1200: Suche, Tags als Pills, unten der Fußtext. */
-const { locale, tags } = Astro.props as { locale: Locale; tags: string[] };
+/** Rechte Spalte ab 1200: oben Umschalter und Konto, darunter Suche und Tags als Pills. */
+const { locale, tags, owner, avatarUrl } = Astro.props as {
+  locale: Locale;
+  tags: string[];
+  owner: { name: string; csrf: string } | null;
+  avatarUrl?: string | null;
+};
 const t = createT(locale);
 ---
 
 <aside class="saside" aria-label={t("search.title")}>
+  <div class="saside-top"><Tools locale={locale} owner={owner} avatarUrl={avatarUrl} /></div>
   <form class="search" role="search" method="get" action="/search">
     <input type="hidden" name="lang" value={locale} />
     <div class="input-wrap">
@@ -33,5 +40,4 @@ const t = createT(locale);
       </section>
     )
   }
-  <p class="aside-foot">{t("home.footerNote")}</p>
 </aside>

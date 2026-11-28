@@ -265,7 +265,6 @@ export default function MediaEditForm({
             </Button>
           )}
         </div>
-        <p className="sub">{title}</p>
       </div>
 
       {draft && (
@@ -274,279 +273,282 @@ export default function MediaEditForm({
         </Notice>
       )}
 
-      <div className="grid12">
-        <div className="s5 stack4">
-          <section className="panel flush" aria-labelledby="h-preview">
-            <div className="panel-head">
-              <h2 id="h-preview">{t("media.previewTitle")}</h2>
-            </div>
-            <div className="preview">
-              <Preview t={t} item={item} files={files} title={title} />
-            </div>
-            {item.status === "failed" && canRetryProcessing(item.error) && (
-              <div className="panel-foot">
-                <Button
-                  kind="secondary"
-                  busy={retrying}
-                  busyLabel={t("media.retrying")}
-                  type="button"
-                  onClick={retry}
-                >
-                  {t("media.retry")}
-                </Button>
+      <form id="edit-form" className="stack4" onSubmit={submit} noValidate>
+        <div className="grid12">
+          <div className="s5 stack4">
+            <section className="panel flush" aria-labelledby="h-preview">
+              <div className="panel-head">
+                <h2 id="h-preview">{t("media.previewTitle")}</h2>
               </div>
+              <div className="preview">
+                <Preview t={t} item={item} files={files} title={title} />
+              </div>
+              {item.status === "failed" && canRetryProcessing(item.error) && (
+                <div className="panel-foot">
+                  <Button
+                    kind="secondary"
+                    busy={retrying}
+                    busyLabel={t("media.retrying")}
+                    type="button"
+                    onClick={retry}
+                  >
+                    {t("media.retry")}
+                  </Button>
+                </div>
+              )}
+            </section>
+            <section className="panel" aria-labelledby="h-file">
+              <h2 className="panel-h" id="h-file">
+                {t("media.metaTitle")}
+              </h2>
+              <div className="edit-status">
+                <Chip kind={item.status} t={t} />
+                {hint && <p className="help">{hint}</p>}
+                {item.status !== "ready" && <p className="help">{t("visibility.notReadyNote")}</p>}
+              </div>
+              <ul className="meta-list">
+                <li>{t(typeKey(item.type))}</li>
+                {item.sizeBytes !== null && (
+                  <li>{t("media.metaSize", { size: formatBytes(item.sizeBytes, locale) })}</li>
+                )}
+                {item.durationMs !== null && (
+                  <li>{t("media.metaDuration", { duration: formatDuration(item.durationMs) })}</li>
+                )}
+                {item.width !== null && item.height !== null && (
+                  <li>{t("media.metaDimensions", { width: item.width, height: item.height })}</li>
+                )}
+                <li>
+                  <span suppressHydrationWarning>
+                    {t("media.metaUploaded", { date: formatDate(item.createdAt, locale) })}
+                  </span>
+                </li>
+              </ul>
+            </section>
+          </div>
+
+          <div className="s7 stack4">
+            {summary.length > 1 && (
+              <Notice kind="danger">
+                <p>{t("errors.summary", { count: summary.length })}</p>
+                <ul>
+                  {summary.map((f) => (
+                    <li key={f}>
+                      <a href={`#${f}`}>{`${t(FIELD_LABELS[f])}: ${errorText(errors[f])}`}</a>
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
             )}
-          </section>
-          <section className="panel" aria-labelledby="h-file">
-            <h2 className="panel-h" id="h-file">
-              {t("media.metaTitle")}
-            </h2>
-            <div className="edit-status">
-              <Chip kind={item.status} t={t} />
-              {hint && <p className="help">{hint}</p>}
-              {item.status !== "ready" && <p className="help">{t("visibility.notReadyNote")}</p>}
-            </div>
-            <ul className="meta-list">
-              <li>{t(typeKey(item.type))}</li>
-              {item.sizeBytes !== null && (
-                <li>{t("media.metaSize", { size: formatBytes(item.sizeBytes, locale) })}</li>
-              )}
-              {item.durationMs !== null && (
-                <li>{t("media.metaDuration", { duration: formatDuration(item.durationMs) })}</li>
-              )}
-              {item.width !== null && item.height !== null && (
-                <li>{t("media.metaDimensions", { width: item.width, height: item.height })}</li>
-              )}
-              <li>
-                <span suppressHydrationWarning>
-                  {t("media.metaUploaded", { date: formatDate(item.createdAt, locale) })}
+
+            <section className="panel stack4" aria-labelledby="h-details">
+              <h2 className="panel-h" id="h-details">
+                {t("edit.details")}
+              </h2>
+              <div className="field">
+                <label htmlFor="title">{t("media.fieldTitle")}</label>
+                <input
+                  id="title"
+                  name="title"
+                  type="text"
+                  value={values.title}
+                  readOnly={saving}
+                  aria-invalid={errors.title ? true : undefined}
+                  aria-describedby={`title-help${errors.title ? " title-error" : ""}`}
+                  onChange={(e) => change({ title: e.target.value })}
+                  onBlur={blur("title")}
+                />
+                <p id="title-help" className="help">
+                  {t("media.fieldTitleHelp", { max: TITLE_MAX })}
+                  {titleLeft !== null && ` ${t("media.charsLeft", { count: titleLeft })}`}
+                </p>
+                <FieldError id="title" text={errorText(errors.title)} />
+                <span className="visually-hidden" aria-live="polite">
+                  {titleLeft !== null &&
+                    t("media.charsLeft", { count: charsLeftAnnounce(titleLeft) })}
                 </span>
-              </li>
-            </ul>
-          </section>
+              </div>
+
+              <div className="field">
+                <label htmlFor="description">{t("media.fieldDescription")}</label>
+                <textarea
+                  id="description"
+                  name="description"
+                  rows={12}
+                  value={values.description}
+                  readOnly={saving}
+                  aria-invalid={errors.description ? true : undefined}
+                  aria-describedby={`description-help${errors.description ? " description-error" : ""}`}
+                  onChange={(e) => change({ description: e.target.value })}
+                  onBlur={blur("description")}
+                />
+                <p id="description-help" className="help">
+                  {t("media.fieldDescriptionHelp", { max: DESCRIPTION_MAX })}
+                  {descLeft !== null && ` ${t("media.charsLeft", { count: descLeft })}`}
+                </p>
+                <FieldError id="description" text={errorText(errors.description)} />
+                <span className="visually-hidden" aria-live="polite">
+                  {descLeft !== null &&
+                    t("media.charsLeft", { count: charsLeftAnnounce(descLeft) })}
+                </span>
+              </div>
+
+              <TagInput
+                locale={locale}
+                value={values.tags}
+                readOnly={saving}
+                onChange={(tags) => change({ tags })}
+              />
+
+              {item.type === "podcast" && (
+                <fieldset className="methods episode-fields">
+                  <legend>{t("episode.legend")}</legend>
+                  <p className="help">{t("episode.hint")}</p>
+                  <div className="episode-numbers">
+                    {(["season", "episode"] as const).map((f) => (
+                      <div className="field" key={f}>
+                        <label htmlFor={f}>
+                          {t(f === "season" ? "episode.season" : "episode.episode")}
+                        </label>
+                        <input
+                          id={f}
+                          name={f}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={EPISODE_MAX}
+                          step={1}
+                          value={values[f]}
+                          readOnly={saving}
+                          aria-invalid={errors[f] ? true : undefined}
+                          aria-describedby={`episode-number-help${errors[f] ? ` ${f}-error` : ""}`}
+                          onChange={(e) =>
+                            change(
+                              f === "season"
+                                ? { season: e.target.value }
+                                : { episode: e.target.value },
+                            )
+                          }
+                          onBlur={blur(f)}
+                        />
+                        <FieldError id={f} text={errorText(errors[f])} />
+                      </div>
+                    ))}
+                  </div>
+                  <p id="episode-number-help" className="help">
+                    {t("episode.numberHelp")}
+                  </p>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={values.explicit}
+                      aria-describedby="episode-explicit-help"
+                      disabled={saving}
+                      onChange={(e) => change({ explicit: e.target.checked })}
+                    />
+                    <span>{t("episode.explicit")}</span>
+                  </label>
+                  <p id="episode-explicit-help" className="help">
+                    {t("episode.explicitHelp")}
+                  </p>
+                </fieldset>
+              )}
+            </section>
+
+            {hasPoster(item.type) && (
+              <PosterPanel
+                locale={locale}
+                csrf={csrf}
+                item={{ ...item, type: item.type }}
+                files={files}
+                onSay={say}
+                onChange={({ files: next, ...rest }) => {
+                  setItem((p) => ({ ...p, ...rest, previewUrl: rest.previewUrl ?? p.previewUrl }));
+                  setFiles(next);
+                }}
+              />
+            )}
+          </div>
         </div>
 
-        <form id="edit-form" className="s7 stack4" onSubmit={submit} noValidate>
-          {summary.length > 1 && (
-            <Notice kind="danger">
-              <p>{t("errors.summary", { count: summary.length })}</p>
-              <ul>
-                {summary.map((f) => (
-                  <li key={f}>
-                    <a href={`#${f}`}>{`${t(FIELD_LABELS[f])}: ${errorText(errors[f])}`}</a>
-                  </li>
-                ))}
-              </ul>
-            </Notice>
-          )}
-
-          <section className="panel stack4" aria-labelledby="h-details">
-            <h2 className="panel-h" id="h-details">
-              {t("edit.details")}
-            </h2>
-            <div className="field">
-              <label htmlFor="title">{t("media.fieldTitle")}</label>
-              <input
-                id="title"
-                name="title"
-                type="text"
-                value={values.title}
-                readOnly={saving}
-                aria-invalid={errors.title ? true : undefined}
-                aria-describedby={`title-help${errors.title ? " title-error" : ""}`}
-                onChange={(e) => change({ title: e.target.value })}
-                onBlur={blur("title")}
-              />
-              <p id="title-help" className="help">
-                {t("media.fieldTitleHelp", { max: TITLE_MAX })}
-                {titleLeft !== null && ` ${t("media.charsLeft", { count: titleLeft })}`}
-              </p>
-              <FieldError id="title" text={errorText(errors.title)} />
-              <span className="visually-hidden" aria-live="polite">
-                {titleLeft !== null &&
-                  t("media.charsLeft", { count: charsLeftAnnounce(titleLeft) })}
-              </span>
-            </div>
-
-            <div className="field">
-              <label htmlFor="description">{t("media.fieldDescription")}</label>
-              <textarea
-                id="description"
-                name="description"
-                rows={4}
-                value={values.description}
-                readOnly={saving}
-                aria-invalid={errors.description ? true : undefined}
-                aria-describedby={`description-help${errors.description ? " description-error" : ""}`}
-                onChange={(e) => change({ description: e.target.value })}
-                onBlur={blur("description")}
-              />
-              <p id="description-help" className="help">
-                {t("media.fieldDescriptionHelp", { max: DESCRIPTION_MAX })}
-                {descLeft !== null && ` ${t("media.charsLeft", { count: descLeft })}`}
-              </p>
-              <FieldError id="description" text={errorText(errors.description)} />
-              <span className="visually-hidden" aria-live="polite">
-                {descLeft !== null && t("media.charsLeft", { count: charsLeftAnnounce(descLeft) })}
-              </span>
-            </div>
-
-            <TagInput
-              locale={locale}
-              value={values.tags}
+        <section className="panel stack4" aria-labelledby="h-vis">
+          <h2 className="panel-h" id="h-vis">
+            {t("visibility.legend")}
+          </h2>
+          <div className="choices" role="radiogroup" aria-labelledby="h-vis">
+            {VISIBILITIES.map((v) => (
+              <label key={v} className="choice">
+                <input
+                  type="radio"
+                  name="visibility"
+                  value={v}
+                  checked={values.visibility === v}
+                  aria-describedby={`vis-help-${v}`}
+                  aria-controls={
+                    v === "password" && values.visibility === "password" ? "password" : undefined
+                  }
+                  onChange={() =>
+                    change({ visibility: v, password: v === "password" ? values.password : "" })
+                  }
+                />
+                <Icon name={VIS_ICON[v]} size={24} />
+                <b>{t(visibilityKey(v))}</b>
+                <small id={`vis-help-${v}`}>{t(visibilityHelpKey(v)).split(".")[0]}.</small>
+              </label>
+            ))}
+          </div>
+          {values.visibility === "password" && (
+            <Field
+              t={t}
+              id="password"
+              type="password"
+              label={
+                item.hasPassword && item.visibility === "password"
+                  ? t("visibility.passwordChange")
+                  : t("visibility.passwordLabel")
+              }
+              help={t("visibility.passwordFieldHelp")}
+              value={values.password}
               readOnly={saving}
-              onChange={(tags) => change({ tags })}
+              autoComplete="new-password"
+              error={errors.password?.key}
+              onChange={(password) => change({ password })}
+              onBlur={blur("password")}
             />
-
-            {item.type === "podcast" && (
-              <fieldset className="methods episode-fields">
-                <legend>{t("episode.legend")}</legend>
-                <p className="help">{t("episode.hint")}</p>
-                <div className="episode-numbers">
-                  {(["season", "episode"] as const).map((f) => (
-                    <div className="field" key={f}>
-                      <label htmlFor={f}>
-                        {t(f === "season" ? "episode.season" : "episode.episode")}
-                      </label>
-                      <input
-                        id={f}
-                        name={f}
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={EPISODE_MAX}
-                        step={1}
-                        value={values[f]}
-                        readOnly={saving}
-                        aria-invalid={errors[f] ? true : undefined}
-                        aria-describedby={`episode-number-help${errors[f] ? ` ${f}-error` : ""}`}
-                        onChange={(e) =>
-                          change(
-                            f === "season"
-                              ? { season: e.target.value }
-                              : { episode: e.target.value },
-                          )
-                        }
-                        onBlur={blur(f)}
-                      />
-                      <FieldError id={f} text={errorText(errors[f])} />
-                    </div>
-                  ))}
-                </div>
-                <p id="episode-number-help" className="help">
-                  {t("episode.numberHelp")}
-                </p>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={values.explicit}
-                    aria-describedby="episode-explicit-help"
-                    disabled={saving}
-                    onChange={(e) => change({ explicit: e.target.checked })}
-                  />
-                  <span>{t("episode.explicit")}</span>
-                </label>
-                <p id="episode-explicit-help" className="help">
-                  {t("episode.explicitHelp")}
-                </p>
-              </fieldset>
+          )}
+          {values.visibility !== item.visibility &&
+            isRestrictive(item.visibility, values.visibility) && (
+              <div role="status">
+                <Notice kind="warning">{t("visibility.changedNote")}</Notice>
+              </div>
             )}
-          </section>
-
-          {hasPoster(item.type) && (
-            <PosterPanel
+          {showLink && (
+            <CopyField
               locale={locale}
-              csrf={csrf}
-              item={{ ...item, type: item.type }}
-              files={files}
-              onSay={say}
-              onChange={({ files: next, ...rest }) => {
-                setItem((p) => ({ ...p, ...rest, previewUrl: rest.previewUrl ?? p.previewUrl }));
-                setFiles(next);
-              }}
+              label={t("visibility.linkLabel")}
+              value={link}
+              copyLabel={t("visibility.copyLink")}
             />
           )}
+        </section>
 
-          <section className="panel stack4" aria-labelledby="h-vis">
-            <h2 className="panel-h" id="h-vis">
-              {t("visibility.legend")}
-            </h2>
-            <div className="choices" role="radiogroup" aria-labelledby="h-vis">
-              {VISIBILITIES.map((v) => (
-                <label key={v} className="choice">
-                  <input
-                    type="radio"
-                    name="visibility"
-                    value={v}
-                    checked={values.visibility === v}
-                    aria-describedby={`vis-help-${v}`}
-                    aria-controls={
-                      v === "password" && values.visibility === "password" ? "password" : undefined
-                    }
-                    onChange={() =>
-                      change({ visibility: v, password: v === "password" ? values.password : "" })
-                    }
-                  />
-                  <Icon name={VIS_ICON[v]} size={24} />
-                  <b>{t(visibilityKey(v))}</b>
-                  <small id={`vis-help-${v}`}>{t(visibilityHelpKey(v)).split(".")[0]}.</small>
-                </label>
-              ))}
-            </div>
-            {values.visibility === "password" && (
-              <Field
-                t={t}
-                id="password"
-                type="password"
-                label={
-                  item.hasPassword && item.visibility === "password"
-                    ? t("visibility.passwordChange")
-                    : t("visibility.passwordLabel")
-                }
-                help={t("visibility.passwordFieldHelp")}
-                value={values.password}
-                readOnly={saving}
-                autoComplete="new-password"
-                error={errors.password?.key}
-                onChange={(password) => change({ password })}
-                onBlur={blur("password")}
-              />
-            )}
-            {values.visibility !== item.visibility &&
-              isRestrictive(item.visibility, values.visibility) && (
-                <div role="status">
-                  <Notice kind="warning">{t("visibility.changedNote")}</Notice>
-                </div>
-              )}
-            {showLink && (
-              <CopyField
-                locale={locale}
-                label={t("visibility.linkLabel")}
-                value={link}
-                copyLabel={t("visibility.copyLink")}
-              />
-            )}
-          </section>
-
-          {saveFailed && <Notice kind="danger">{t("media.saveError")}</Notice>}
-          {saved && !dirty && <Notice kind="success">{t("media.saved")}</Notice>}
-          {dirty && (
-            <div>
-              <Button
-                kind="secondary"
-                type="button"
-                onClick={() => {
-                  setValues(editValuesOf(item));
-                  setErrors({});
-                  setSummary([]);
-                }}
-              >
-                {t("media.discard")}
-              </Button>
-            </div>
-          )}
-        </form>
-      </div>
+        {saveFailed && <Notice kind="danger">{t("media.saveError")}</Notice>}
+        {saved && !dirty && <Notice kind="success">{t("media.saved")}</Notice>}
+        {dirty && (
+          <div>
+            <Button
+              kind="secondary"
+              type="button"
+              onClick={() => {
+                setValues(editValuesOf(item));
+                setErrors({});
+                setSummary([]);
+              }}
+            >
+              {t("media.discard")}
+            </Button>
+          </div>
+        )}
+      </form>
 
       <StatsPanel locale={locale} scope="media" mediaId={item.id} type={item.type} />
 

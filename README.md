@@ -18,7 +18,7 @@ Die Screenshots stammen aus der [Demo-Instanz](#demo-selbst-starten) „Stille S
 
 ### Feed-App statt Raster
 
-HySocial ist mobil-first gebaut und fühlt sich wie eine App an: unten eine Leiste mit Start, Tweets und Mehr, auf dem Desktop als Seitenleiste (die Inhaberin sieht dort zusätzlich „Verwaltung“ und „Neu erstellen“). Oben auf Start und Tweets steht der **Profilkopf** mit rundem Profilbild, Name, Kurztext, zwei Links und den Sammlungen. Darunter folgt eine Filterleiste; „Alles“ zeigt je Inhaltsart eine Reihe mit den neuesten Beiträgen, jeder andere Filter ist ein Feed mit einem Beitrag nach dem anderen. Keine Likes, keine Kommentare, keine Follower, kein Empfehlungsalgorithmus: Die Reihenfolge ist immer neueste zuerst. Das Konto-Menü oben rechts gibt es nur für die Inhaberin, Besucher sehen ein Anmelde-Symbol. Sprache und Hell/Dunkel stellt jeder Besucher unter „Mehr“ ein.
+HySocial ist mobil-first gebaut und fühlt sich wie eine App an: unten eine Leiste mit Start, Tweets und Mehr, auf dem Desktop als Seitenleiste (die Inhaberin sieht dort zusätzlich „Verwaltung“ und „Neu erstellen“). Oben auf Start und Tweets steht der **Profilkopf** mit rundem Profilbild, Name, Kurztext, bis zu fünf Links und den Sammlungen. Darunter folgt eine Filterleiste; „Alles“ zeigt je Inhaltsart eine Reihe mit den neuesten Beiträgen, jeder andere Filter ist ein Feed mit einem Beitrag nach dem anderen. Keine Likes, keine Kommentare, keine Follower, kein Empfehlungsalgorithmus: Die Reihenfolge ist immer neueste zuerst. Das Konto-Menü oben rechts gibt es nur für die Inhaberin, Besucher sehen ein Anmelde-Symbol. Sprache und Hell/Dunkel stellt jeder Besucher unter „Mehr“ ein.
 
 |                                                      |                                                         |                                                          |                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
@@ -52,9 +52,9 @@ Bilder, Reels, Videos, Podcasts und Tweets lassen sich einzeln abschalten (Einst
 
 ### Profil
 
-Profilbild, Kurztext (bis 300 Zeichen) und bis zu zwei Links (Webadresse oder E-Mail) stellst du unter Einstellungen, Reiter „Profil“ ein; sie erscheinen im Kopf der Seite.
+Profilbild, Kurztext (bis 300 Zeichen) und bis zu fünf Links (Webadresse oder E-Mail) stellst du unter Verwaltung > Profil ein; sie erscheinen im Kopf der Seite.
 
-![Einstellungen: Profil](docs/screenshots/36-desktop-admin-einstellungen-profil.png)
+![Einstellungen: Profil](docs/screenshots/36-desktop-admin-profil.png)
 
 ### Verwaltung, mobil-first
 
@@ -97,6 +97,10 @@ Beitragsseiten tragen Open-Graph-Angaben und verweisen auf oEmbed. „Teilen“ 
 | ![Mobil: Teilen](docs/screenshots/11-mobil-teilen.png) | ![Mobil: Einbetten](docs/screenshots/12-mobil-einbetten.png) |
 
 ![Teilen-Einstellungen](docs/screenshots/40-desktop-admin-teilen.png)
+
+Das Podcast-Cover lädst du direkt im Bereich „Podcast“ hoch (eigenes Bild, unabhängig vom Bilder-Feed); es wird quadratisch zugeschnitten und für Feed und Verzeichnisse verwendet.
+
+![Podcast-Einstellungen](docs/screenshots/41-desktop-admin-podcast.png)
 
 ### Anonyme Statistik
 

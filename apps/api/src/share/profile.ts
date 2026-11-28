@@ -1,31 +1,24 @@
 import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import {
-  embedPolicies,
-  instanceProfile,
-  media,
-  mediaFile,
-  mediaTypes,
-  owner,
-  themes,
-  type Db,
-} from "@hysocial/db";
+import { embedPolicies, instanceProfile, mediaTypes, owner, themes, type Db } from "@hysocial/db";
 import { storageKey, type Storage } from "@hysocial/storage";
 import { bad, parse } from "../http.ts";
 import type { MediaRoutesEnv } from "../media/routes.ts";
-import { mediaViews, UUID, type Vars } from "../media/shared.ts";
-import { squareAvatar } from "./avatar.ts";
+import { mediaViews, type Vars } from "../media/shared.ts";
+import { podcastCover, squareAvatar } from "./avatar.ts";
 import { parseEmbedOrigins } from "./domain.ts";
 
 export const BIO_MAX = 300;
 export const LINK_LABEL_MAX = 40;
-export const LINKS_MAX = 2;
+export const LINKS_MAX = 5;
 export const AVATAR_PATH = "/api/settings/avatar";
 export const AVATAR_MAX_BYTES = 8 * 1024 * 1024;
+export const COVER_PATH = "/api/settings/podcast-cover";
+export const COVER_MAX_BYTES = 20 * 1024 * 1024;
 
 // Steuerzeichen (außer \n), Zeilen-/Absatztrenner und Bidi-Steuerzeichen haben in Klartext nichts verloren.
 const FORBIDDEN = /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
@@ -38,7 +31,14 @@ export function normalizeBio(input: string): string | null {
 
 export type ProfileLink = { url: string; label: string | null };
 
-/** Profil-Links: höchstens 2, nur http(s) ohne Zugangsdaten und mailto mit Adresse; Label (optional) höchstens 40 Zeichen. Sonst null. */
+/** Telefonnummer wie getippt ("+49 170 1234567", "tel:…") zu `tel:+491701234567`: nur Ziffern (führendes + optional), 5 bis 20 Ziffern. Sonst null. */
+export function normalizeTel(raw: string): string | null {
+  const m = /^(?:tel:)?(\+?)([\d\s\-()]*)$/i.exec(raw.trim());
+  const digits = m?.[2]?.replace(/\D/g, "") ?? "";
+  return m && digits.length >= 5 && digits.length <= 20 ? `tel:${m[1]}${digits}` : null;
+}
+
+/** Profil-Links: höchstens 5, http(s) ohne Zugangsdaten, mailto mit Adresse oder Telefonnummer (tel:); Label (optional) höchstens 40 Zeichen. Sonst null. */
 export function normalizeLinks(
   input: { url: string; label?: string | null }[],
 ): ProfileLink[] | null {
@@ -46,26 +46,29 @@ export function normalizeLinks(
   const out: ProfileLink[] = [];
   for (const l of input) {
     const raw = l.url.trim();
+    const tel = raw.length <= 500 ? normalizeTel(raw) : null;
     let u: URL;
     try {
-      u = new URL(raw);
+      u = new URL(tel ?? raw);
     } catch {
       return null;
     }
     const web = u.protocol === "http:" || u.protocol === "https:";
     const ok = web
       ? !!u.hostname && !u.username && !u.password
-      : u.protocol === "mailto:" && !!u.pathname;
+      : u.protocol === "mailto:"
+        ? !!u.pathname
+        : tel !== null;
     const label = (l.label ?? "").normalize("NFC").trim();
     if (
       !ok ||
-      /[\s\p{Cc}]/u.test(raw) ||
+      (!tel && /[\s\p{Cc}]/u.test(raw)) ||
       raw.length > 500 ||
       FORBIDDEN.test(label) ||
       [...label].length > LINK_LABEL_MAX
     )
       return null;
-    out.push({ url: u.href, label: label || null });
+    out.push({ url: tel ?? u.href, label: label || null });
   }
   return out;
 }
@@ -100,7 +103,8 @@ export type Site = {
   author: string | null;
   category: (typeof CATEGORIES)[number] | null;
   explicit: boolean;
-  coverMediaId: string | null;
+  coverKey: string | null;
+  coverPx: number | null;
   embedPolicy: (typeof embedPolicies)[number];
   embedOrigins: string[];
   theme: (typeof themes)[number];
@@ -139,7 +143,8 @@ export function loadSite(db: Db): Site {
       author: null,
       category: null,
       explicit: false,
-      coverMediaId: null,
+      coverKey: null,
+      coverPx: null,
       embedPolicy: "any",
       embedOrigins: [],
       theme: "standard",
@@ -173,7 +178,8 @@ export function loadSite(db: Db): Site {
     author: row.author,
     category: CATEGORIES.find((c) => c === row.category) ?? null,
     explicit: row.explicit,
-    coverMediaId: row.coverMediaId,
+    coverKey: row.coverKey,
+    coverPx: row.coverPx,
     embedPolicy: row.embedPolicy,
     embedOrigins: parseEmbedOrigins(origins) ?? [],
     theme: row.theme,
@@ -190,29 +196,9 @@ export function loadSite(db: Db): Site {
   };
 }
 
-/** Podcast-Cover der Instanz (öffentliches, fertiges Bild) in der gewünschten Variante; null ohne Cover oder ohne Variante. */
-export function siteCover(
-  db: Db,
-  fileUrl: (publicId: string, variant: string, signed: boolean) => string,
-  variant: "feed" | "thumb",
-): string | null {
-  const id = loadSite(db).coverMediaId;
-  const cover = id
-    ? db
-        .select()
-        .from(media)
-        .where(and(eq(media.id, id), eq(media.visibility, "public"), eq(media.status, "ready")))
-        .get()
-    : undefined;
-  const has =
-    cover &&
-    db
-      .select({ id: mediaFile.id })
-      .from(mediaFile)
-      .where(and(eq(mediaFile.mediaId, cover.id), eq(mediaFile.variant, variant)))
-      .get();
-  return cover && has ? fileUrl(cover.publicId, variant, false) : null;
-}
+/** Öffentliche Adresse des Podcast-Covers (JPEG); v = Datei-ID, ändert sich bei jedem Wechsel. Endung .jpg, weil Verzeichnisse sie erwarten. */
+export const coverUrlOf = (base: string, coverKey: string | null) =>
+  coverKey ? `${base}/api/public/podcast-cover.jpg?v=${coverKey.split("/")[1]}` : null;
 
 const putBody = z.strictObject({
   title: z.string().trim().min(1).max(200),
@@ -227,7 +213,6 @@ const putBody = z.strictObject({
     .default(null),
   category: z.enum(CATEGORIES).nullable().default(null),
   explicit: z.boolean().default(false),
-  coverMediaId: z.string().regex(UUID).nullable().default(null),
   embedPolicy: z.enum(embedPolicies).default("any"),
   embedOrigins: z.array(z.string().max(255)).max(20).default([]),
 });
@@ -261,20 +246,21 @@ const patchBody = z
 
 export function profileRoutes(env: MediaRoutesEnv, db: Db, storage?: Storage) {
   const r = new Hono<Vars>();
-  const { authed, fileUrl } = mediaViews(env, db);
+  const { authed } = mediaViews(env, db);
   const base = new URL(env.APP_URL).origin;
 
-  /** Antwortform: avatarKey bleibt intern, nach außen nur die URL (v = Bild-ID, ändert sich bei jedem Wechsel). */
+  /** Antwortform: avatarKey und coverKey bleiben intern, nach außen nur die URLs (v = Bild-ID, ändert sich bei jedem Wechsel). */
   const view = (s: Site) => {
-    const { avatarKey, ...rest } = s;
+    const { avatarKey, coverKey, ...rest } = s;
     const links = rest.links.map((l) => ({
       ...l,
-      kind: l.url.startsWith("mailto:") ? "mail" : "web",
+      kind: l.url.startsWith("mailto:") ? "mail" : l.url.startsWith("tel:") ? "phone" : "web",
     }));
     return {
       ...rest,
       links,
       avatarUrl: avatarKey ? `${base}/api/public/avatar?v=${avatarKey.split("/")[1]}` : null,
+      coverUrl: coverUrlOf(base, coverKey),
     };
   };
   const save = (ownerId: string, values: Partial<typeof instanceProfile.$inferInsert>) =>
@@ -292,18 +278,6 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db, storage?: Storage) {
     const origins = body && parseEmbedOrigins(body.embedOrigins);
     if (!body || !origins) return bad(c);
     const ownerId = c.get("ownerId");
-    // Cover nur aus einem eigenen Bild-Medium.
-    if (
-      body.coverMediaId &&
-      !db
-        .select({ id: media.id })
-        .from(media)
-        .where(
-          and(eq(media.id, body.coverMediaId), eq(media.ownerId, ownerId), eq(media.type, "image")),
-        )
-        .get()
-    )
-      return bad(c);
     const values = { ...body, embedOrigins: JSON.stringify(origins), updatedAt: new Date() };
     db.insert(instanceProfile)
       .values({ id: 1, ownerId, ...values })
@@ -357,6 +331,47 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db, storage?: Storage) {
       return c.json(view(loadSite(db)));
     });
 
+    // Podcast-Cover: rohe Bilddatei als Body; liegt als eigene Datei im Storage, ohne media-Zeile.
+    r.post(
+      "/settings/podcast-cover",
+      authed,
+      bodyLimit({ maxSize: COVER_MAX_BYTES, onError: (c) => c.json({ error: "too_large" }, 413) }),
+      async (c) => {
+        const out = await podcastCover(Buffer.from(await c.req.arrayBuffer()));
+        if (!out) return bad(c);
+        const key = storageKey(randomUUID(), "feed", "jpg");
+        const old = loadSite(db).coverKey;
+        await storage.put(key, Readable.from(out.data), out.data.length);
+        save(c.get("ownerId"), { coverKey: key, coverPx: out.px });
+        if (old) await storage.delete(old).catch(() => undefined);
+        return c.json(view(loadSite(db)));
+      },
+    );
+
+    r.delete("/settings/podcast-cover", authed, async (c) => {
+      const old = loadSite(db).coverKey;
+      if (old) {
+        save(c.get("ownerId"), { coverKey: null, coverPx: null });
+        await storage.delete(old).catch(() => undefined);
+      }
+      return c.json(view(loadSite(db)));
+    });
+
+    r.get("/public/podcast-cover.jpg", async (c) => {
+      const key = loadSite(db).coverKey;
+      const got = key ? await storage.get(key) : null;
+      if (!got) return c.json({ error: "not_found" }, 404, { "cache-control": "no-store" });
+      return new Response(Readable.toWeb(got.stream) as ReadableStream, {
+        headers: {
+          "content-type": "image/jpeg",
+          "content-length": String(got.size),
+          "cache-control": "public, max-age=300",
+          "x-content-type-options": "nosniff",
+          "content-security-policy": "default-src 'none'; sandbox",
+        },
+      });
+    });
+
     r.get("/public/avatar", async (c) => {
       const key = loadSite(db).avatarKey;
       const got = key ? await storage.get(key) : null;
@@ -383,8 +398,7 @@ export function profileRoutes(env: MediaRoutesEnv, db: Db, storage?: Storage) {
       author: s.author,
       category: s.category,
       explicit: s.explicit,
-      // JPEG-Variante für Podcast-Verzeichnisse (Apple akzeptiert kein WebP); ohne sie kein Cover im Feed.
-      coverUrl: siteCover(db, fileUrl, "feed"),
+      coverUrl: v.coverUrl, // JPEG für Podcast-Verzeichnisse (Apple akzeptiert kein WebP)
       embedPolicy: s.embedPolicy,
       embedOrigins: s.embedOrigins,
       theme: s.theme, // Farbwelt ist kein Geheimnis: Base.astro setzt sie serverseitig

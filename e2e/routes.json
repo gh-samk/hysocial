@@ -207,6 +207,11 @@
       "auth": true
     },
     {
+      "name": "admin-podcast",
+      "path": "/admin/podcast",
+      "auth": true
+    },
+    {
       "name": "admin-teilen",
       "path": "/admin/share",
       "auth": true
@@ -217,8 +222,8 @@
       "auth": true
     },
     {
-      "name": "admin-einstellungen-profile",
-      "path": "/admin/settings?tab=profile",
+      "name": "admin-profil",
+      "path": "/admin/profile",
       "auth": true
     },
     {

@@ -240,7 +240,6 @@ export default function Feed(props: Props) {
     hinted.current = true;
     pb.toggleSound(id);
   };
-  const info = (item: StreamItem | undefined) => item && pb.setSheet(item);
 
   // Kürzel wirken nur, solange der Fokus im Feed liegt (WCAG 2.1.4); Eingabefelder und Regler behalten ihre Tasten.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -261,7 +260,6 @@ export default function Feed(props: Props) {
         video.play().catch(() => {});
       } else video.pause();
     } else if ((k === "m" || k === "M") && active) toggleSound(active.id);
-    else if ((k === "i" || k === "I") && active) info(active);
     else if (k === ">" || k === "<") pb.stepSpeed(k === ">" ? 1 : -1);
     else return;
     e.preventDefault();

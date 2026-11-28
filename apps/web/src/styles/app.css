@@ -933,6 +933,16 @@ kbd,
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
 }
+/* Eigener, feiner Pfeil statt des Systempfeils: mehr Abstand zum Rand, Linie 1,5 px, in beiden Farbmodi sichtbar */
+select:not([multiple]):not([size]) {
+  padding-right: calc(var(--space-3) + 1.75rem);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7779' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6-6'/%3E%3C/svg%3E");
+  background-position: right var(--space-4) center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  appearance: none;
+  cursor: pointer;
+}
 .field textarea {
   resize: vertical;
 }
@@ -1009,7 +1019,6 @@ kbd,
   width: var(--space-8);
   background: var(--sunken);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .media-thumb img {
@@ -1137,7 +1146,6 @@ progress::-moz-progress-bar {
   height: auto;
   object-fit: contain;
   background: var(--sunken);
-  border-radius: var(--radius-md);
 }
 .preview-reel {
   max-width: var(--container-narrow);
@@ -1149,7 +1157,6 @@ progress::-moz-progress-bar {
   aspect-ratio: var(--ratio-podcast);
   object-fit: cover;
   margin-bottom: var(--space-3);
-  border-radius: var(--radius-md);
 }
 .preview-empty {
   padding: var(--space-5);
@@ -1316,7 +1323,6 @@ progress::-moz-progress-bar {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  max-width: var(--container-text);
   padding: var(--space-2);
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -1339,7 +1345,7 @@ progress::-moz-progress-bar {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  min-height: var(--tap);
+  min-height: var(--space-6);
   padding-inline-start: var(--space-3);
   background: var(--sunken);
   border: 1px solid var(--border-strong);
@@ -1347,13 +1353,16 @@ progress::-moz-progress-bar {
   font-size: var(--text-sm);
 }
 .tag-chip span {
+  line-height: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .tag-chip button {
+  position: relative;
   flex: none;
   align-self: stretch;
-  min-width: var(--tap);
+  min-width: var(--space-6);
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1362,6 +1371,12 @@ progress::-moz-progress-bar {
   border-radius: var(--radius-pill);
   color: inherit;
   cursor: pointer;
+}
+/* Chip 32 px flach, Trefferfläche des x-Knopfs bleibt 44 x 44 (WCAG 2.5.8) */
+.tag-chip button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 .tag-chip button[aria-disabled="true"] {
   opacity: 0.5;
@@ -1372,6 +1387,7 @@ progress::-moz-progress-bar {
   flex: 1 1 8rem;
   width: auto;
   min-width: 0;
+  min-height: var(--space-6); /* der ganze Behälter fokussiert das Feld per Klick */
   padding: 0 var(--space-2);
   background: transparent;
   border: 0;
@@ -1393,12 +1409,6 @@ progress::-moz-progress-bar {
 }
 
 /* Sammlung bearbeiten */
-.collection-form {
-  max-width: var(--container-wide);
-}
-.collection-fields {
-  max-width: var(--container-text);
-}
 .order-section {
   margin-block: var(--space-6);
 }
@@ -1459,7 +1469,10 @@ progress::-moz-progress-bar {
   font-size: var(--text-sm);
 }
 .feed-warn {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-3) 0 0;
+}
+.feed-warn .icon {
+  margin-top: calc((1lh - 1em) / 2); /* Symbol mittig zur ersten Textzeile */
 }
 .order-actions {
   grid-column: 1 / -1;
@@ -1560,7 +1573,6 @@ progress::-moz-progress-bar {
   aspect-ratio: var(--ratio-image);
   overflow: hidden;
   background: var(--sunken);
-  border-radius: var(--radius-sm);
 }
 .pick-frame img {
   display: block;
@@ -1598,30 +1610,6 @@ progress::-moz-progress-bar {
 }
 
 /* Teilen */
-.cover-row {
-  display: grid;
-  gap: var(--space-4);
-  margin-block: var(--space-3);
-}
-.cover-img {
-  display: grid;
-  place-items: center;
-  width: var(--space-9);
-  aspect-ratio: var(--ratio-podcast);
-  overflow: hidden;
-  background: var(--sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-.cover-img img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .cover-side {
   display: grid;
   gap: var(--space-2);
@@ -1631,15 +1619,6 @@ progress::-moz-progress-bar {
 }
 .cover-name {
   overflow-wrap: anywhere;
-}
-@media (min-width: 48em) {
-  .cover-row {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-  }
-  .cover-side {
-    justify-items: start;
-  }
 }
 .feed-list {
   margin: 0;
@@ -2132,8 +2111,45 @@ form + .stats {
 .stat-details summary {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   min-height: var(--tap);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
   cursor: pointer;
+  list-style: none;
+}
+.stat-details summary::-webkit-details-marker {
+  display: none;
+}
+.stat-details summary span {
+  flex: 1;
+  font-weight: 600;
+}
+.stat-details summary:hover {
+  background: var(--sunken);
+}
+.stat-details summary .icon:last-child {
+  transition: transform 0.15s;
+}
+.stat-details[open] summary .icon:last-child {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-details summary .icon:last-child {
+    transition: none;
+  }
+}
+.stat-body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.stat-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 .stat-details table {
   width: 100%;
@@ -2143,20 +2159,32 @@ form + .stats {
   text-align: start;
   color: var(--text-muted);
   font-size: var(--text-sm);
-  padding-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
 }
 .stat-details th,
 .stat-details td {
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   text-align: start;
   border-bottom: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
+}
+.stat-details thead th {
+  background: var(--sunken);
+}
+.stat-details tbody tr:last-child > * {
+  border-bottom: 0;
 }
 .stat-details td {
   text-align: end;
 }
 .stat-details thead th:not(:first-child) {
   text-align: end;
+}
+.stat-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 .stat-top {
   list-style: none;

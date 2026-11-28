@@ -26,7 +26,6 @@ export type VideoProps = {
   hint: string | null;
   onSound: () => void;
   onSpeed: () => void;
-  onInfo: () => void;
 };
 
 type IconName = "play" | "pause" | "vol" | "volOff" | "maximize" | "minimize";
@@ -292,14 +291,7 @@ export default function FeedVideo(p: VideoProps) {
         {item.description && <p className="post-desc">{item.description}</p>}
         <Tags locale={locale} tags={item.tags} />
       </div>
-      <ActionRow
-        ctx={ctx}
-        id={item.id}
-        date={item.date}
-        title={title}
-        type={item.type}
-        onInfo={p.onInfo}
-      />
+      <ActionRow ctx={ctx} id={item.id} date={item.date} title={title} type={item.type} />
     </article>
   );
 }

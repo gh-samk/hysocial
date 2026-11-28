@@ -39,7 +39,15 @@ export type MediaItem = {
   tags?: string[];
 };
 /** draftCount: alle KI-Entwürfe der Instanz (nicht nur die geladene Seite), nur in der Verwaltungsliste. */
-export type MediaPage = { items: MediaItem[]; nextCursor: string | null; draftCount?: number };
+/** Einträge je Seite der Verwaltungsliste (die API liefert genau so viele). */
+export const ADMIN_PAGE = 20;
+export type MediaPage = {
+  items: MediaItem[];
+  nextCursor: string | null;
+  draftCount?: number;
+  /** Treffer insgesamt (alle Seiten), nur von der Verwaltungsliste. */
+  total?: number;
+};
 export type MediaFile = {
   variant: string;
   mime: string;

@@ -77,7 +77,7 @@ This is intended: Start is the entry to all posts. "All" shows one row per conte
 
 ## A content type or a tab is missing
 
-Switched-off content types (Settings, tab "Content") are missing from navigation, filter bar, start page, search and "More"; their address shows "... are switched off" with status 404. The owner sees a notice with a link to the settings on the start page. After switching back on, everything returns. A settings tab can be chosen by address: `/admin/settings?tab=profile`, `look`, `content`, `security` or `ai`.
+Switched-off content types (Settings, tab "Content") are missing from navigation, filter bar, start page, search and "More"; their address shows "... are switched off" with status 404. The owner sees a notice with a link to the settings on the start page. After switching back on, everything returns. A settings tab can be chosen by address: `/admin/settings?tab=look`, `content`, `security` or `ai`.
 
 ## AI access: 401 or 404
 

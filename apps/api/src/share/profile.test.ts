@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
-import { instanceProfile, media, mediaFile, owner } from "@hysocial/db";
-import { storageKey } from "@hysocial/storage";
+import { instanceProfile, media } from "@hysocial/db";
 import { describe, expect, it } from "vitest";
 import { fixture } from "../media/test-fixture.ts";
 import { ORIGIN } from "../test-helpers.ts";
@@ -165,50 +164,10 @@ describe("Instanzprofil", () => {
       { title: "x", embedPolicy: "list", embedOrigins: ["*"] },
       { title: "x", embedPolicy: "list", embedOrigins: "https://a.com" },
       { title: "x", unbekannt: 1 },
-      { title: "x", coverMediaId: "nope" },
-      { title: "x", coverMediaId: crypto.randomUUID() },
+      { title: "x", coverMediaId: crypto.randomUUID() }, // Cover kommt nur noch per Upload
     ];
     for (const b of bad) expect((await put(f, b)).status, JSON.stringify(b)).toBe(400);
     expect(f.db.select().from(instanceProfile).all()).toHaveLength(0);
-  });
-
-  it("Cover nur aus eigenem Bild-Medium; öffentlich nur solange public + ready", async () => {
-    const f = await fixture();
-    const video = f.add({ type: "video", visibility: "public" });
-    const other = crypto.randomUUID();
-    f.db
-      .insert(owner)
-      .values({ id: other, name: "X", email: "x@example.com", createdAt: new Date() })
-      .run();
-    const foreign = f.add({ type: "image", ownerId: other, visibility: "public" });
-    expect((await put(f, { title: "x", coverMediaId: video })).status).toBe(400);
-    expect((await put(f, { title: "x", coverMediaId: foreign })).status).toBe(400);
-
-    const img = f.add({ type: "image", visibility: "private" });
-    expect((await put(f, { title: "x", coverMediaId: img })).status).toBe(200);
-    expect((await site(f)).coverUrl).toBeNull(); // privat: kein Cover
-    await f.patch(img, { visibility: "public" });
-    const pid = f.db.select().from(media).where(eq(media.id, img)).get()!.publicId;
-    expect((await site(f)).coverUrl).toBeNull(); // public, aber ohne JPEG-Variante "feed"
-    f.db
-      .insert(mediaFile)
-      .values({
-        id: crypto.randomUUID(),
-        ownerId: f.ownerId,
-        mediaId: img,
-        variant: "feed",
-        storageKey: storageKey(img, "feed", "jpg"),
-        mime: "image/jpeg",
-        sizeBytes: 1,
-      })
-      .run();
-    expect((await site(f)).coverUrl).toBe(`${ORIGIN}/api/files/${pid}/feed`);
-    await f.patch(img, { visibility: "private" });
-    expect((await site(f)).coverUrl).toBeNull();
-    await f.patch(img, { visibility: "public" });
-    await f.req("DELETE", `/api/media/${img}`, undefined, true);
-    expect((await site(f)).coverUrl).toBeNull();
-    expect(f.db.select().from(instanceProfile).get()!.coverMediaId).toBeNull();
   });
 
   it("beschädigte Ursprungsliste in der DB: Richtlinie bleibt, Liste leer", async () => {

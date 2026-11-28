@@ -321,7 +321,7 @@ describe("loadFeed", () => {
 });
 
 describe("Profil und Inhaltsarten aus /api/public/site", () => {
-  it("Avatar als Pfad, Bio, höchstens zwei gültige Links; Arten ohne Angabe sind an, Tweets nur bei notesEnabled", () => {
+  it("Avatar als Pfad, Bio, höchstens fünf gültige Links; Arten ohne Angabe sind an, Tweets nur bei notesEnabled", () => {
     const s = parseSiteInfo({
       avatarUrl: "https://example.org/api/public/avatar?v=a",
       bio: " Hallo ",
@@ -331,6 +331,9 @@ describe("Profil und Inhaltsarten aus /api/public/site", () => {
         { url: "javascript:alert(1)", label: "x", kind: "web" },
         { url: "mailto:me@a.example", label: null, kind: "mail" },
         { url: "https://c.example", label: "C", kind: "web" },
+        { url: "tel:+491701234567", label: null, kind: "phone" },
+        { url: "https://d.example", label: null, kind: "web" },
+        { url: "https://e.example", label: null, kind: "web" },
       ],
       imagesEnabled: false,
       notesEnabled: true,
@@ -341,6 +344,9 @@ describe("Profil und Inhaltsarten aus /api/public/site", () => {
     expect(s.links).toEqual([
       { url: "https://a.example", label: "A", kind: "web" },
       { url: "mailto:me@a.example", label: null, kind: "mail" },
+      { url: "https://c.example", label: "C", kind: "web" },
+      { url: "tel:+491701234567", label: null, kind: "phone" },
+      { url: "https://d.example", label: null, kind: "web" },
     ]);
     expect(s.types).toEqual({ image: false, reel: true, video: true, podcast: true, note: true });
     expect(parseSiteInfo(null).types).toMatchObject({ image: true, note: false });
@@ -357,7 +363,7 @@ describe("meOf", () => {
 });
 
 describe("Startseite: Reihen, Tags, Sammlungs-Cover", () => {
-  it("homeRows: je eingeschalteter Art ein Abruf, höchstens vier Einträge, Fehler gemeldet", async () => {
+  it("homeRows: je eingeschalteter Medienart ein Abruf (Tweets nie), höchstens vier Einträge, Fehler gemeldet", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (u: URL) => {
       calls.push(u.search);
@@ -371,7 +377,7 @@ describe("Startseite: Reihen, Tags, Sammlungs-Cover", () => {
       return Response.json({ items, nextCursor: null });
     });
     const r = await homeRows({ image: true, reel: true, video: false, podcast: false, note: true });
-    expect(calls.sort()).toEqual(["?types=image", "?types=note", "?types=reel"]);
+    expect(calls.sort()).toEqual(["?types=image", "?types=reel"]);
     expect(r.rows.image).toHaveLength(4);
     expect(r.rows.reel).toBeUndefined();
     expect(r.failed).toBe(true);

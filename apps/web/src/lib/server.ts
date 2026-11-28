@@ -4,6 +4,7 @@ import type { FeedData, FeedSite } from "./feed.ts";
 import { relUrl, type MediaType } from "./media.ts";
 import {
   feedApiUrl,
+  HOME_ROW_MAX,
   HOME_ROW_SIZE,
   HOME_ROWS,
   type HomeFilter,
@@ -263,7 +264,7 @@ export type SiteInfo = {
   bio?: string;
   /** Sprache der Inhalte (Bio, Sammlungstitel); steuert Silbentrennung. */
   language?: Locale;
-  links: { url: string; label: string | null; kind: "web" | "mail" }[];
+  links: { url: string; label: string | null; kind: "web" | "mail" | "phone" }[];
   /** Inhaltsarten der Instanz; fehlt die Angabe der API, gilt eine Medienart als an (Tweets nur bei notesEnabled). */
   types: TypeFlags;
   notesEnabled: boolean;
@@ -299,12 +300,17 @@ export const parseSiteInfo = (
   const links = (Array.isArray(d?.links) ? d.links : []).flatMap((l: unknown) => {
     const o = l as { url?: unknown; label?: unknown; kind?: unknown } | null;
     const url = text(o?.url);
-    return url && /^(https?:|mailto:)/i.test(url)
+    return url && /^(https?:|mailto:|tel:)/i.test(url)
       ? [
           {
             url,
             label: text(o?.label) ?? null,
-            kind: o?.kind === "mail" ? ("mail" as const) : ("web" as const),
+            kind:
+              o?.kind === "mail"
+                ? ("mail" as const)
+                : o?.kind === "phone"
+                  ? ("phone" as const)
+                  : ("web" as const),
           },
         ]
       : [];
@@ -313,7 +319,7 @@ export const parseSiteInfo = (
     avatarUrl: avatar && relUrl(avatar),
     bio: text(d?.bio),
     language: isLocale(d?.language) ? d.language : undefined,
-    links: links.slice(0, 2),
+    links: links.slice(0, 5),
     types: {
       image: d?.imagesEnabled !== false,
       reel: d?.reelsEnabled !== false,
@@ -404,12 +410,12 @@ export const publicNoteItems = () =>
 
 /** Neueste Einträge je Reihe der Startseite (ein Abruf je Art, parallel); eine fehlgeschlagene Art fehlt, `failed` meldet es. */
 export async function homeRows(types: TypeFlags) {
-  const keys = HOME_ROWS.filter((k) => types[k]);
+  const keys = HOME_ROWS.filter((k) => k !== "note" && types[k]); // Tweets stehen nur unter /notes
   const got = await Promise.all(keys.map((k) => publicFeedPage(k)));
   const rows: Partial<Record<HomeRow, StreamEntry[]>> = {};
   keys.forEach((k, i) => {
     const items = got[i]!.data?.items;
-    if (items) rows[k] = items.slice(0, HOME_ROW_SIZE);
+    if (items) rows[k] = items.slice(0, HOME_ROW_MAX[k] ?? HOME_ROW_SIZE);
   });
   return { rows, failed: got.some((g) => !g.data) };
 }

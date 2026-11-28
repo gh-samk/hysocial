@@ -23,7 +23,7 @@ if (failed && empty) Astro.response.status = 503;
     {origin && <link rel="canonical" href={`${origin}/`} />}
   </Fragment>
   <HomeHead locale={locale} site={site} name={siteName} highlights={hl} value="all" owner={typeof me === "object"} />
-  <HomeRows locale={locale} rows={rows} />
+  <HomeRows locale={locale} rows={rows} name={siteName} avatarUrl={site.avatarUrl} />
   {
     failed && (
       <div class="cw">
@@ -47,5 +47,4 @@ if (failed && empty) Astro.response.status = 503;
       </div>
     )
   }
-  <p class="foot-m cw">{t("home.footerNote")}</p>
 </Base>

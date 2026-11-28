@@ -8,6 +8,7 @@ import {
   importFailure,
   inspectArchive,
   isStale,
+  pageOf,
   peakOf,
   reauthHeaders,
   shares,
@@ -269,5 +270,18 @@ describe("Sicherungsziel (S3)", () => {
       ok: false,
       key: "backupLoc.testNetwork",
     });
+  });
+});
+
+describe("pageOf", () => {
+  const days = Array.from({ length: 30 }, (_, i) => i);
+  it("zeigt 7 Einträge je Seite und begrenzt die Seite auf den gültigen Bereich", () => {
+    expect(pageOf(days, 1)).toMatchObject({ rows: days.slice(0, 7), page: 1, pages: 5 });
+    expect(pageOf(days, 5).rows).toEqual([28, 29]);
+    expect(pageOf(days, 99).page).toBe(5);
+    expect(pageOf(days, 0).page).toBe(1);
+  });
+  it("leere Liste hat eine leere Seite", () => {
+    expect(pageOf([], 1)).toMatchObject({ rows: [], page: 1, pages: 1 });
   });
 });

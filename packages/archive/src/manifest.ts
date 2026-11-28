@@ -10,6 +10,8 @@ export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 /** Base64-Zeichen; reicht für knapp 3 MB Bild, das 512-px-Profilbild hat etwa 50 KB. */
 const MAX_AVATAR_B64 = 4 * 1024 * 1024;
+/** Cover höchstens 2000 px, JPEG q82: auch Rauschen bleibt unter 3,6 MB als Base64; mit Postern (8 MB) bleibt das Manifest unter 16 MiB. */
+export const MAX_COVER_B64 = 4 * 1024 * 1024;
 /** Eigenes Titelbild (JPEG 1280x720 bzw. 720x1280, meist 100 bis 400 KB) als Base64. */
 export const MAX_POSTER_B64 = 1_500_000;
 export const PUBLIC_ID = /^[a-z2-7]{16}$/;
@@ -69,6 +71,7 @@ const settingsSchema = z.object({
   author: z.string().max(200).nullable(),
   category: z.string().max(200).nullable(),
   explicit: z.boolean(),
+  /** Seit dem eigenen Podcast-Cover immer null (ältere Archive verweisen hier auf ein Bild-Medium; der Import ignoriert es). */
   coverPublicId: publicId.nullable(),
   embedPolicy: z.enum(["any", "list", "off"]),
   embedOrigins: z.array(z.string().max(255)).max(20),
@@ -85,10 +88,12 @@ const settingsSchema = z.object({
   bio: z.string().max(2000).optional(),
   links: z
     .array(z.object({ url: z.string().max(500), label: z.string().max(200).nullable() }))
-    .max(2)
+    .max(5) // wie LINKS_MAX der API (share/profile.ts); Archive mit weniger Links bleiben gültig
     .optional(),
   /** Profilbild als Base64 (WebP, 512 px, etwa 50 KB); der Import kodiert es neu. */
   avatar: z.string().max(MAX_AVATAR_B64).optional(),
+  /** Podcast-Cover als Base64 (JPEG, bis 2000 px); der Import kodiert es neu. */
+  cover: z.string().max(MAX_COVER_B64).optional(),
 });
 
 // Unbekannte Felder (z. B. ein fremdes password_hash) werden verworfen, nicht übernommen.

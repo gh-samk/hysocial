@@ -1,16 +1,17 @@
 ---
 import { createT, type Key, type Locale } from "@hysocial/i18n";
+import AccountMenu from "./AccountMenu.tsx";
 import NewSheet from "./NewSheet.tsx";
 import { Icon } from "./ui.tsx";
 
 export type NavCurrent = "home" | "notes" | "more";
 /** Start, Tweets, Mehr; "Feed" ist kein Punkt mehr (Filter der Startseite). Inhaberin: Verwaltung (ab 1024) und "Neu erstellen" (ab 768). */
-const { locale, current, notesEnabled, siteName, owner } = Astro.props as {
+const { locale, current, notesEnabled, owner, avatarUrl } = Astro.props as {
   locale: Locale;
   current?: NavCurrent;
   notesEnabled: boolean;
-  siteName: string;
-  owner: { csrf: string } | null;
+  owner: { name: string; csrf: string } | null;
+  avatarUrl?: string | null;
 };
 const t = createT(locale);
 const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" | "menu" }[] = [
@@ -21,17 +22,33 @@ const tabs: { key: NavCurrent; href: string; label: Key; icon: "home" | "note" |
 ---
 
 <nav class="snav" aria-label={t("shell.navLabel")}>
-  <a class="sn-brand" href={`/?lang=${locale}`} aria-label={siteName}>
-    <span class="sn-mono" aria-hidden="true" data-i={[...siteName].slice(0, 2).join("").toUpperCase()}></span>
-    <span class="sn-name">{siteName}</span>
-  </a>
   {
     tabs.map((tab) => (
       <a class="sn-item" href={`${tab.href}?lang=${locale}`} aria-current={tab.key === current ? "page" : undefined}>
         <Icon name={tab.icon} size={24} />
-        <span>{t(tab.label)}</span>
+        {tab.key === "home" ? (
+          <>
+            <span class="only-sm">{t("shell.tabHomeMobile")}</span>
+            <span class="no-sm">{t(tab.label)}</span>
+          </>
+        ) : (
+          <span>{t(tab.label)}</span>
+        )}
       </a>
     ))
+  }
+  {
+    /* Mobil: Konto (Inhaberin) bzw. Anmelden (Besucher) neben "Mehr"; ab 768 stehen sie in Kopfzeile und rechter Spalte */
+    owner ? (
+      <div class="sn-acct">
+        <AccountMenu client:load locale={locale} name={owner.name} avatarUrl={avatarUrl ?? null} csrf={owner.csrf} bar />
+      </div>
+    ) : (
+      <a class="sn-item sn-acct" href={`/login?lang=${locale}`}>
+        <Icon name="user" size={24} />
+        <span>{t("login.title")}</span>
+      </a>
+    )
   }
   {
     owner && (

@@ -121,6 +121,7 @@ async function execute(d: Deps, j: Job, signal: AbortSignal, now: () => Date): P
       tx.update(media)
         .set({
           status: "ready",
+          ...(out.type ? { type: out.type } : {}), // der Server ist beim Format maßgeblich, nicht der Client
           publishedAt: cur.publishedAt ?? now(), // nur beim ersten Übergang
           error: null,
           width: out.width,

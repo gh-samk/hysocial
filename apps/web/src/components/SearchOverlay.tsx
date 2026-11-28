@@ -4,7 +4,16 @@ import { SEARCH_MAX_LENGTH, tagPath } from "../lib/public.ts";
 import { Icon } from "./ui.tsx";
 
 /** Lupe in der Kopfzeile (unter 1200 px); öffnet ein Vollbild-Overlay mit Suchfeld und Tags. Enter sendet, es gibt keinen Button. */
-export default function SearchOverlay({ locale, tags }: { locale: Locale; tags: string[] }) {
+export default function SearchOverlay({
+  locale,
+  tags,
+  row,
+}: {
+  locale: Locale;
+  tags: string[];
+  /** Als Zeile (Seite "Mehr") statt als Symbol in der Kopfzeile. */
+  row?: boolean;
+}) {
   const t = createT(locale);
   const dlg = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -12,15 +21,17 @@ export default function SearchOverlay({ locale, tags }: { locale: Locale; tags: 
     <>
       <button
         type="button"
-        className="iconbtn"
+        className={row ? "navcard" : "iconbtn"}
         aria-haspopup="dialog"
-        aria-label={t("search.title")}
+        aria-label={row ? undefined : t("search.title")}
         onClick={() => {
           dlg.current?.showModal();
           input.current?.focus();
         }}
       >
         <Icon name="search" size={24} />
+        {row && t("search.title")}
+        {row && <Icon name="chevronRight" size={24} />}
       </button>
       <dialog ref={dlg} className="searchdlg" aria-label={t("search.title")}>
         <form className="searchdlg-head" role="search" method="get" action="/search">

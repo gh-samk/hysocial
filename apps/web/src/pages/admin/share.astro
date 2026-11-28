@@ -3,8 +3,7 @@ import { createT } from "@hysocial/i18n";
 import PageHead from "../../components/PageHead.astro";
 import ShareSettings from "../../components/ShareSettings.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import type { MediaFile } from "../../lib/media.ts";
-import { coverInfo, type SiteSettings } from "../../lib/share.ts";
+import type { SiteSettings } from "../../lib/share.ts";
 import { adminGet, adminGuard, appOrigin } from "../../lib/server.ts";
 
 const g = await adminGuard(Astro);
@@ -13,26 +12,13 @@ const t = createT(g.locale);
 const res = g.me ? await adminGet<SiteSettings>(Astro.request, "/api/settings/site") : null;
 if (res?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
 const site = res?.data ?? null;
-// Zustand des Covers (öffentlich, Variante "feed", Größe) aus dem Medium selbst
-const media = site?.coverMediaId
-  ? await adminGet<{
-      id: string;
-      title: string | null;
-      visibility: string;
-      status: string;
-      width: number | null;
-      height: number | null;
-      files: MediaFile[];
-    }>(Astro.request, `/api/media/${encodeURIComponent(site.coverMediaId)}`)
-  : null;
-const cover = media?.data ? coverInfo(media.data) : null;
 ---
 
 <AdminLayout locale={g.locale} me={g.me} current="share" title="admin.shareTitle">
   <PageHead locale={g.locale} title={t("admin.shareTitle")} icon="rss" sub={t("share.pageIntro")} />
   {
     site ? (
-      <ShareSettings client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={site} cover={cover} origin={appOrigin(Astro.url)} />
+      <ShareSettings client:load locale={g.locale} csrf={g.me?.csrf ?? ""} initial={site} origin={appOrigin(Astro.url)} />
     ) : (
       <div class="notice notice-danger" role="alert">
         <div>

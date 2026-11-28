@@ -12,9 +12,9 @@ type Props = {
 };
 
 const MODES = [
-  ["system", "app.themeSystem", "desktop"],
   ["light", "app.themeLight", "sun"],
   ["dark", "app.themeDark", "moon"],
+  ["system", "app.themeSystem", "desktop"],
 ] as const;
 const HELP = {
   standard: "theme.standardHelp",
@@ -77,13 +77,13 @@ export default function ThemePicker({ t, value, onChange, readOnly, name }: Prop
  * Browser; hier steht sie als einziger Ort, an dem die Inhaberin sie einstellt.
  */
 export function BrowserPrefs({ t, locale }: { t: T; locale: string }) {
-  const [mode, setMode] = useState<string>("system");
+  const [mode, setMode] = useState<string>("light");
   // Nach dem Hydrieren aus dem Speicher lesen: der Server kennt die Wahl des Browsers nicht.
   useEffect(() => {
     try {
-      setMode(localStorage.getItem("theme") ?? "system");
+      setMode(localStorage.getItem("theme") ?? "light");
     } catch {
-      // Speicher gesperrt: bleibt "System"
+      // Speicher gesperrt: bleibt "Hell"
     }
   }, []);
   return (

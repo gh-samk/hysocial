@@ -51,9 +51,9 @@ export function embedCode(o: {
 
 // ---------- Verwaltung "Teilen" ----------
 
-/** Grenzen wie PUT /api/settings/site (apps/api/src/share/profile.ts). */
+/** Grenzen der Oberfläche; bewusst strenger als PUT /api/settings/site (API: Beschreibung bis 5000, apps/api/src/share/profile.ts). */
 export const SITE_TITLE_MAX = 200;
-export const SITE_DESCRIPTION_MAX = 5000;
+export const SITE_DESCRIPTION_MAX = 4000;
 export const SITE_AUTHOR_MAX = 200;
 /** Apple Podcasts verlangt mindestens 1400 Pixel an der kürzeren Kante; Feeds nennen höchstens 50 Einträge. */
 export const COVER_MIN = 1400;
@@ -99,7 +99,8 @@ export type SiteSettings = {
   author: string | null;
   category: string | null;
   explicit: boolean;
-  coverMediaId: string | null;
+  coverUrl: string | null;
+  coverPx: number | null;
   embedPolicy: EmbedPolicy;
   embedOrigins: string[];
 };
@@ -126,55 +127,23 @@ export function validateSite(v: {
   return out;
 }
 
-export type CoverState = "ok" | "notPublic" | "noFeedVariant" | "small";
 export type CoverInfo = {
-  mediaId: string;
-  title: string | null;
-  /** Relative Vorschau-Adresse; null, wenn keine Vorschau-Variante existiert. */
-  thumbUrl: string | null;
-  width: number | null;
-  height: number | null;
-  state: CoverState;
+  /** Relative Adresse des JPEG-Covers (gleicher Ursprung). */
+  url: string;
+  /** Kantenlänge des quadratischen Covers in Pixeln. */
+  px: number;
+  small: boolean;
 };
 
-const COVER_WARNING = {
-  notPublic: "share.coverNotPublic",
-  noFeedVariant: "share.coverNoFeed",
-  small: "share.coverSmall",
-} as const satisfies Record<Exclude<CoverState, "ok">, Key>;
-/** Warntext zum Cover-Zustand; ohne Cover "coverMissing"; null, wenn alles in Ordnung ist. */
+/** Warntext zum Cover; ohne Cover "coverMissing"; null, wenn alles in Ordnung ist. */
 export const coverWarning = (cover: CoverInfo | null): Key | null =>
-  cover === null ? "share.coverMissing" : cover.state === "ok" ? null : COVER_WARNING[cover.state];
+  cover === null ? "share.coverMissing" : cover.small ? "share.coverSmall" : null;
 
-/** Zustand des Cover-Mediums aus der Einzelabfrage GET /api/media/:id: öffentlich und fertig, Variante "feed", Mindestgröße. */
-export function coverInfo(m: {
-  id: string;
-  title: string | null;
-  visibility: string;
-  status: string;
-  width: number | null;
-  height: number | null;
-  files: { variant: string; url: string }[];
-}): CoverInfo {
-  const file = (v: string) => m.files.find((f) => f.variant === v)?.url;
-  const thumb = file("thumb") ?? file("display");
-  const small = m.width !== null && m.height !== null && Math.min(m.width, m.height) < COVER_MIN;
-  return {
-    mediaId: m.id,
-    title: m.title,
-    thumbUrl: thumb ? relUrl(thumb) : null,
-    width: m.width,
-    height: m.height,
-    state:
-      m.visibility !== "public" || m.status !== "ready"
-        ? "notPublic"
-        : file("feed") === undefined
-          ? "noFeedVariant"
-          : small
-            ? "small"
-            : "ok",
-  };
-}
+/** Cover aus der Antwort von GET/PUT /api/settings/site (und dem Cover-Upload); null ohne Cover. */
+export const coverInfo = (s: Pick<SiteSettings, "coverUrl" | "coverPx">): CoverInfo | null =>
+  s.coverUrl && s.coverPx
+    ? { url: relUrl(s.coverUrl), px: s.coverPx, small: s.coverPx < COVER_MIN }
+    : null;
 
 /** Feed-Adressen der Instanz: Anzeigename, Pfad (Reihenfolge der Verwaltung). */
 export const FEEDS = [

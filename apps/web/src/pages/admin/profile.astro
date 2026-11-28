@@ -1,0 +1,44 @@
+---
+import { createT } from "@hysocial/i18n";
+import InstanceSettings from "../../components/InstanceSettings.tsx";
+import PageHead from "../../components/PageHead.astro";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { fromSite, type SiteDto } from "../../lib/settings.ts";
+import { adminGet, adminGuard } from "../../lib/server.ts";
+
+const g = await adminGuard(Astro);
+if (!("locale" in g)) return Astro.redirect(g.redirect);
+const t = createT(g.locale);
+const site = g.me ? await adminGet<SiteDto>(Astro.request, "/api/settings/site") : null;
+if (site?.status === 401) return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
+const loaded = site?.data ?? null;
+const avatar = loaded?.avatarUrl ? new URL(loaded.avatarUrl, Astro.url) : null;
+const avatarPath = avatar ? avatar.pathname + avatar.search : null; // gleicher Ursprung, egal unter welchem Namen die Seite läuft
+---
+
+<AdminLayout locale={g.locale} me={g.me} current="profile" title="admin.profileTitle">
+  <PageHead locale={g.locale} title={t("admin.profileTitle")} icon="user" />
+  {
+    loaded && g.me ? (
+      <div class="settings">
+        <InstanceSettings
+          client:load
+          locale={g.locale}
+          csrf={g.me.csrf}
+          profile={fromSite(loaded)}
+          avatarUrl={avatarPath}
+          name={g.me.name}
+          tab="profile"
+          visible
+        />
+      </div>
+    ) : (
+      <div class="notice notice-danger" role="alert">
+        <div>
+          <p>{t("admin.loadError")}</p>
+          <a href={Astro.url.pathname + Astro.url.search}>{t("app.retry")}</a>
+        </div>
+      </div>
+    )
+  }
+</AdminLayout>
