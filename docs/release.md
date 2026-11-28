@@ -13,6 +13,9 @@ Nicht dauerhaft in die Konfiguration schreiben. Gezielt: leerer Commit auf `main
 
 release-please öffnet daraufhin den Release-PR für 1.0.0.
 
+### Voraussetzung auf GitHub
+release-please legt den Release-PR mit dem `GITHUB_TOKEN` an. Dafür muss im Repo unter Settings, Actions, General, Workflow permissions die Option „Allow GitHub Actions to create and approve pull requests“ eingeschaltet sein. Sonst scheitert der Lauf mit „GitHub Actions is not permitted to create or approve pull requests“.
+
 ### Checkliste: vom Endprüfungsstand zu v1.0.0
 1. Freigabe durch Samuel nach Endprüfung und Sicherheitsprüfung.
 2. Secret-Scan der gesamten Git-Historie, z. B. `gitleaks detect --source . --log-opts="--all"`; Fundstellen rotieren, nicht nur löschen.
@@ -29,6 +32,8 @@ release-please öffnet daraufhin den Release-PR für 1.0.0.
 Current state: pre-release `0.x`. No tag, no release. Before 1.0 a breaking change only bumps the minor version.
 
 One version for the whole repo: root, `apps/api`, `apps/web`, `apps/worker` and `.release-please-manifest.json`; release-please keeps them equal. `appVersion` in the metrics endpoint reads `apps/api/package.json`; a test compares it with the manifest.
+
+GitHub prerequisite: release-please opens the release PR with the `GITHUB_TOKEN`. Turn on Settings, Actions, General, Workflow permissions, "Allow GitHub Actions to create and approve pull requests"; otherwise the run fails with "GitHub Actions is not permitted to create or approve pull requests".
 
 To switch to 1.0.0, push an empty commit to `main` with the footer `Release-As: 1.0.0` (see above). Do not put `release-as` in the config permanently.
 
