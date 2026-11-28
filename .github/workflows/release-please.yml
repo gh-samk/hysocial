@@ -41,7 +41,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
 
-  # Image-Veröffentlichung ist AUSDRÜCKLICH AUS (Repo bleibt privat). Zum Aktivieren: Samuel gibt das Repo frei,
+  # Image-Veröffentlichung ist AUSDRÜCKLICH AUS. Zum Aktivieren: die Veröffentlichung freigeben,
   # dann diesen Block einkommentieren (siehe docs/release.md).
   # release-image:
   #   needs: release-please

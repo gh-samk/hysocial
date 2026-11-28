@@ -10,7 +10,7 @@
 
 HySocial is a feed app for images, reels (9:16), videos (16:9), podcasts and short tweets that you host yourself, ideally in Europe. One instance belongs to one person: one account, no followers, no likes, no comments, no recommendation algorithms. Visitors look and listen, subscribe by RSS or embed posts on their own sites. Privacy is the foundation, not an add-on: statistics only count, anonymously, how often a post was opened or played, never by whom. Your data stays in your hands and can be exported at any time.
 
-**Status:** pre-release 0.1.0, private repo, not tagged yet; the reworked design (m5: profile, tweets, content types, cover images, S3 backup target, AI access) is built but not yet approved. `1.0.0` is not published until release approval, and some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
+**Status:** pre-release 0.1.0, not tagged yet. The feature set (profile, tweets, content types, cover images, podcast cover, S3 backup target, AI access) is built, `1.0.0` is not published yet, and some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
 
 ## Features
 
