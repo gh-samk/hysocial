@@ -13,7 +13,7 @@
     "tsx": "^4.23.15"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.8",
+    "@hono/node-server": "^2.1.11",
     "@hysocial/archive": "workspace:*",
     "@hysocial/config": "workspace:*",
     "@hysocial/db": "workspace:*",
@@ -23,8 +23,8 @@
     "@tus/file-store": "2.1.2",
     "@tus/server": "2.4.7",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.18",
-    "nodemailer": "^10.6.0",
+    "hono": "^4.13.23",
+    "nodemailer": "^10.6.1",
     "sharp": "0.35.5",
     "zod": "^4.6.7"
   }
