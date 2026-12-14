@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post, type ApiResult } from "../lib/client.ts";
-import { setupCheckPhase, setupMessage, settleCreate } from "../lib/outcome.ts";
+import { setupCheckPhase, setupMessage, setupTokenFrom, settleCreate } from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { useHeadingFocus } from "../lib/useHeadingFocus.ts";
 import { passwordPair } from "../lib/password.ts";
 import PasswordPair from "./PasswordPair.tsx";
 import { Button, ErrorSummary, Field, Icon, Notice } from "./ui.tsx";
 
-type Phase = "checking" | "invalid" | "gone" | "account" | "method" | "codes" | "done";
+type Phase = "paste" | "checking" | "invalid" | "gone" | "account" | "method" | "codes" | "done";
 const STEPS = ["step1", "step2", "step3"] as const;
 
-export default function SetupWizard({ locale, token }: { locale: Locale; token: string }) {
+export default function SetupWizard({ locale, token: given }: { locale: Locale; token: string }) {
   const t = createT(locale);
-  const [phase, setPhase] = useState<Phase>(token ? "checking" : "invalid");
+  const [token, setToken] = useState(given);
+  const [link, setLink] = useState("");
+  const [phase, setPhase] = useState<Phase>(given ? "checking" : "paste");
   const [method, setMethod] = useState<"passkey" | "password">("password");
   const [canPasskey, setCanPasskey] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,13 +40,25 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
     const ok = browserSupportsWebAuthn();
     setCanPasskey(ok);
     if (ok) setMethod("passkey");
-    if (!token) return;
-    post("/api/setup/check", { token }).then((r) => {
+    if (token) check(token);
+  }, []);
+
+  function check(tok: string) {
+    post("/api/setup/check", { token: tok }).then((r) => {
       const next = setupCheckPhase(r);
       setPhase(next);
       if (next === "account" && r.status !== 204) setError(setupMessage(t, r));
     });
-  }, []);
+  }
+
+  function submitLink(e: React.SubmitEvent) {
+    e.preventDefault();
+    const tok = setupTokenFrom(link);
+    if (!tok) return setPhase("invalid");
+    setToken(tok);
+    setPhase("checking");
+    check(tok);
+  }
 
   // Codes sind nur jetzt sichtbar: vor dem Verlassen der Seite warnen.
   useEffect(() => {
@@ -144,6 +158,35 @@ export default function SetupWizard({ locale, token }: { locale: Locale; token: 
         <h1>{t("setup.title")}</h1>
         <p role="status">{t("setup.checking")}</p>
       </div>
+    );
+  }
+  if (phase === "paste") {
+    return (
+      <>
+        <div className="auth-head">
+          <h1 ref={h1} tabIndex={-1}>
+            {t("setup.tokenMissingTitle")}
+          </h1>
+          <p>{t("setup.tokenMissingBody")}</p>
+        </div>
+        <form className="authform" onSubmit={submitLink} noValidate>
+          <Field
+            t={t}
+            id="setup-link"
+            label={t("setup.tokenLink")}
+            help={t("setup.tokenLinkHelp")}
+            value={link}
+            onChange={setLink}
+            autoComplete="off"
+          />
+          <div className="auth-act">
+            <Button block type="submit">
+              {t("app.continue")}
+            </Button>
+          </div>
+        </form>
+        <p className="help">{t("setup.tokenMissingHelp")}</p>
+      </>
     );
   }
   if (phase === "invalid") {

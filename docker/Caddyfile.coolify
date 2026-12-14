@@ -1,0 +1,84 @@
+# Variante für Coolify (docker-compose.coolify.yml): Traefik davor übernimmt TLS und die Domain, Caddy lauscht nur auf :80.
+# Die Regeln unten entsprechen docker/Caddyfile; geändert ist nur die Site-Adresse und der Absender der Client-IP.
+{
+	auto_https off
+	servers {
+		# Traefik liegt im Docker-Netz (private Adressen); nur dessen X-Forwarded-* wird geglaubt.
+		trusted_proxies static private_ranges
+	}
+}
+
+# Die API nimmt als Client-IP den LETZTEN X-Forwarded-For-Eintrag (apps/api/src/client-ip.ts). Ohne diese Zeile wäre
+# das die Adresse von Traefik, und alle Besucher teilten sich ein Ratenlimit.
+(app) {
+	header_up X-Forwarded-For {client_ip}
+}
+
+:80 {
+	# Nur diese Header kommen von Caddy. Frame-Schutz (frame-ancestors, auch für /embed/*) setzt die Astro-Middleware je Seite;
+	# hier darf nie CSP oder X-Frame-Options gesetzt werden, sonst überschreibt es die Einbettungsrichtlinie.
+	header X-Content-Type-Options nosniff
+	# HSTS nur ein Jahr, ohne includeSubDomains/preload (Subdomains des Betreibers gehen uns nichts an); Browser ignorieren es über http://.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Interne Statistik-Route (HMAC, nur Web-Prozess -> API im selben Container): nach außen nie erreichbar.
+	handle /api/internal/* {
+		respond 404
+	}
+
+	# Uploads (tus): nicht puffern, kein Zeitlimit (Caddy-Standard), Grenze wie MAX_UPLOAD_MB.
+	# Dateien liefert ausschließlich die API (Rechteprüfung); kein file_server.
+	handle /api/uploads* {
+		request_body {
+			max_size {$MAX_UPLOAD_MB:4096}MiB
+		}
+		reverse_proxy app:3001 {
+			import app
+			flush_interval -1
+		}
+	}
+	# Import-Archiv: eigenes Limit (MAX_IMPORT_MB, MiB), nicht puffern. Der Export-Download wird gestreamt.
+	handle /api/import* {
+		request_body {
+			max_size {$MAX_IMPORT_MB:20480}MiB
+		}
+		reverse_proxy app:3001 {
+			import app
+			flush_interval -1
+		}
+	}
+	handle /api/export/download* {
+		reverse_proxy app:3001 {
+			import app
+			flush_interval -1
+		}
+	}
+	# KI-Zugang (MCP): öffentlich erreichbar, aber die API antwortet 404 ohne Freigabe und 401 ohne gültigen Schlüssel.
+	# Der Upload-PUT darf so groß sein wie ein normaler Upload (MAX_UPLOAD_MB), nicht puffern.
+	handle /mcp* {
+		request_body {
+			max_size {$MAX_UPLOAD_MB:4096}MiB
+		}
+		reverse_proxy app:3001 {
+			import app
+			flush_interval -1
+		}
+	}
+	handle /api/* {
+		reverse_proxy app:3001 {
+			import app
+		}
+	}
+	# Feeds (/feed.xml, /feed/*.xml) und die Embed-Seite rendert Astro, wie alle übrigen Seiten.
+	@astro path /feed* /embed/*
+	handle @astro {
+		reverse_proxy app:4321 {
+			import app
+		}
+	}
+	handle {
+		reverse_proxy app:4321 {
+			import app
+		}
+	}
+}

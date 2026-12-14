@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createT } from "@hysocial/i18n";
-import { classify, messageFor, settleCreate, setupCheckPhase, setupMessage } from "./outcome.ts";
+import {
+  classify,
+  messageFor,
+  settleCreate,
+  setupCheckPhase,
+  setupMessage,
+  setupTokenFrom,
+} from "./outcome.ts";
 
 const r = (status: number, data: Record<string, unknown> = {}) => ({ status, data });
 const t = createT("de");
@@ -69,5 +76,16 @@ describe("settleCreate", () => {
     [false, 400, "handle"],
   ] as const)("veraltet=%s status=%s -> %s", (stale, status, expected) => {
     expect(settleCreate(stale, status)).toBe(expected);
+  });
+});
+
+describe("setupTokenFrom", () => {
+  it.each([
+    ["https://hy.example.org/setup?token=abc123&lang=de", "abc123"],
+    ["  abc123  ", "abc123"],
+    ["https://hy.example.org/setup", ""],
+    ["", ""],
+  ])("%j -> %j", (input, expected) => {
+    expect(setupTokenFrom(input)).toBe(expected);
   });
 });

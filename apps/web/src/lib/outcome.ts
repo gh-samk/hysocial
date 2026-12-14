@@ -46,6 +46,16 @@ export function settleCreate(stale: boolean, status: number): "adopt" | "ignore"
   return stale ? "ignore" : "handle";
 }
 
+/** Token aus einem eingefügten Einrichtungslink (?token=…) oder aus dem bloßen Token; leer, wenn nichts da ist. */
+export function setupTokenFrom(input: string): string {
+  const v = input.trim();
+  try {
+    return new URL(v).searchParams.get("token")?.trim() ?? "";
+  } catch {
+    return v;
+  }
+}
+
 /** Erst-Check des Einrichtungslinks: Phase und (bei Netz-, Server-, Origin- und Limitfehlern) eine Meldung statt "ungültig". */
 export function setupCheckPhase(r: ApiResult): "account" | "gone" | "invalid" {
   if (r.status === 204) return "account";

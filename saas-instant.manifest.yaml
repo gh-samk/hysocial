@@ -6,7 +6,7 @@ product:
 
 provisioning:
   repository: https://github.com/gh-samk/hysocial.git
-  composePath: /compose.yaml
+  composePath: /docker-compose.coolify.yml
   instancePrefix: hysocial
   healthPath: /api/health
   setupPath: /setup
