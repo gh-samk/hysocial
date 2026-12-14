@@ -8,31 +8,29 @@
 # Keine ${X:?...}-Form: Coolify würde die Fehlermeldung als Wert der Variable speichern. Kein env_file: Coolify
 # kennt keine .env im Repo, darum werden die Variablen einzeln durchgereicht (leer = nicht gesetzt, siehe loadEnv).
 # Sicherung: Dienst app, SQLite /data/hysocial.db, Medien /data/media.
-x-hysocial-env: &hysocial-env
-  NODE_ENV: ${NODE_ENV:-production}
-  DATA_DIR: /data
-  APP_URL: ${APP_URL:-}
-  COOKIE_SECURE: ${COOKIE_SECURE:-true}
-  SETUP_TOKEN: ${SETUP_TOKEN:-}
-  METRICS_TOKEN: ${METRICS_TOKEN:-}
-  SESSION_SECRET: ${SESSION_SECRET:-}
-  CONFIG_KEY: ${CONFIG_KEY:-}
-  DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
-  SMTP_HOST: ${SMTP_HOST:-}
-  SMTP_PORT: ${SMTP_PORT:-}
-  SMTP_USER: ${SMTP_USER:-}
-  SMTP_PASS: ${SMTP_PASS:-}
-  SMTP_FROM: ${SMTP_FROM:-}
-  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4096}
-  MAX_IMPORT_MB: ${MAX_IMPORT_MB:-20480}
-  BACKUP_KEEP: ${BACKUP_KEEP:-}
-
 services:
   app:
     build: .
     init: true
     restart: unless-stopped
-    environment: *hysocial-env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATA_DIR: /data
+      APP_URL: ${APP_URL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      CONFIG_KEY: ${CONFIG_KEY:-}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4096}
+      MAX_IMPORT_MB: ${MAX_IMPORT_MB:-20480}
+      BACKUP_KEEP: ${BACKUP_KEEP:-}
     volumes:
       - data:/data
     # Healthcheck steht im Dockerfile (API /api/health und Web-Port 4321).
@@ -42,7 +40,24 @@ services:
     build: .
     init: true
     restart: unless-stopped
-    environment: *hysocial-env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATA_DIR: /data
+      APP_URL: ${APP_URL:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      CONFIG_KEY: ${CONFIG_KEY:-}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4096}
+      MAX_IMPORT_MB: ${MAX_IMPORT_MB:-20480}
+      BACKUP_KEEP: ${BACKUP_KEEP:-}
     volumes:
       - data:/data
     working_dir: /app/apps/worker
