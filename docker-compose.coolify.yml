@@ -85,6 +85,12 @@ services:
     environment:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-4096}
       MAX_IMPORT_MB: ${MAX_IMPORT_MB:-20480}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   data:

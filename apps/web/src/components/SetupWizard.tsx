@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { createT, type Locale } from "@hysocial/i18n";
 import { post, type ApiResult } from "../lib/client.ts";
-import { setupCheckPhase, setupMessage, setupTokenFrom, settleCreate } from "../lib/outcome.ts";
+import {
+  pasteCheckPhase,
+  setupCheckPhase,
+  setupMessage,
+  setupTokenFrom,
+  settleCreate,
+} from "../lib/outcome.ts";
 import { rules, useForm } from "../lib/useForm.ts";
 import { useHeadingFocus } from "../lib/useHeadingFocus.ts";
 import { passwordPair } from "../lib/password.ts";
@@ -16,6 +22,7 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
   const t = createT(locale);
   const [token, setToken] = useState(given);
   const [link, setLink] = useState("");
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>(given ? "checking" : "paste");
   const [method, setMethod] = useState<"passkey" | "password">("password");
   const [canPasskey, setCanPasskey] = useState(false);
@@ -43,10 +50,11 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
     if (token) check(token);
   }, []);
 
-  function check(tok: string) {
+  function check(tok: string, pasted = false) {
     post("/api/setup/check", { token: tok }).then((r) => {
-      const next = setupCheckPhase(r);
+      const next = pasted ? pasteCheckPhase(r) : setupCheckPhase(r);
       setPhase(next);
+      if (next === "paste") setLinkError(t("setup.tokenInvalidBody"));
       if (next === "account" && r.status !== 204) setError(setupMessage(t, r));
     });
   }
@@ -54,10 +62,12 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
   function submitLink(e: React.SubmitEvent) {
     e.preventDefault();
     const tok = setupTokenFrom(link);
-    if (!tok) return setPhase("invalid");
+    if (!tok)
+      return setLinkError(t(link.trim() ? "setup.tokenLinkNoToken" : "setup.tokenLinkEmpty"));
+    setLinkError(null);
     setToken(tok);
     setPhase("checking");
-    check(tok);
+    check(tok, true);
   }
 
   // Codes sind nur jetzt sichtbar: vor dem Verlassen der Seite warnen.
@@ -169,6 +179,7 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
           </h1>
           <p>{t("setup.tokenMissingBody")}</p>
         </div>
+        <div className="auth-msg">{linkError && <Notice kind="danger">{linkError}</Notice>}</div>
         <form className="authform" onSubmit={submitLink} noValidate>
           <Field
             t={t}
@@ -198,6 +209,15 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
           </h1>
         </div>
         <Notice kind="danger">{t("setup.tokenInvalidBody")}</Notice>
+        <div className="auth-act">
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            onClick={() => setPhase("paste")}
+          >
+            {t("setup.tokenRetry")}
+          </button>
+        </div>
       </>
     );
   }

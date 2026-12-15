@@ -5,6 +5,9 @@
 	servers {
 		# Traefik liegt im Docker-Netz (private Adressen); nur dessen X-Forwarded-* wird geglaubt.
 		trusted_proxies static private_ranges
+		# Ohne strict zählt der LINKE (vom Client fälschbare) X-Forwarded-For-Eintrag als Client-IP; mit strict von
+		# rechts der erste nicht vertrauenswürdige, also die Adresse, die Traefik gesehen hat.
+		trusted_proxies_strict
 	}
 }
 
@@ -53,7 +56,7 @@
 			flush_interval -1
 		}
 	}
-	# KI-Zugang (MCP): öffentlich erreichbar, aber die API antwortet 404 ohne Freigabe und 401 ohne gültigen Schlüssel.
+	# KI-Zugang (MCP): öffentlich erreichbar, aber die API antwortet 403 bei fremdem Origin/Host, 404 ohne Freigabe und 401 ohne gültigen Schlüssel.
 	# Der Upload-PUT darf so groß sein wie ein normaler Upload (MAX_UPLOAD_MB), nicht puffern.
 	handle /mcp* {
 		request_body {

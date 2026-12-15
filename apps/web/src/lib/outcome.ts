@@ -46,14 +46,26 @@ export function settleCreate(stale: boolean, status: number): "adopt" | "ignore"
   return stale ? "ignore" : "handle";
 }
 
-/** Token aus einem eingefügten Einrichtungslink (?token=…) oder aus dem bloßen Token; leer, wenn nichts da ist. */
+/**
+ * Token aus einem eingefügten Einrichtungslink (?token=…) oder aus dem bloßen Token; leer, wenn keins da ist.
+ * Nur http(s)-Text zählt als Link; alles andere (auch mit ":" oder "+") ist selbst das Token.
+ * Der Parameter wird roh gelesen und nur %-dekodiert: URLSearchParams würde "+" zu einem Leerzeichen machen.
+ */
 export function setupTokenFrom(input: string): string {
   const v = input.trim();
+  if (!/^https?:\/\//i.test(v)) return v;
+  const raw = /[?&]token=([^&#]*)/.exec(v)?.[1] ?? "";
   try {
-    return new URL(v).searchParams.get("token")?.trim() ?? "";
+    return decodeURIComponent(raw).trim();
   } catch {
-    return v;
+    return "";
   }
+}
+
+/** Antwort auf den Check eines eingefügten Links: abgelehnt heißt zurück zum Einfügen, nicht in die Sackgasse. */
+export function pasteCheckPhase(r: ApiResult): "account" | "gone" | "paste" {
+  const next = setupCheckPhase(r);
+  return next === "invalid" ? "paste" : next;
 }
 
 /** Erst-Check des Einrichtungslinks: Phase und (bei Netz-, Server-, Origin- und Limitfehlern) eine Meldung statt "ungültig". */

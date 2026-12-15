@@ -4,6 +4,7 @@ import {
   classify,
   messageFor,
   settleCreate,
+  pasteCheckPhase,
   setupCheckPhase,
   setupMessage,
   setupTokenFrom,
@@ -82,10 +83,28 @@ describe("settleCreate", () => {
 describe("setupTokenFrom", () => {
   it.each([
     ["https://hy.example.org/setup?token=abc123&lang=de", "abc123"],
+    ["http://hy.example.org/setup?lang=de&token=abc123#x", "abc123"],
     ["  abc123  ", "abc123"],
+    ["abc:123", "abc:123"], // Doppelpunkt: kein Schema, also das Token selbst
+    ["a+b/c=", "a+b/c="],
+    ["https://hy.example.org/setup?token=a+b", "a+b"], // "+" bleibt, wird nie zum Leerzeichen
+    ["https://hy.example.org/setup?token=a%2Bb%3D", "a+b="],
+    ["hy.example.org/setup?token=abc", "hy.example.org/setup?token=abc"], // ohne Schema: kein Link
     ["https://hy.example.org/setup", ""],
+    ["https://hy.example.org/setup?token=%E0%A4%A", ""],
     ["", ""],
+    ["   ", ""],
   ])("%j -> %j", (input, expected) => {
     expect(setupTokenFrom(input)).toBe(expected);
+  });
+});
+
+describe("pasteCheckPhase", () => {
+  it.each([
+    [r(204), "account"],
+    [r(403, { error: "token_invalid" }), "paste"], // Server lehnt ab: zurück zum Einfügen
+    [r(410), "gone"],
+  ] as const)("%j -> %s", (res, expected) => {
+    expect(pasteCheckPhase(res)).toBe(expected);
   });
 });
