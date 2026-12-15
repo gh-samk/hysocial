@@ -10,7 +10,7 @@ Alles läuft über Umgebungsvariablen aus der `.env` (Vorlage: [`.env.example`](
 | `SETUP_TOKEN`    | -        | Einmal-Token für `/setup?token=...`. Mindestens 16 Zeichen. Verbraucht sich mit der Einrichtung.                                                                                                       |
 | `METRICS_TOKEN`  | -        | Bearer-Token für `GET /api/metrics`. Mindestens 16 Zeichen.                                                                                                                                            |
 | `SESSION_SECRET` | -        | Mindestens 16 Zeichen. Signiert CSRF-Token, Datei-Links, Passwortfreigaben und den internen Zählaufruf. Ändern macht diese ungültig. Bei einer Wiederherstellung denselben Wert behalten.              |
-| `CONFIG_KEY`     | -        | Mindestens 16 Zeichen. Verschlüsselt das S3-Secret des Sicherungsziels (AES-256-GCM). Setzen, sichern und nicht ändern, sonst muss das Secret neu eingegeben werden.                                  |
+| `CONFIG_KEY`     | -        | Mindestens 16 Zeichen. Verschlüsselt das S3-Secret des Sicherungsziels und die IBAN der Organisation (AES-256-GCM). Setzen, sichern und nicht ändern, sonst müssen Secret und IBAN neu eingegeben werden.                                  |
 
 ## Allgemein
 
@@ -49,6 +49,16 @@ Ohne SMTP gibt es keinen Passwort-Reset per Mail (Wiederherstellungscodes bleibe
 | `MAX_IMPORT_MB` | `20480`  | Größtes Import-Archiv in MiB (1 bis 1048576). Auch das Caddy-Limit für `/api/import`.                |
 | `BACKUP_KEEP`   | `7`      | Anzahl aufbewahrter Datenbank-Backups (0 bis 365). `0` schaltet die automatischen Backups und "Jetzt sichern" ab. |
 | `BACKUP_S3_ALLOW_PRIVATE` | `false` | Erlaubt für das S3-Sicherungsziel Endpunkte in privaten Netzen (z. B. MinIO im Docker-Netz). |
+
+## Organisationsdaten (optional)
+
+Nur unter [saas-instant](organisation.md) (Instanz-Vertrag 2). Alle drei Variablen zusammen oder keine; bei einem Teil startet die App trotzdem, schaltet den Abgleich ab und warnt laut im Log. Ohne sie läuft HySocial eigenständig und die Organisationsdaten bleiben lokal.
+
+| Variable                   | Standard | Wirkung                                                                                                       |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `ORGANISATION_TOKEN`       | leer     | Bearer-Token, mit dem die Verwaltung `GET`/`PUT /api/organisation` aufruft. Mindestens 32 Zeichen.            |
+| `ORGANISATION_SIGNING_KEY` | leer     | Schlüssel, mit dem HySocial seine Änderungsmeldung signiert. Mindestens 32 Zeichen.                           |
+| `ORGANISATION_NOTIFY_URL`  | leer     | `http(s)`-Adresse der Änderungsmeldung; der letzte Pfadteil ist die Instanz-Kennung.                          |
 
 ## Nicht in `env.ts`
 

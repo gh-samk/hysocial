@@ -1527,8 +1527,7 @@
     gap: var(--space-1);
     margin-bottom: var(--space-5);
     border-bottom: 1px solid var(--border);
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap; /* Umbruch statt verstecktem Scrollen: kein Tab liegt außerhalb des sichtbaren Bereichs */
   }
   .tabs button {
     position: relative;

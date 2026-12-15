@@ -49,6 +49,7 @@ describe("messageFor", () => {
 describe("setupCheckPhase", () => {
   it.each([
     [r(204), "account"],
+    [r(200, { organisation: { name: "X", email: "x@example.de" } }), "account"],
     [r(410), "gone"],
     [r(0), "account"],
     [r(503), "account"],
@@ -102,6 +103,7 @@ describe("setupTokenFrom", () => {
 describe("pasteCheckPhase", () => {
   it.each([
     [r(204), "account"],
+    [r(200, { organisation: { name: "X", email: "x@example.de" } }), "account"],
     [r(403, { error: "token_invalid" }), "paste"], // Server lehnt ab: zurück zum Einfügen
     [r(410), "gone"],
   ] as const)("%j -> %s", (res, expected) => {

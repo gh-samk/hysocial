@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadEnv } from "./env.ts";
 
 const valid = {
@@ -102,5 +102,44 @@ describe("loadEnv", () => {
       S3_SECRET_KEY: "s",
     });
     expect(ok.S3_REGION).toBe("us-east-1");
+  });
+
+  it("Vertrag 2: ORGANISATION_* alle drei oder keine (sonst aus mit Warnung), Token und Schlüssel ab 32 Zeichen", () => {
+    const hub = {
+      ORGANISATION_TOKEN: "o".repeat(32),
+      ORGANISATION_SIGNING_KEY: "s".repeat(32),
+      ORGANISATION_NOTIFY_URL: "https://hub.example.com/api/organisation/notice/abc",
+    };
+    expect(loadEnv(valid).ORGANISATION_TOKEN).toBeUndefined();
+    expect(loadEnv({ ...valid, ...hub }).ORGANISATION_NOTIFY_URL).toBe(hub.ORGANISATION_NOTIFY_URL);
+    // Nur ein Teil: kein Absturz, der Abgleich ist aus, eine laute Warnung ohne Werte steht im Log
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const half = loadEnv({ ...valid, ORGANISATION_TOKEN: hub.ORGANISATION_TOKEN });
+    expect([
+      half.ORGANISATION_TOKEN,
+      half.ORGANISATION_SIGNING_KEY,
+      half.ORGANISATION_NOTIFY_URL,
+    ]).toEqual([undefined, undefined, undefined]);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/AUSGESCHALTET/);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(hub.ORGANISATION_TOKEN);
+    warn.mockRestore();
+    expect(() => loadEnv({ ...valid, ...hub, ORGANISATION_TOKEN: "kurz" })).toThrow(
+      /ORGANISATION_TOKEN/,
+    );
+    expect(() => loadEnv({ ...valid, ...hub, ORGANISATION_SIGNING_KEY: "kurz" })).toThrow(
+      /ORGANISATION_SIGNING_KEY/,
+    );
+    expect(() => loadEnv({ ...valid, ...hub, ORGANISATION_NOTIFY_URL: "ftp://x" })).toThrow(
+      /ORGANISATION_NOTIFY_URL/,
+    );
+    // Leere Compose-Variablen zählen als nicht gesetzt
+    expect(
+      loadEnv({
+        ...valid,
+        ORGANISATION_TOKEN: "",
+        ORGANISATION_SIGNING_KEY: "",
+        ORGANISATION_NOTIFY_URL: "",
+      }).ORGANISATION_TOKEN,
+    ).toBeUndefined();
   });
 });

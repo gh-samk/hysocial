@@ -5,11 +5,14 @@ import type { InstanceValues } from "../lib/settings.ts";
 import AccountSettings from "./AccountSettings.tsx";
 import AiAccess from "./AiAccess.tsx";
 import InstanceSettings from "./InstanceSettings.tsx";
+import OrganisationSettings from "./OrganisationSettings.tsx";
+import type { OrganisationView } from "../lib/organisation.ts";
 import { Icon } from "./ui.tsx";
 
 export const TABS = [
   ["look", "sun", "settings.tabLook"],
   ["content", "stack", "settings.tabContent"],
+  ["organisation", "folders", "settings.tabOrganisation"],
   ["security", "shieldCheck", "settings.tabSecurity"],
   ["ai", "robot", "settings.tabAi"],
 ] as const satisfies readonly (readonly [string, string, Key])[];
@@ -28,6 +31,7 @@ type Props = {
   hasPassword: boolean;
   origin: string;
   aiEnabled: boolean;
+  organisation: OrganisationView;
 };
 
 /** Reiter der Einstellungen (Muster "Tabs" der WAI-ARIA: Pfeiltasten, ein Tab-Stopp); alle Bereiche bleiben im DOM, damit ungespeicherte Eingaben nicht verloren gehen. */
@@ -94,6 +98,19 @@ export default function SettingsTabs(p: Props) {
         tab={tab === "content" ? "content" : "look"}
         visible={tab === "look" || tab === "content"}
       />
+      <div
+        role="tabpanel"
+        id="panel-organisation"
+        aria-labelledby="tab-organisation"
+        hidden={tab !== "organisation"}
+      >
+        <OrganisationSettings
+          locale={p.locale}
+          csrf={p.csrf}
+          hasPassword={p.hasPassword}
+          initial={p.organisation}
+        />
+      </div>
       <div
         role="tabpanel"
         id="panel-security"

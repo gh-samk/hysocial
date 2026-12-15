@@ -11,6 +11,7 @@ import {
 } from "@hysocial/db";
 import { createStorage } from "@hysocial/storage";
 import { createApp } from "./app.ts";
+import { createHubNotify } from "./hub-notify.ts";
 import { smtpSender } from "./mail.ts";
 
 let env;
@@ -27,9 +28,12 @@ purgeStats(db);
 purgeRateLimit(db);
 purgePasswordResets(db);
 purgeAi(db);
+const hub = createHubNotify(env, db);
+hub.resume();
 serve(
   {
-    fetch: createApp(env, db, { sendMail: smtpSender(env), storage: createStorage(env) }).fetch,
+    fetch: createApp(env, db, { sendMail: smtpSender(env), storage: createStorage(env), hub })
+      .fetch,
     port: env.PORT,
   },
   (info) => console.log(`API läuft auf Port ${info.port}`),

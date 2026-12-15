@@ -243,6 +243,7 @@ pnpm a11y          # axe-Prüfung und Tastaturdurchlauf gegen eine Testinstanz
 | Feeds, Einbetten, Suche                   | [Teilen](docs/de/sharing.md)                    | [Sharing](docs/en/sharing.md)                 |
 | Zähler, Cookies, Logs, Betreiberpflichten | [Statistik und Datenschutz](docs/de/privacy.md) | [Statistics and privacy](docs/en/privacy.md)  |
 | KI-Agenten per MCP (Standard aus)         | [KI-Zugang](docs/de/mcp.md)                     | [AI access](docs/en/mcp.md)                   |
+| Organisation, Rechnung, SEPA-Mandat       | [Organisationsdaten](docs/de/organisation.md)   | [Organisation data](docs/en/organisation.md)  |
 | Typische Fehler                           | [Fehlersuche](docs/de/troubleshooting.md)       | [Troubleshooting](docs/en/troubleshooting.md) |
 | Pakete und Prozesse                       | [Architektur](docs/de/architecture.md)          | [Architecture](docs/en/architecture.md)       |
 | pnpm-Befehle, Tests, Konventionen         | [Entwicklung](docs/de/development.md)           | [Development](docs/en/development.md)         |
@@ -290,7 +291,7 @@ M0 bis M3 sind gebaut, die Endprüfung ist gelaufen (Stand M3 laut [docs/STATUS.
 
 ## Hosting mit saas-instant
 
-[saas-instant](https://github.com/gh-samk/saas-instant) legt Instanzen an und verwaltet sie. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) beschreibt HySocial dafür: Health `/api/health`, Setup-Status `/api/setup-status`, Kennzahlen `/api/metrics` (Bearer `METRICS_TOKEN`), Einladungslink `/setup?token=...`. `SETUP_TOKEN`, `METRICS_TOKEN` und die Geheimnisse setzt die Verwaltung selbst.
+[saas-instant](https://github.com/gh-samk/saas-instant) legt Instanzen an und verwaltet sie. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) beschreibt HySocial dafür: Health `/api/health`, Setup-Status `/api/setup-status`, Kennzahlen `/api/metrics` (Bearer `METRICS_TOKEN`), Einladungslink `/setup?token=...`. Mit `contract: 2` tauscht HySocial die Organisationsdaten über `GET`/`PUT /api/organisation` mit der Verwaltung aus, siehe [Organisationsdaten](docs/de/organisation.md). `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` und die Geheimnisse setzt die Verwaltung selbst.
 
 ## Mitmachen
 

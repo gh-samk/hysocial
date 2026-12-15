@@ -1,7 +1,7 @@
 # HySocial als Kundeninstanz in Coolify, angelegt von SaaS-Instant (siehe saas-instant.manifest.yaml).
 #
 # Die Verwaltung setzt je Instanz APP_URL, COOKIE_SECURE, NODE_ENV, SETUP_TOKEN, METRICS_TOKEN, SESSION_SECRET,
-# CONFIG_KEY und SMTP_*; die Domain setzt sie in Coolify für den Dienst "web" ohne Port (fest im Code der
+# CONFIG_KEY, ORGANISATION_* (Instanz-Vertrag 2, nur Dienst app) und SMTP_*; die Domain setzt sie in Coolify für den Dienst "web" ohne Port (fest im Code der
 # Verwaltung). Darum heißt der Caddy-Dienst "web" und lauscht auf Port 80; Coolify (Traefik) übernimmt TLS.
 # Caddy verteilt nach Pfad auf API (app:3001) und Web (app:4321); seine Konfiguration steckt im Image
 # (docker/Caddy.coolify.Dockerfile), denn Coolify legt für Bind-Mounts aus dem Repo Verzeichnisse an.
@@ -20,6 +20,9 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      ORGANISATION_TOKEN: ${ORGANISATION_TOKEN:-}
+      ORGANISATION_SIGNING_KEY: ${ORGANISATION_SIGNING_KEY:-}
+      ORGANISATION_NOTIFY_URL: ${ORGANISATION_NOTIFY_URL:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
       CONFIG_KEY: ${CONFIG_KEY:-}
       DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}

@@ -11,6 +11,7 @@ import type { Env } from "@hysocial/config";
 import { credential, owner, recoveryCode, setupState, type Db } from "@hysocial/db";
 import { clientIp } from "./client-ip.ts";
 import { bad, challengeResponse, displayName, email, guard, newPassword, parse } from "./http.ts";
+import { loadOrganisation } from "./organisation.ts";
 import { hashSecret } from "./password.ts";
 import { rpConfig, type ChallengeStore } from "./passkey.ts";
 import { recordFailure } from "./rate-limit.ts";
@@ -49,7 +50,15 @@ export function setupRoutes(env: SetupEnv, db: Db, challenges: ChallengeStore) {
   r.post("/check", async (c) => {
     const b = await parse(c, z.object({ token }));
     if (!b) return bad(c);
-    return precheck(c, b.token) ?? c.body(null, 204);
+    const refused = precheck(c, b.token);
+    if (refused) return refused;
+    // Erst mit gültigem Code: was saas-instant schon über die Organisation weiß (die Einrichtung fragt es dann nicht noch einmal)
+    const o = loadOrganisation(db);
+    return o.contactEmail
+      ? c.json({
+          organisation: { name: o.name, email: o.contactEmail, contactName: o.contactName },
+        })
+      : c.body(null, 204);
   });
 
   r.post("/passkey-options", async (c) => {

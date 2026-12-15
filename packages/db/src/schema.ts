@@ -373,3 +373,14 @@ export const backupTarget = sqliteTable("backup_target", {
   secretEnc: text("secret_enc").notNull().default(""),
   updatedAt: ts("updated_at").notNull(),
 });
+
+// Genau eine Zeile (id = 1): der gemeinsame Datensatz der Organisation (Instanz-Vertrag 2 mit saas-instant).
+// data = JSON mit allen Feldern außer der IBAN; ibanEnc = AES-256-GCM (Schlüssel aus CONFIG_KEY), nie Klartext.
+// notifyAttempts > 0: eine Änderungsmeldung an saas-instant ist noch nicht zugestellt, der nächste Versuch läuft ab notifyNextAt.
+export const organisation = sqliteTable("organisation", {
+  id: integer("id").primaryKey(),
+  data: text("data").notNull().default("{}"),
+  ibanEnc: text("iban_enc").notNull().default(""),
+  notifyAttempts: integer("notify_attempts").notNull().default(0),
+  notifyNextAt: ts("notify_next_at"),
+});

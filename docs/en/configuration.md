@@ -10,7 +10,7 @@ Everything is set through environment variables from `.env` (template: [`.env.ex
 | `SETUP_TOKEN`    | -       | One-time token for `/setup?token=...`. At least 16 characters. Consumed by setup.                                                                                                     |
 | `METRICS_TOKEN`  | -       | Bearer token for `GET /api/metrics`. At least 16 characters.                                                                                                                          |
 | `SESSION_SECRET` | -       | At least 16 characters. Signs CSRF tokens, file links, password unlocks and the internal counting call. Changing it invalidates these. Keep the same value when restoring.            |
-| `CONFIG_KEY`     | -       | At least 16 characters. Encrypts the S3 secret of the backup target (AES-256-GCM). Set it, back it up and do not change it, or the secret has to be entered again.                   |
+| `CONFIG_KEY`     | -       | At least 16 characters. Encrypts the S3 secret of the backup target and the organisation's IBAN (AES-256-GCM). Set it, back it up and do not change it, or the secret and the IBAN have to be entered again.                   |
 
 ## General
 
@@ -49,6 +49,16 @@ Without SMTP there is no password reset by mail (recovery codes still work). The
 | `MAX_IMPORT_MB` | `20480` | Largest import archive in MiB (1 to 1048576). Also the Caddy limit for `/api/import`. |
 | `BACKUP_KEEP`   | `7`     | Number of database backups kept (0 to 365). `0` turns off automatic backups and "Back up now".      |
 | `BACKUP_S3_ALLOW_PRIVATE` | `false` | Allows endpoints in private networks (e.g. MinIO on the Docker network) for the S3 backup target. |
+
+## Organisation data (optional)
+
+Only under [saas-instant](organisation.md) (instance contract 2). Set all three variables or none; with only some set the app still starts, switches the sync off and logs a loud warning. Without them HySocial runs on its own and the organisation data stays local.
+
+| Variable                   | Default | Effect                                                                                                  |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `ORGANISATION_TOKEN`       | empty   | Bearer token the management uses to call `GET`/`PUT /api/organisation`. At least 32 characters.         |
+| `ORGANISATION_SIGNING_KEY` | empty   | Key HySocial signs its change notice with. At least 32 characters.                                      |
+| `ORGANISATION_NOTIFY_URL`  | empty   | `http(s)` address of the change notice; the last path segment is the instance identifier.               |
 
 ## Not in `env.ts`
 

@@ -32,6 +32,8 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
   const [codes, setCodes] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  // Hat saas-instant die Organisation schon übergeben, fragt die Einrichtung sie nicht noch einmal ab
+  const [org, setOrg] = useState<{ name: string; email: string; contactName: string } | null>(null);
   const h1 = useHeadingFocus(phase);
   const f = useForm(
     { name: "", email: "", password: "", confirm: "" },
@@ -51,11 +53,22 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
   }, []);
 
   function check(tok: string, pasted = false) {
-    post("/api/setup/check", { token: tok }).then((r) => {
+    post<{ organisation?: { name: string; email: string; contactName: string } }>(
+      "/api/setup/check",
+      {
+        token: tok,
+      },
+    ).then((r) => {
       const next = pasted ? pasteCheckPhase(r) : setupCheckPhase(r);
       setPhase(next);
+      const known = r.status === 200 ? r.data.organisation : undefined;
+      if (known) {
+        // Die Kontaktadresse ist der Vorschlag für die Anmeldeadresse
+        setOrg(known);
+        f.setValues((s) => ({ ...s, email: known.email, name: s.name || known.contactName }));
+      }
       if (next === "paste") setLinkError(t("setup.tokenInvalidBody"));
-      if (next === "account" && r.status !== 204) setError(setupMessage(t, r));
+      if (next === "account" && r.status !== 204 && r.status !== 200) setError(setupMessage(t, r));
     });
   }
 
@@ -275,6 +288,14 @@ export default function SetupWizard({ locale, token: given }: { locale: Locale; 
             <p>{t("setup.intro")}</p>
             {step}
           </div>
+          {org && (
+            <Notice kind="info">
+              <p>
+                <strong>{t("setup.orgKnownTitle")}</strong>
+              </p>
+              <p>{t("setup.orgKnownBody", { name: org.name })}</p>
+            </Notice>
+          )}
           <div className="auth-msg">
             {error && <Notice kind="danger">{error}</Notice>}
             <ErrorSummary

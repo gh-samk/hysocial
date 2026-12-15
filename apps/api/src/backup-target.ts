@@ -46,22 +46,24 @@ export class BackupTargetError extends Error {
 
 // ---------- Geheimnis (AES-256-GCM, Schlüssel aus CONFIG_KEY) ----------
 
-const key = (configKey: string) =>
-  Buffer.from(hkdfSync("sha256", configKey, "hysocial-backup-secret", "aes-256-gcm", 32));
+/** `info` bindet den Schlüssel an den Zweck (Standard: das S3-Secret des Sicherungsziels). */
+const key = (configKey: string, info: string) =>
+  Buffer.from(hkdfSync("sha256", configKey, info, "aes-256-gcm", 32));
+export const BACKUP_INFO = "hysocial-backup-secret";
 
-export function sealSecret(configKey: string, plain: string): string {
+export function sealSecret(configKey: string, plain: string, info = BACKUP_INFO): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(configKey), iv);
+  const c = createCipheriv("aes-256-gcm", key(configKey, info), iv);
   const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
   return `v1:${Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64url")}`;
 }
 
 /** null bei fremdem Format, falschem Schlüssel oder manipuliertem Text. */
-export function openSecret(configKey: string, sealed: string): string | null {
+export function openSecret(configKey: string, sealed: string, info = BACKUP_INFO): string | null {
   if (!sealed.startsWith("v1:")) return null;
   try {
     const raw = Buffer.from(sealed.slice(3), "base64url");
-    const d = createDecipheriv("aes-256-gcm", key(configKey), raw.subarray(0, 12));
+    const d = createDecipheriv("aes-256-gcm", key(configKey, info), raw.subarray(0, 12));
     d.setAuthTag(raw.subarray(12, 28));
     return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8");
   } catch {

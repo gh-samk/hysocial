@@ -243,6 +243,7 @@ pnpm a11y          # axe check and keyboard walkthrough against a test instance
 | Feeds, embedding, search                 | [Teilen](docs/de/sharing.md)                    | [Sharing](docs/en/sharing.md)                 |
 | Counters, cookies, logs, operator duties | [Statistik und Datenschutz](docs/de/privacy.md) | [Statistics and privacy](docs/en/privacy.md)  |
 | AI agents via MCP (off by default)       | [KI-Zugang](docs/de/mcp.md)                     | [AI access](docs/en/mcp.md)                   |
+| Organisation, invoicing, SEPA mandate    | [Organisationsdaten](docs/de/organisation.md)   | [Organisation data](docs/en/organisation.md)  |
 | Common errors                            | [Fehlersuche](docs/de/troubleshooting.md)       | [Troubleshooting](docs/en/troubleshooting.md) |
 | Packages and processes                   | [Architektur](docs/de/architecture.md)          | [Architecture](docs/en/architecture.md)       |
 | pnpm commands, tests, conventions        | [Entwicklung](docs/de/development.md)           | [Development](docs/en/development.md)         |
@@ -290,7 +291,7 @@ M0 to M3 are built and the final check has run (M3 state per [docs/STATUS.md](do
 
 ## Hosting with saas-instant
 
-[saas-instant](https://github.com/gh-samk/saas-instant) creates and manages instances. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) describes HySocial for it: health `/api/health`, setup status `/api/setup-status`, metrics `/api/metrics` (Bearer `METRICS_TOKEN`), invite link `/setup?token=...`. The control plane sets `SETUP_TOKEN`, `METRICS_TOKEN` and the secrets itself.
+[saas-instant](https://github.com/gh-samk/saas-instant) creates and manages instances. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) describes HySocial for it: health `/api/health`, setup status `/api/setup-status`, metrics `/api/metrics` (Bearer `METRICS_TOKEN`), invite link `/setup?token=...`. With `contract: 2` HySocial exchanges the organisation data with the control plane through `GET`/`PUT /api/organisation`, see [Organisation data](docs/en/organisation.md). The control plane sets `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` and the secrets itself.
 
 ## Contributing
 

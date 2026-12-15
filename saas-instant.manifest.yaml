@@ -12,6 +12,10 @@ provisioning:
   setupPath: /setup
   setupStatusPath: /api/setup-status
   metricsPath: /api/metrics
-  # Pflichtwerte (APP_URL, SETUP_TOKEN, METRICS_TOKEN, Secrets) setzt die Verwaltung selbst.
+  # Instanz-Vertrag 2 (docs/eigene-app-anbinden.md in saas-instant): GET/PUT auf organisationPath mit ORGANISATION_TOKEN,
+  # Änderungsmeldung an ORGANISATION_NOTIFY_URL. Abgeglichen wird erst nach bestandener „Vertrag prüfen“-Probe.
+  contract: 2
+  organisationPath: /api/organisation
+  # Pflichtwerte (APP_URL, SETUP_TOKEN, METRICS_TOKEN, ORGANISATION_*, Secrets) setzt die Verwaltung selbst.
   instanceEnv:
     NODE_ENV: production

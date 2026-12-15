@@ -4,6 +4,7 @@ import PageHead from "../../components/PageHead.astro";
 import SettingsTabs, { parseTab } from "../../components/SettingsTabs.tsx";
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import { hasPassword, type Credential } from "../../lib/account.ts";
+import type { OrganisationView } from "../../lib/organisation.ts";
 import { fromSite, type SiteDto } from "../../lib/settings.ts";
 import { adminGet, adminGuard, appOrigin } from "../../lib/server.ts";
 
@@ -11,16 +12,20 @@ if (Astro.url.searchParams.get("tab") === "profile") return Astro.redirect("/adm
 const g = await adminGuard(Astro);
 if (!("locale" in g)) return Astro.redirect(g.redirect);
 const t = createT(g.locale);
-const [creds, site, ai] = g.me
+const [creds, site, ai, org] = g.me
   ? await Promise.all([
       adminGet<{ items: Credential[] }>(Astro.request, "/api/auth/credentials"),
       adminGet<SiteDto>(Astro.request, "/api/settings/site"),
       adminGet<{ enabled: boolean }>(Astro.request, "/api/settings/ai"),
+      adminGet<OrganisationView>(Astro.request, "/api/settings/organisation"),
     ])
-  : [null, null, null];
-if (creds?.status === 401 || site?.status === 401 || ai?.status === 401)
+  : [null, null, null, null];
+if (creds?.status === 401 || site?.status === 401 || ai?.status === 401 || org?.status === 401)
   return Astro.redirect(`/login?lang=${g.locale}&status=expired`);
-const loaded = creds?.data && site?.data && ai?.data ? { items: creds.data.items, site: site.data, ai: ai.data } : null;
+const loaded =
+  creds?.data && site?.data && ai?.data && org?.data
+    ? { items: creds.data.items, site: site.data, ai: ai.data, org: org.data }
+    : null;
 const avatar = loaded?.site.avatarUrl ? new URL(loaded.site.avatarUrl, Astro.url) : null;
 const avatarPath = avatar ? avatar.pathname + avatar.search : null; // gleicher Ursprung, egal unter welchem Namen die Seite läuft
 ---
@@ -42,6 +47,7 @@ const avatarPath = avatar ? avatar.pathname + avatar.search : null; // gleicher 
         hasPassword={hasPassword(loaded.items)}
         origin={appOrigin(Astro.url)}
         aiEnabled={loaded.ai.enabled}
+        organisation={loaded.org}
       />
     ) : (
       <div class="notice notice-danger" role="alert">

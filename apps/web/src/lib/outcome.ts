@@ -70,7 +70,7 @@ export function pasteCheckPhase(r: ApiResult): "account" | "gone" | "paste" {
 
 /** Erst-Check des Einrichtungslinks: Phase und (bei Netz-, Server-, Origin- und Limitfehlern) eine Meldung statt "ungültig". */
 export function setupCheckPhase(r: ApiResult): "account" | "gone" | "invalid" {
-  if (r.status === 204) return "account";
+  if (r.status === 204 || r.status === 200) return "account"; // 200: saas-instant hat die Organisation schon übergeben
   if (r.status >= 500) return "account";
   const o = classify(r);
   return o === "gone"

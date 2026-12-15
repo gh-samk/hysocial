@@ -12,6 +12,10 @@ const schema = z
     METRICS_TOKEN: secret,
     SESSION_SECRET: secret,
     CONFIG_KEY: secret,
+    // Instanz-Vertrag 2 (saas-instant, docs/eigene-app-anbinden.md): alle drei oder keine (sonst Abgleich aus, mit Warnung).
+    ORGANISATION_TOKEN: z.string().min(32, "mindestens 32 Zeichen").optional(),
+    ORGANISATION_SIGNING_KEY: z.string().min(32, "mindestens 32 Zeichen").optional(),
+    ORGANISATION_NOTIFY_URL: z.url({ protocol: /^https?$/ }).optional(),
     DATA_DIR: z.string().min(1).default("/data"),
     DEFAULT_LOCALE: z.enum(["de", "en"]).default("de"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
@@ -48,7 +52,21 @@ const schema = z
         if (!v[k])
           ctx.addIssue({ code: "custom", path: [k], message: "bei STORAGE_DRIVER=s3 Pflicht" });
   })
-  .transform((v) => ({ ...v, MEDIA_DIR: v.MEDIA_DIR ?? join(v.DATA_DIR, "media") }));
+  .transform((v) => ({ ...v, MEDIA_DIR: v.MEDIA_DIR ?? join(v.DATA_DIR, "media") }))
+  // Ein halber Vertrag schaltet den Abgleich mit saas-instant ab, laut, aber ohne Absturz (sonst droht eine Startschleife).
+  .transform((v) => {
+    const hub = [v.ORGANISATION_TOKEN, v.ORGANISATION_SIGNING_KEY, v.ORGANISATION_NOTIFY_URL];
+    if (!hub.some(Boolean) || hub.every(Boolean)) return v;
+    console.warn(
+      "WARNUNG: ORGANISATION_TOKEN, ORGANISATION_SIGNING_KEY und ORGANISATION_NOTIFY_URL nur zusammen gesetzt: der Abgleich der Organisationsdaten mit saas-instant ist AUSGESCHALTET.",
+    );
+    return {
+      ...v,
+      ORGANISATION_TOKEN: undefined,
+      ORGANISATION_SIGNING_KEY: undefined,
+      ORGANISATION_NOTIFY_URL: undefined,
+    };
+  });
 
 export type Env = z.infer<typeof schema>;
 

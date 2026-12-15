@@ -22,6 +22,8 @@ import { activePersons } from "./ops/domain.ts";
 import { feedRoutes } from "./share/feed.ts";
 import { oembedRoutes } from "./share/oembed.ts";
 import { AVATAR_PATH, COVER_PATH, profileRoutes } from "./share/profile.ts";
+import { createHubNotify, type HubEnv, type HubNotify } from "./hub-notify.ts";
+import { ORGANISATION_PATH, OrganisationUnreadable, organisationRoutes } from "./organisation.ts";
 import type { SendMail } from "./mail.ts";
 import { createChallengeStore } from "./passkey.ts";
 import { initRateLimit } from "./rate-limit.ts";
@@ -35,12 +37,19 @@ export type AppEnv = Pick<Env, "METRICS_TOKEN" | "CONFIG_KEY"> &
   AuthEnv &
   SetupEnv &
   UploadsEnv &
+  HubEnv &
   Partial<Pick<Env, "BACKUP_KEEP" | "BACKUP_S3_ALLOW_PRIVATE">>;
 
 export function createApp(
   env: AppEnv,
   db: Db,
-  opts: { sendMail?: SendMail; storage?: Storage; backupStore?: StoreFactory } = {},
+  opts: {
+    sendMail?: SendMail;
+    storage?: Storage;
+    backupStore?: StoreFactory;
+    /** Änderungsmeldung an saas-instant; index.ts reicht seine Instanz herein, um sie beim Start fortzusetzen. */
+    hub?: HubNotify;
+  } = {},
 ) {
   initRateLimit(env.SESSION_SECRET);
   const app = new Hono();
@@ -49,8 +58,13 @@ export function createApp(
   const stats = createStats(db);
   const gate = createAuthGate(db); // eine Instanz für Login, Re-Auth, Export und Import: Zähler und Deckel gelten gemeinsam
   const reauth = createReauth(db, gate);
+  const hub = opts.hub ?? createHubNotify(env, db);
 
   app.onError((err, c) => {
+    if (err instanceof OrganisationUnreadable) {
+      console.error("Organisationsdatensatz nicht lesbar: nichts wird überschrieben");
+      return c.json({ error: "unavailable" }, 503);
+    }
     console.error("Unbehandelter Fehler:", err.name); // nie err.message/Body: könnte Geheimnisse enthalten
     return c.json({ error: "server" }, 500);
   });
@@ -86,8 +100,14 @@ export function createApp(
       ? next()
       : smallBody(c, next),
   );
+  // Ausnahme nur für PUT /api/organisation: saas-instant schreibt ohne Browser (Origin fehlt) und nur mit Bearer-Token, die Sitzung gilt dort nie.
   app.use("/api/*", async (c, next) => {
-    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("origin") !== origin) {
+    const hubWrite = c.req.method === "PUT" && c.req.path === ORGANISATION_PATH;
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(c.req.method) &&
+      !hubWrite &&
+      c.req.header("origin") !== origin
+    ) {
       return c.json({ error: "csrf" }, 403);
     }
     await next();
@@ -147,6 +167,7 @@ export function createApp(
   app.route("/api", statsRoutes(env, db, stats));
   app.route("/api", backupRoutes(env, db, reauth, opts.backupStore));
   app.route("/api", aiSettingsRoutes(env, db, reauth));
+  app.route("/api", organisationRoutes(env, db, reauth, hub));
   if (opts.storage) {
     app.route("/api/files", fileRoutes(env, db, opts.storage, stats));
     app.route("/api", mediaRoutes(env, db, opts.storage));

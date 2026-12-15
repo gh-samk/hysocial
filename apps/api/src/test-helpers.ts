@@ -19,15 +19,21 @@ export const env: AppEnv = {
 // Simuliert Caddy: Socket-Peer ist privat, X-Forwarded-For trägt die Client-IP.
 const socket = { incoming: { socket: { remoteAddress: "10.0.0.2" } } };
 
-export function setup(opts: { sendMail?: SendMail } = {}) {
+export function setup(opts: { sendMail?: SendMail; env?: Partial<AppEnv> } = {}) {
   const db = openDb(":memory:");
-  const app = createApp(env, db, opts);
+  const app = createApp({ ...env, ...opts.env }, db, opts);
   /** JSON-Anfrage mit passendem Origin; ip/cookie/csrf optional. */
   const call = (
     method: string,
     path: string,
     body?: unknown,
-    o: { ip?: string; cookie?: string; csrf?: string; origin?: string | null } = {},
+    o: {
+      ip?: string;
+      cookie?: string;
+      csrf?: string;
+      origin?: string | null;
+      headers?: Record<string, string>;
+    } = {},
   ) =>
     app.request(
       path,
@@ -39,6 +45,7 @@ export function setup(opts: { sendMail?: SendMail } = {}) {
           "x-forwarded-for": o.ip ?? "203.0.113.1",
           ...(o.cookie ? { cookie: o.cookie } : {}),
           ...(o.csrf ? { "x-csrf-token": o.csrf } : {}),
+          ...o.headers,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       },
