@@ -63,7 +63,7 @@ Der Worker schreibt alle 10 Sekunden `/data/worker.heartbeat`; der Check schläg
 
 ## Setup-Link ungültig
 
-Der Link gilt einmal. Ist die Instanz schon eingerichtet, zeigt er "bereits eingerichtet". Vor der Einrichtung: der `SETUP_TOKEN` aus der `.env` muss exakt im Link stehen (`/setup?token=...`).
+Der Link gilt einmal. Ist die Instanz schon eingerichtet, zeigt er "bereits eingerichtet". Vor der Einrichtung: der `SETUP_TOKEN` aus der `.env` muss exakt im Link stehen (`/setup?token=...`). Unter saas-instant kommt der Link per E-Mail (Spam-Ordner prüfen); `/setup` ohne Code nimmt ihn zum Einfügen entgegen.
 
 ## Tweets fehlen oder Videos starten nicht von selbst
 

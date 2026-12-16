@@ -10,7 +10,7 @@
 
 HySocial ist eine Feed-App für Bilder, Reels (9:16), Videos (16:9), Podcasts und kurze Tweets, die du selbst hostest, am besten in Europa. Eine Instanz gehört einer Person: ein Konto, keine Follower, keine Likes, keine Kommentare, keine Empfehlungsalgorithmen. Besucher schauen und hören zu, abonnieren per RSS oder betten Beiträge auf ihren Seiten ein. Datenschutz ist Grundlage, nicht Zusatz: Die Statistik zählt nur anonym, wie oft ein Beitrag geöffnet oder abgespielt wird, nie von wem. Deine Daten bleiben in deiner Hand und lassen sich jederzeit exportieren.
 
-**Status:** Version 1.0.0. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt. Einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
+**Status:** Version 1.2.0. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt. Einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
 
 ## Funktionen
 
@@ -291,7 +291,7 @@ M0 bis M3 sind gebaut, die Endprüfung ist gelaufen (Stand M3 laut [docs/STATUS.
 
 ## Hosting mit saas-instant
 
-[saas-instant](https://github.com/gh-samk/saas-instant) legt Instanzen an und verwaltet sie. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) beschreibt HySocial dafür: Health `/api/health`, Setup-Status `/api/setup-status`, Kennzahlen `/api/metrics` (Bearer `METRICS_TOKEN`), Einladungslink `/setup?token=...`. Mit `contract: 2` tauscht HySocial die Organisationsdaten über `GET`/`PUT /api/organisation` mit der Verwaltung aus, siehe [Organisationsdaten](docs/de/organisation.md). `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` und die Geheimnisse setzt die Verwaltung selbst.
+[saas-instant](https://github.com/gh-samk/saas-instant) legt Instanzen an und verwaltet sie. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) beschreibt HySocial dafür: Health `/api/health`, Setup-Status `/api/setup-status`, Kennzahlen `/api/metrics` (Bearer `METRICS_TOKEN`), Einladungslink `/setup?token=...`. Mit `contract: 2` gleicht HySocial die Organisationsdaten über `GET`/`PUT /api/organisation` und signierte Änderungsmeldungen mit der Verwaltung ab: Felder zählen nach Zeitstempel, die volle IBAN gibt es nur auf Abruf der Verwaltung, Korrekturen des Admins an Kontoinhaber und BIC werden übernommen. Siehe [Organisationsdaten](docs/de/organisation.md). Die Compose-Datei für Coolify ist `docker-compose.coolify.yml`. `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` und die Geheimnisse setzt die Verwaltung selbst; den Einrichtungslink bekommst du per E-Mail, die Einrichtungsseite nimmt ihn auch zum Einfügen entgegen.
 
 ## Mitmachen
 

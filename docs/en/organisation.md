@@ -20,12 +20,23 @@ The manifest says `contract: 2` and `organisationPath: /api/organisation`. The c
 | Call                    | Behaviour                                                                                                                                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/organisation` | Record according to `organisation.v1.json`; empty is `null`. 404 without a saved contact address, 401 for a wrong token.                                                                                       |
-| `PUT /api/organisation` | Replaces the state. Requires `If-Match` with the ETag from the `GET`: missing gives 428; a mismatch gives 412 without writing (`*` only counts while no record exists yet). An unchanged state writes nothing and does not raise the revision. 204 with the new `ETag`; 400 for a schema violation, including a full `payment.iban`. The mandate only changes when mask or reference differ. Triggers no change notice. With `X-Contract-Check` the response carries the signature. |
+| `PUT /api/organisation` | Takes over the control plane's merged state (see "Reconciliation"). Requires `If-Match` with the ETag from the `GET`: missing gives 428; a mismatch gives 412 without writing (`*` only counts while no record exists yet). An unchanged state writes nothing and does not raise the revision. 204 with the new `ETag`; 400 for a schema violation, including a full `payment.iban`. The mandate only changes when mask or reference differ. Triggers no change notice. With `X-Contract-Check` the response carries the signature. |
 
 The `GET` returns `ETag: "r<revision>"`, so a save in the app between `GET` and `PUT` is not lost. Both calls need `Authorization: Bearer <ORGANISATION_TOKEN>`; `METRICS_TOKEN` never opens them. Only the `PUT` is exempt from the origin check (CSRF). HySocial has no earlier organisation endpoint with other field names.
 
 **Change notice:** after every local change (not after a `PUT`) HySocial sends a signed `POST` without data to `ORGANISATION_NOTIFY_URL`; the control plane then fetches the state itself. If delivery fails, it is kept in the database and retried after 1 minute, 10 minutes, 1 hour and hourly after that, also after a restart.
 
+## Reconciliation
+
+The control plane merges the states of all apps field by field by timestamp (latest change wins) and writes the result back with `PUT`. HySocial takes it over like this:
+
+- **Missing keys** keep their stored value; only an explicit `null` clears a field. This also applies to `creditor` and `meta.otherApps`.
+- **IBAN only on request:** the full IBAN appears only in the response to `GET`, never in the `PUT` and never in a change notice. The `PUT` carries only the masked IBAN (`ibanMasked`) and the mandate evidence. A different mask or mandate reference adopts the other app's mandate without asking again (it was granted there) and drops the local IBAN until it is entered here again. Otherwise the mandate stays as it is.
+- **Admin corrections:** account holder and BIC always apply, even without a new mandate. In the app itself neither can be changed without a new IBAN.
+- **No write without a change:** an unchanged reconciliation (such as the nightly one) does not raise the revision, so open forms do not fail with 409.
+
 ## Setup
+
+The control plane emails you the setup link (`/setup?token=...`). If you open `/setup` without a code, the page shows a field: paste the whole link or just the code at its end; a wrong link leads back to the field. On Coolify the instance runs from `docker-compose.coolify.yml`, with no commands on the server.
 
 If the record already exists when the setup link is opened, setup only shows a notice about it and asks for account and sign-in. The contact address is pre-filled as the sign-in address. Without an existing record setup is unchanged; you enter the organisation details afterwards in Settings.

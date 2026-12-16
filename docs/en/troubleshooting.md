@@ -63,7 +63,7 @@ The worker writes `/data/worker.heartbeat` every 10 seconds; the check fails if 
 
 ## Setup link invalid
 
-The link works once. If the instance is already set up it shows "already set up". Before setup, the `SETUP_TOKEN` from `.env` must appear exactly in the link (`/setup?token=...`).
+The link works once. If the instance is already set up it shows "already set up". Before setup, the `SETUP_TOKEN` from `.env` must appear exactly in the link (`/setup?token=...`). Under saas-instant the link arrives by email (check spam); `/setup` without a code accepts it pasted in.
 
 ## Tweets missing or videos do not start by themselves
 

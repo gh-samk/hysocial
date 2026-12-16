@@ -10,7 +10,7 @@
 
 HySocial is a feed app for images, reels (9:16), videos (16:9), podcasts and short tweets that you host yourself, ideally in Europe. One instance belongs to one person: one account, no followers, no likes, no comments, no recommendation algorithms. Visitors look and listen, subscribe by RSS or embed posts on their own sites. Privacy is the foundation, not an add-on: statistics only count, anonymously, how often a post was opened or played, never by whom. Your data stays in your hands and can be exported at any time.
 
-**Status:** version 1.0.0. The feature set (profile, tweets, content types, cover images, podcast cover, S3 backup target, AI access) is built. Some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
+**Status:** version 1.2.0. The feature set (profile, tweets, content types, cover images, podcast cover, S3 backup target, AI access) is built. Some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
 
 ## Features
 
@@ -291,7 +291,7 @@ M0 to M3 are built and the final check has run (M3 state per [docs/STATUS.md](do
 
 ## Hosting with saas-instant
 
-[saas-instant](https://github.com/gh-samk/saas-instant) creates and manages instances. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) describes HySocial for it: health `/api/health`, setup status `/api/setup-status`, metrics `/api/metrics` (Bearer `METRICS_TOKEN`), invite link `/setup?token=...`. With `contract: 2` HySocial exchanges the organisation data with the control plane through `GET`/`PUT /api/organisation`, see [Organisation data](docs/en/organisation.md). The control plane sets `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` and the secrets itself.
+[saas-instant](https://github.com/gh-samk/saas-instant) creates and manages instances. [`saas-instant.manifest.yaml`](saas-instant.manifest.yaml) describes HySocial for it: health `/api/health`, setup status `/api/setup-status`, metrics `/api/metrics` (Bearer `METRICS_TOKEN`), invite link `/setup?token=...`. With `contract: 2` HySocial reconciles the organisation data with the control plane through `GET`/`PUT /api/organisation` and signed change notices: fields win by timestamp, the full IBAN is only available when the control plane fetches it, and the admin's corrections to account holder and BIC are adopted. See [Organisation data](docs/en/organisation.md). The compose file for Coolify is `docker-compose.coolify.yml`. The control plane sets `SETUP_TOKEN`, `METRICS_TOKEN`, `ORGANISATION_*` and the secrets itself; you get the setup link by email, and the setup page also accepts it pasted in.
 
 ## Contributing
 
