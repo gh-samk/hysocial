@@ -3,6 +3,12 @@
 Dieses Änderungsprotokoll wird bei jedem Release von Hand ergänzt (siehe docs/release.md).
 This changelog is updated by hand with every release (see docs/release.md).
 
+## [1.2.1](https://github.com/gh-samk/hysocial/compare/v1.2.0...v1.2.1) (2026-12-17)
+
+### Build
+
+- Release-Anhänge (install.sh, compose.yaml, Caddyfile, compose.image.yaml, env.example, SHA256SUMS) hängt jetzt der Workflow `release-assets` an; release-please entfällt, Releases entstehen von Hand ([3c3813e](https://github.com/gh-samk/hysocial/commit/3c3813e))
+
 ## [1.2.0](https://github.com/gh-samk/hysocial/compare/v1.1.0...v1.2.0) (2026-12-16)
 
 ### Features

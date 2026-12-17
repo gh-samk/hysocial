@@ -10,7 +10,7 @@
 
 HySocial is a feed app for images, reels (9:16), videos (16:9), podcasts and short tweets that you host yourself, ideally in Europe. One instance belongs to one person: one account, no followers, no likes, no comments, no recommendation algorithms. Visitors look and listen, subscribe by RSS or embed posts on their own sites. Privacy is the foundation, not an add-on: statistics only count, anonymously, how often a post was opened or played, never by whom. Your data stays in your hands and can be exported at any time.
 
-**Status:** version 1.2.0. The feature set (profile, tweets, content types, cover images, podcast cover, S3 backup target, AI access) is built. Some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
+**Status:** version 1.2.1. The feature set (profile, tweets, content types, cover images, podcast cover, S3 backup target, AI access) is built. Some things are not yet verified on real hardware, see [Status and known limits](#status-and-known-limits). License: [AGPL-3.0](LICENSE).
 
 ## Features
 
@@ -255,7 +255,7 @@ Other files (German):
 | [docs/STATUS.md](docs/STATUS.md)                               | Project status and open items                                                                                                                                                                                  |
 | [docs/screenshots/README.md](docs/screenshots/README.md)       | List of all screenshots                                                                                                                                                                                        |
 | [docs/a11y-checklist.md](docs/a11y-checklist.md)               | Manual accessibility check accompanying `pnpm a11y`                                                                                                                                                            |
-| [docs/release.md](docs/release.md)                             | Release process (by hand)                                                                                                                                                                               |
+| [docs/release.md](docs/release.md)                             | Release process (by hand)                                                                                                                                                                                      |
 | [docs/design/m5-spec.md](docs/design/m5-spec.md)               | Design (current, in German); replaces `m4-spec.md` and with it `design-spec.md` and `m1-spec.md` to `m3-spec.md` in the same folder, plus `m5-tokens.css` and the text catalogs `copy.de.json`, `copy.en.json` |
 | [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Plans per milestone and test reports (E2E, smoke tests, security round)                                                                                                                                        |
 | [demo/README.md](demo/README.md)                               | Demo instance                                                                                                                                                                                                  |

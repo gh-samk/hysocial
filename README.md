@@ -10,7 +10,7 @@
 
 HySocial ist eine Feed-App für Bilder, Reels (9:16), Videos (16:9), Podcasts und kurze Tweets, die du selbst hostest, am besten in Europa. Eine Instanz gehört einer Person: ein Konto, keine Follower, keine Likes, keine Kommentare, keine Empfehlungsalgorithmen. Besucher schauen und hören zu, abonnieren per RSS oder betten Beiträge auf ihren Seiten ein. Datenschutz ist Grundlage, nicht Zusatz: Die Statistik zählt nur anonym, wie oft ein Beitrag geöffnet oder abgespielt wird, nie von wem. Deine Daten bleiben in deiner Hand und lassen sich jederzeit exportieren.
 
-**Status:** Version 1.2.0. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt. Einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
+**Status:** Version 1.2.1. Der Funktionsumfang (Profil, Tweets, Inhaltsarten, Titelbild, Podcast-Cover, Sicherungsziel S3, KI-Zugang) ist umgesetzt. Einige Dinge sind noch nicht auf echter Hardware geprüft, siehe [Status und bekannte Grenzen](#status-und-bekannte-grenzen). Lizenz: [AGPL-3.0](LICENSE).
 
 ## Funktionen
 
@@ -255,7 +255,7 @@ Weitere Dateien:
 | [docs/STATUS.md](docs/STATUS.md)                               | Projektstand und offene Punkte                                                                                                                                                                  |
 | [docs/screenshots/README.md](docs/screenshots/README.md)       | Liste aller Screenshots                                                                                                                                                                         |
 | [docs/a11y-checklist.md](docs/a11y-checklist.md)               | manuelle Barrierefreiheits-Prüfung zu `pnpm a11y`                                                                                                                                               |
-| [docs/release.md](docs/release.md)                             | Release-Ablauf (von Hand)                                                                                                                                                                 |
+| [docs/release.md](docs/release.md)                             | Release-Ablauf (von Hand)                                                                                                                                                                       |
 | [docs/design/m5-spec.md](docs/design/m5-spec.md)               | Gestaltung (gilt); ersetzt `m4-spec.md` und damit `design-spec.md` und `m1-spec.md` bis `m3-spec.md` im selben Ordner, dazu `m5-tokens.css` und die Textkataloge `copy.de.json`, `copy.en.json` |
 | [docs/plans/](docs/plans/e2e-ergebnis.md)                      | Pläne je Meilenstein und Prüfberichte (E2E, Rauchtests, Sicherheitsrunde)                                                                                                                       |
 | [demo/README.md](demo/README.md)                               | Demo-Instanz                                                                                                                                                                                    |

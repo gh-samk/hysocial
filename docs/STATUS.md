@@ -1,6 +1,6 @@
 # Projektstand HySocial
 
-Stand: 2026-11-28 (Phase 5, m5 umgesetzt und freigegeben) · Version 1.2.0 (Tag v1.2.0) · Branch `main`
+Stand: 2026-11-28 (Phase 5, m5 umgesetzt und freigegeben) · Version 1.2.1 (Tag v1.2.1) · Branch `main`
 
 ## Phase 5 (m5): überarbeitete Gestaltung
 
