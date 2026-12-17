@@ -74,7 +74,7 @@ Das Podcast-Cover wird jetzt direkt hochgeladen (höchstens 2000 px, JPEG). Ein 
 Siehe Plan: `~/.claude/plans/ich-m-chte-meine-hysocial-replicated-fiddle.md` und
 `docs/plans/M0-fundament.md`. Kurzfassung: eine Instanz = ein Nutzer, TypeScript-Neuschreibung,
 Hono + Astro + React-Inseln, SQLite + Storage-Adapter, AGPL-3.0, SemVer + Conventional Commits,
-release-please, v1.0.0 nach M3, Betrieb über saas-instant (Instanz-Vertrag).
+Releases von Hand, v1.0.0 nach M3, Betrieb über saas-instant (Instanz-Vertrag).
 
 ## Arbeitsweise
 

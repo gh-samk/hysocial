@@ -13,7 +13,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ## Regeln / Rules
 
-- Conventional Commits, auch für den PR-Titel (wird beim Squash zur Commit-Nachricht): `feat: …`, `fix: …`, `docs: …`, `chore: …`. Versionen und Changelog erzeugt release-please daraus; vor 1.0 erhöht ein Breaking Change nur die Minor-Version. / Conventional Commits, also for the PR title (it becomes the commit message on squash). release-please derives versions and changelog from them; before 1.0 a breaking change only bumps the minor version.
+- Conventional Commits, auch für den PR-Titel (wird beim Squash zur Commit-Nachricht): `feat: …`, `fix: …`, `docs: …`, `chore: …`. Der Changelog wird beim Release von Hand aus ihnen geschrieben. / Conventional Commits, also for the PR title (it becomes the commit message on squash). The changelog is written by hand from them at release time.
 - Tests für neue Logik und mindestens einen Fehlerfall (`*.test.ts` neben dem Code). / Tests for new logic and at least one error case (`*.test.ts` next to the code).
 - UI-Texte nur in den Sprachdateien (de und en), nie hart im Code. / UI text only in the language files (de and en), never hard-coded.
 - Doku zweisprachig mit gleicher Gliederung: `docs/de/` und `docs/en/`. Aussagen am Code prüfen, Ungeprüftes als offen benennen. / Documentation is bilingual with the same structure: `docs/de/` and `docs/en/`. Check statements against the code and name unverified things as open.

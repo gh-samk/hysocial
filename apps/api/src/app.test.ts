@@ -183,11 +183,11 @@ describe("GET /api/metrics", () => {
     );
   });
 
-  it("appVersion ist die Version aus package.json und aus .release-please-manifest.json", () => {
-    const manifest = JSON.parse(
-      readFileSync(new URL("../../../.release-please-manifest.json", import.meta.url), "utf8"),
-    ) as Record<string, string>;
-    expect(manifest["."]).toBe(pkg.version);
+  it("appVersion ist die Version aus package.json und aus der Wurzel-package.json", () => {
+    const root = JSON.parse(
+      readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
+    ) as { version: string };
+    expect(root.version).toBe(pkg.version);
   });
 
   it("Schema ohne Rücksicht auf Groß-/Kleinschreibung (RFC 7235)", async () => {
