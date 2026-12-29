@@ -13,9 +13,9 @@
     "@hysocial/db": "workspace:*",
     "@hysocial/storage": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
